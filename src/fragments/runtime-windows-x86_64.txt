@@ -1,0 +1,110 @@
+; Windows generated-program runtime, hand-encoded. Same contract as
+; Linux: print_int takes the value in rax, print_str takes rsi=ptr
+; rdx=len, divzero writes to stderr and exits 1. IAT slots are at
+; fixed absolute addresses (see pe-header.txt). Generated code keeps
+; values on the stack only, so rbx/r12 are free to use here; rbp and
+; the stack are restored before every ret.
+tpl_exit:
+48 83 e4 f0                                     ; and rsp,-16
+48 83 ec 20                                     ; sub rsp,32 (shadow space)
+31 c9                                           ; xor ecx,ecx (exit code 0)
+48 b8 68 10 40 00 00 00 00 00                   ; mov rax,0x401068 (IAT ExitProcess)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+runtime_template:
+runtime_print_int:
+55                                              ; push rbp
+48 89 e5                                        ; mov rbp,rsp
+48 83 e4 f0                                     ; and rsp,-16
+48 83 ec 60                                     ; sub rsp,96 (shadow, arg5, written, 48-byte buffer)
+48 8d 74 24 60                                  ; lea rsi,[rsp+96] (buffer end)
+48 ff ce                                        ; dec rsi
+c6 06 0a                                        ; mov byte [rsi],10
+4d 31 c0                                        ; xor r8,r8 (sign flag)
+48 85 c0                                        ; test rax,rax
+75 @rel8:rt_nonzero                             ; jne nonzero
+48 ff ce                                        ; dec rsi
+c6 06 30                                        ; mov byte [rsi],'0'
+eb @rel8:rt_write                               ; jmp write
+rt_nonzero:
+79 @rel8:rt_digits                              ; jns digits
+49 ff c0                                        ; inc r8
+48 f7 d8                                        ; neg rax
+rt_digits:
+48 31 d2                                        ; xor rdx,rdx
+b9 0a 00 00 00                                  ; mov ecx,10
+48 f7 f1                                        ; div rcx
+80 c2 30                                        ; add dl,'0'
+48 ff ce                                        ; dec rsi
+88 16                                           ; mov [rsi],dl
+48 85 c0                                        ; test rax,rax
+75 @rel8:rt_digits                              ; jne digits
+4d 85 c0                                        ; test r8,r8
+74 @rel8:rt_write                               ; je write
+48 ff ce                                        ; dec rsi
+c6 06 2d                                        ; mov byte [rsi],'-'
+rt_write:
+48 89 f3                                        ; mov rbx,rsi (buffer start)
+48 8d 54 24 60                                  ; lea rdx,[rsp+96]
+48 29 f2                                        ; sub rdx,rsi (length)
+49 89 d4                                        ; mov r12,rdx (length)
+b9 f5 ff ff ff                                  ; mov ecx,-11 (STD_OUTPUT_HANDLE)
+48 b8 50 10 40 00 00 00 00 00                   ; mov rax,0x401050 (IAT GetStdHandle)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 89 c1                                        ; mov rcx,rax (handle)
+48 89 da                                        ; mov rdx,rbx (buffer)
+4d 89 e0                                        ; mov r8,r12 (length)
+4c 8d 4c 24 28                                  ; lea r9,[rsp+40] (bytes written)
+48 c7 44 24 20 00 00 00 00                      ; mov qword [rsp+32],0 (overlapped NULL)
+48 b8 60 10 40 00 00 00 00 00                   ; mov rax,0x401060 (IAT WriteFile)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 89 ec                                        ; mov rsp,rbp
+5d                                              ; pop rbp
+c3                                              ; ret
+runtime_print_str:
+55                                              ; push rbp
+48 89 e5                                        ; mov rbp,rsp
+48 83 e4 f0                                     ; and rsp,-16
+48 83 ec 30                                     ; sub rsp,48
+48 89 f3                                        ; mov rbx,rsi (ptr)
+49 89 d4                                        ; mov r12,rdx (len)
+b9 f5 ff ff ff                                  ; mov ecx,-11 (STD_OUTPUT_HANDLE)
+48 b8 50 10 40 00 00 00 00 00                   ; mov rax,0x401050 (IAT GetStdHandle)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 89 c1                                        ; mov rcx,rax (handle)
+48 89 da                                        ; mov rdx,rbx (ptr)
+4d 89 e0                                        ; mov r8,r12 (len)
+4c 8d 4c 24 28                                  ; lea r9,[rsp+40] (bytes written)
+48 c7 44 24 20 00 00 00 00                      ; mov qword [rsp+32],0 (overlapped NULL)
+48 b8 60 10 40 00 00 00 00 00                   ; mov rax,0x401060 (IAT WriteFile)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 89 ec                                        ; mov rsp,rbp
+5d                                              ; pop rbp
+c3                                              ; ret
+runtime_divzero:
+48 83 e4 f0                                     ; and rsp,-16
+48 83 ec 30                                     ; sub rsp,48
+b9 f4 ff ff ff                                  ; mov ecx,-12 (STD_ERROR_HANDLE)
+48 b8 50 10 40 00 00 00 00 00                   ; mov rax,0x401050 (IAT GetStdHandle)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 89 c1                                        ; mov rcx,rax (handle)
+48 8d 15 @rel32:rt_divmsg                       ; lea rdx,[rip+msg]
+41 b8 18 00 00 00                               ; mov r8d,24 (length)
+4c 8d 4c 24 28                                  ; lea r9,[rsp+40] (bytes written)
+48 c7 44 24 20 00 00 00 00                      ; mov qword [rsp+32],0 (overlapped NULL)
+48 b8 60 10 40 00 00 00 00 00                   ; mov rax,0x401060 (IAT WriteFile)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+b9 01 00 00 00                                  ; mov ecx,1 (exit code)
+48 b8 68 10 40 00 00 00 00 00                   ; mov rax,0x401068 (IAT ExitProcess)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+rt_divmsg:
+7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
+62 79 20 7a 65 72 6f 0a                         ; "by zero\n"
+runtime_end:

@@ -12,8 +12,8 @@ fixed fastest.
 Before sending changes, a few ground rules we actually enforce:
 
 - The compiler's source is the hand-encoded listing in
-  `src/stage0-listing.txt`, plus the per-OS fragments in
-  `src/variants/`. Changes mean editing those listings by hand and
+  `src/core/stage0-listing.txt`, plus the per-OS fragments in
+  `src/fragments/`. Changes mean editing those listings by hand and
   regenerating with `tools/resolve_labels.py` /
   `tools/make_variants.py`. No assembler, no C. That's the point of
   stage-0, and the [internals page](stage0-internals.md) explains the

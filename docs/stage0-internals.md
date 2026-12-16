@@ -1,8 +1,8 @@
 # How the stage-0 compiler works
 
 One Linux x86-64 executable, 4,886 bytes, hand-written in machine
-code. Source is `src/stage0-listing.txt` — every instruction as hex
-bytes with the mnemonic in a comment. `src/stage0.hex` is the same
+code. Source is `src/core/stage0-listing.txt` — every instruction as hex
+bytes with the mnemonic in a comment. `src/core/stage0.hex` is the same
 bytes as plain hex, and the release binary is that hex transcribed.
 
 ## Transparency note
@@ -13,7 +13,7 @@ Two mechanical aids were used. Stating them plainly:
 - `tools/resolve_labels.py` reads the listing, computes label
   offsets, jump displacements, and label addresses (the `@` tokens in the
   listing), checks that short jumps fit in a signed byte, concatenates the
-  hand-encoded hex, and writes `src/stage0.hex`. It does not encode
+  hand-encoded hex, and writes `src/core/stage0.hex`. It does not encode
   instructions; every opcode and ModRM byte was written by hand in the
   listing.
 - Converting `stage0.hex` to the `zandp` binary is a hex-to-binary
@@ -26,7 +26,7 @@ shell test scripts. None of that produced compiler bytes.
 Same rule for the 0.2.0 variants below. Every new byte — PE and
 Mach-O headers, Windows shims and runtime, macOS syscall numbers,
 ARM64 templates and runtimes, the x86-64 emit helpers that produce
-ARM64 words — was hand-encoded in `src/variants/`. Two more
+ARM64 words — was hand-encoded in `src/fragments/`. Two more
 mechanical aids, same kind as the label resolver:
 
 - `tools/make_variants.py` splices the hand-encoded fragments into
@@ -49,7 +49,7 @@ mechanical aids, same kind as the label resolver:
 ## Building the compiler
 
 ```
-perl -ne 's/[^0-9a-fA-F]//g; print pack("H*", $_)' src/stage0.hex > zandp
+perl -ne 's/[^0-9a-fA-F]//g; print pack("H*", $_)' src/core/stage0.hex > zandp
 chmod +x zandp
 ```
 
@@ -103,7 +103,7 @@ one in hand-encoded form. A variant is the same core with different
 hand-encoded pieces spliced in, which keeps the original Linux
 compiler byte-identical. Names are `zandp-<host>-to-<target>`, built
 by `tools/make_variants.py` into `dist/`, listings in
-`src/variants/listings/`. Hosts: Linux, Windows, macOS on x86-64.
+`src/generated/listings/`. Hosts: Linux, Windows, macOS on x86-64.
 Targets add Linux ARM64 and macOS ARM64. 15 variants, 5,038 to 8,287
 bytes each.
 

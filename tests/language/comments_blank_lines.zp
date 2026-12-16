@@ -1,0 +1,9 @@
+# leading comment
+
+x = 2
+
+# another comment
+y = 3
+
+print(x + y)
+# trailing comment

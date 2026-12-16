@@ -1,0 +1,200 @@
+; ARM64 emit helpers: x86-64 compiler code, hand-encoded, that emits
+; ARM64 instruction words into the output. The parser core is shared
+; with the x86-64 target; only these emit sequences differ. Words are
+; the hand-encoded ARM64 encodings from templates-arm64.txt and the
+; encoding formulas documented in docs/stage0-internals.md.
+emit_call_to:
+50                                              ; push rax (target)
+e8 @rel32:get_out_addr                          ; call get_out_addr
+48 89 c1                                        ; mov rcx,rax (current)
+58                                              ; pop rax (target)
+48 29 c8                                        ; sub rax,rcx (offset)
+48 c1 f8 02                                     ; sar rax,2 (word offset)
+48 25 ff ff ff 03                               ; and rax,0x3ffffff
+48 0d 00 00 00 94                               ; or rax,0x94000000 (bl)
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+emit_jmp_to:
+50                                              ; push rax (target)
+e8 @rel32:get_out_addr                          ; call get_out_addr
+48 89 c1                                        ; mov rcx,rax (current)
+58                                              ; pop rax (target)
+48 29 c8                                        ; sub rax,rcx (offset)
+48 c1 f8 02                                     ; sar rax,2 (word offset)
+48 25 ff ff ff 03                               ; and rax,0x3ffffff
+48 0d 00 00 00 14                               ; or rax,0x14000000 (b)
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+emit_je_ph:
+48 c7 c0 00 00 00 54                            ; mov rax,0x54000000 (b.eq placeholder)
+e8 @rel32:emit_imm32                            ; call emit_imm32
+48 a1 10 40 49 00 00 00 00 00                   ; mov rax,[OUTP]
+48 83 e8 04                                     ; sub rax,4 (patch position)
+c3                                              ; ret
+emit_jmp_ph:
+48 c7 c0 00 00 00 14                            ; mov rax,0x14000000 (b placeholder)
+e8 @rel32:emit_imm32                            ; call emit_imm32
+48 a1 10 40 49 00 00 00 00 00                   ; mov rax,[OUTP]
+48 83 e8 04                                     ; sub rax,4 (patch position)
+c3                                              ; ret
+patch_here:
+50                                              ; push rax (patch position)
+e8 @rel32:get_out_addr                          ; call get_out_addr
+48 89 c1                                        ; mov rcx,rax (target VA)
+58                                              ; pop rax (patch position)
+48 89 c2                                        ; mov rdx,rax
+48 81 ea 00 00 45 00                            ; sub rdx,0x450000 (output buffer)
+48 81 c2 04 00 40 00                            ; add rdx,0x400004 (placeholder VA + 4, adjusted by generator)
+48 83 ea 04                                     ; sub rdx,4 (placeholder VA)
+48 29 d1                                        ; sub rcx,rdx (offset)
+48 c1 f9 02                                     ; sar rcx,2 (word offset)
+8b 10                                           ; mov edx,[rax] (placeholder word)
+81 fa 00 00 00 54                               ; cmp edx,0x54000000
+74 @rel8:patch_cond                             ; je b.eq placeholder
+48 81 e1 ff ff ff 03                            ; and rcx,0x3ffffff
+48 09 ca                                        ; or rdx,rcx
+89 10                                           ; mov [rax],edx
+c3                                              ; ret
+patch_cond:
+48 81 e1 ff ff 07 00                            ; and rcx,0x7ffff
+48 c1 e1 05                                     ; shl rcx,5
+48 09 ca                                        ; or rdx,rcx
+89 10                                           ; mov [rax],edx
+c3                                              ; ret
+emit_arm_push:
+48 c7 c0 e0 0f 1f f8                            ; mov rax,0xf81f0fe0 (str x0,[sp,#-16]!)
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+emit_arm_mov64:
+51                                              ; push rcx
+52                                              ; push rdx
+53                                              ; push rbx
+41 54                                           ; push r12
+48 89 c3                                        ; mov rbx,rax (value)
+49 89 cc                                        ; mov r12,rcx (register)
+31 d2                                           ; xor edx,edx (chunk index)
+emit_arm_mov64_loop:
+48 89 d8                                        ; mov rax,rbx
+48 89 d1                                        ; mov rcx,rdx
+48 c1 e1 04                                     ; shl rcx,4
+48 d3 e8                                        ; shr rax,cl
+48 25 ff ff 00 00                               ; and rax,0xffff
+48 c1 e0 05                                     ; shl rax,5
+4c 09 e0                                        ; or rax,r12
+48 89 d1                                        ; mov rcx,rdx
+48 c1 e1 15                                     ; shl rcx,21
+48 09 c8                                        ; or rax,rcx
+48 85 d2                                        ; test rdx,rdx
+75 @rel8:emit_arm_mov64_movk                    ; jne movk
+49 b8 00 00 80 d2 00 00 00 00                   ; mov r8,0xd2800000 (movz)
+eb @rel8:emit_arm_mov64_or                      ; jmp or
+emit_arm_mov64_movk:
+49 b8 00 00 80 f2 00 00 00 00                   ; mov r8,0xf2800000 (movk)
+emit_arm_mov64_or:
+4c 09 c0                                        ; or rax,r8
+e8 @rel32:emit_imm32                            ; call emit_imm32
+48 ff c2                                        ; inc rdx
+48 83 fa 04                                     ; cmp rdx,4
+75 @rel8:emit_arm_mov64_loop                    ; jne loop
+41 5c                                           ; pop r12
+5b                                              ; pop rbx
+5a                                              ; pop rdx
+59                                              ; pop rcx
+c3                                              ; ret
+emit_arm_imm64_x0:
+31 c9                                           ; xor ecx,ecx (x0)
+e9 @rel32:emit_arm_mov64                        ; jmp emit_arm_mov64
+emit_arm_imm64_x1:
+b9 01 00 00 00                                  ; mov ecx,1 (x1)
+e9 @rel32:emit_arm_mov64                        ; jmp emit_arm_mov64
+emit_arm_imm32_x2:
+b9 02 00 00 00                                  ; mov ecx,2 (x2)
+e9 @rel32:emit_arm_mov64                        ; jmp emit_arm_mov64
+emit_arm_frame_load:
+48 c7 c1 a0 03 40 f8                            ; mov rcx,0xf84003a0 (ldur x0,[x29,#imm9])
+e9 @rel32:emit_arm_frame_common                 ; jmp common
+emit_arm_frame_store:
+48 c7 c1 a0 03 00 f8                            ; mov rcx,0xf80003a0 (stur x0,[x29,#imm9])
+emit_arm_frame_common:
+48 85 c0                                        ; test rax,rax (disp)
+7e @rel8:emit_arm_frame_local                   ; jle local (disp <= 0)
+48 83 e8 10                                     ; sub rax,16 (param: slots are 16 bytes)
+48 d1 e0                                        ; shl rax,1
+48 83 c0 10                                     ; add rax,16
+emit_arm_frame_local:
+48 25 ff 01 00 00                               ; and rax,0x1ff (imm9)
+48 c1 e0 0c                                     ; shl rax,12
+48 09 c8                                        ; or rax,rcx
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+emit_arm_add_sp:
+48 d1 e0                                        ; shl rax,1 (argc*8 -> argc*16)
+48 c1 e0 0a                                     ; shl rax,10 (imm12 field)
+48 0d ff 03 00 91                               ; or rax,0x910003ff (add sp,sp,#imm)
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+emit_arm_cset:
+48 ba @addr64:arm_cset_table                    ; mov rdx,arm_cset_table
+48 0f b6 04 0a                                  ; movzx rax,byte [rdx+rcx] (inverted cond)
+48 c1 e0 0c                                     ; shl rax,12
+48 0d e0 07 9f 9a                               ; or rax,0x9a9f07e0 (cset x0,cond field added)
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+arm_cset_table:
+01 00 0c 0b 0a 0d                               ; inverted conds for ==,!=,<=,>=,<,>
+emit_arm_align:
+e8 @rel32:get_out_addr                          ; call get_out_addr
+48 83 e0 03                                     ; and rax,3
+74 @rel8:emit_arm_align_done                    ; je aligned
+31 c0                                           ; xor eax,eax (pad byte)
+e8 @rel32:emit1                                 ; call emit1
+eb @rel8:emit_arm_align                         ; jmp align
+emit_arm_align_done:
+c3                                              ; ret
+; ---- global access, Linux ARM64 (absolute address) ----
+emit_arm_global_load_linux:
+48 c1 e0 03                                     ; shl rax,3 (index to byte offset)
+49 b8 {globals_imm64}                           ; mov r8,globals
+4c 01 c0                                        ; add rax,r8
+b9 02 00 00 00                                  ; mov ecx,2 (x2)
+e8 @rel32:emit_arm_mov64                        ; call emit_arm_mov64
+48 c7 c0 40 00 40 f9                            ; mov rax,0xf9400040 (ldr x0,[x2])
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+emit_arm_global_store_linux:
+48 c1 e0 03                                     ; shl rax,3
+49 b8 {globals_imm64}                           ; mov r8,globals
+4c 01 c0                                        ; add rax,r8
+b9 02 00 00 00                                  ; mov ecx,2 (x2)
+e8 @rel32:emit_arm_mov64                        ; call emit_arm_mov64
+48 c7 c0 40 00 00 f9                            ; mov rax,0xf9000040 (str x0,[x2])
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+; ---- global access, macOS ARM64 (PC-relative; image slides) ----
+emit_arm_global_load_macos:
+50                                              ; push rax (index)
+e8 @rel32:emit_arm_adrp_globals                 ; call emit_arm_adrp_globals
+58                                              ; pop rax (index)
+e8 @rel32:emit_arm_global_add                   ; call emit_arm_global_add
+48 c7 c0 40 00 40 f9                            ; mov rax,0xf9400040 (ldr x0,[x2])
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+emit_arm_global_store_macos:
+50                                              ; push rax (index)
+e8 @rel32:emit_arm_adrp_globals                 ; call emit_arm_adrp_globals
+58                                              ; pop rax (index)
+e8 @rel32:emit_arm_global_add                   ; call emit_arm_global_add
+48 c7 c0 40 00 00 f9                            ; mov rax,0xf9000040 (str x0,[x2])
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+emit_arm_adrp_globals:
+e8 @rel32:get_out_addr                          ; call get_out_addr (adrp PC)
+48 c1 e8 0c                                     ; shr rax,12 (PC page)
+48 c7 c1 10 00 10 00                            ; mov rcx,0x100010 (globals page)
+48 29 c1                                        ; sub rcx,rax (imm21 page difference)
+48 89 c8                                        ; mov rax,rcx
+48 83 e0 03                                     ; and rax,3 (immlo)
+48 c1 e0 1d                                     ; shl rax,29
+48 89 ca                                        ; mov rdx,rcx
+48 c1 fa 02                                     ; sar rdx,2 (immhi)
+48 81 e2 ff ff 07 00                            ; and rdx,0x7ffff
+48 c1 e2 05                                     ; shl rdx,5
+48 09 d0                                        ; or rax,rdx
+49 b8 02 00 00 90 00 00 00 00                   ; mov r8,0x90000002 (adrp x2)
+4c 09 c0                                        ; or rax,r8
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
+emit_arm_global_add:
+48 c1 e0 03                                     ; shl rax,3 (index to byte offset)
+48 c1 e0 0a                                     ; shl rax,10 (imm12 field)
+48 0d 42 00 00 91                               ; or rax,0x91000042 (add x2,x2,#imm)
+e9 @rel32:emit_imm32                            ; jmp emit_imm32

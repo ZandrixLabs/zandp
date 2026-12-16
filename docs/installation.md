@@ -103,26 +103,26 @@ physical ARM hardware is still outstanding.
 Don't trust a downloaded binary? Fair enough — that's rather the
 point of the project. Rebuild from source. The original Linux
 compiler's source is the hand-encoded listing in
-`src/stage0-listing.txt`, and `src/stage0.hex` holds the same bytes
+`src/core/stage0-listing.txt`, and `src/core/stage0.hex` holds the same bytes
 as plain hex, so that one is just a hex-to-binary transcription:
 
 ```bash
 git clone https://github.com/ZandrixLabs/zandp.git
 cd zandp
-perl -ne 's/[^0-9a-fA-F]//g; print pack("H*", $_)' src/stage0.hex > zandp
+perl -ne 's/[^0-9a-fA-F]//g; print pack("H*", $_)' src/core/stage0.hex > zandp
 chmod +x zandp
 ```
 
 You should get 4,886 bytes, identical to the 0.1.0 release binary.
 The other variants come from the same listing plus the hand-encoded
-fragments in `src/variants/`:
+fragments in `src/fragments/`:
 
 ```bash
 python3 tools/make_variants.py
 ```
 
 That writes 15 variant binaries to `dist/` and their listings to
-`src/variants/listings/`. The script splices hand-encoded fragments
+`src/generated/listings/`. The script splices hand-encoded fragments
 and relocates address constants. It doesn't encode instructions.
 [Compiler internals](stage0-internals.md) documents how, including
 exactly what mechanical help was used.

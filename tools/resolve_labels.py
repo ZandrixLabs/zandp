@@ -9,7 +9,7 @@ Building a compiler from its .hex needs nothing but a hex-to-binary
 transcription (see README).
 
 With no arguments it rebuilds the original Linux x86-64 compiler hex
-(src/stage0.hex) exactly as before. Variant listings (other hosts and
+(src/core/stage0.hex) exactly as before. Variant listings (other hosts and
 targets, see tools/make_variants.py) pass --listing/--out/--base/
 --gen-runtime.
 """
@@ -65,8 +65,8 @@ def parse(listing_path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--listing", default=str(ROOT / "src" / "stage0-listing.txt"))
-    ap.add_argument("--out", default=str(ROOT / "src" / "stage0.hex"))
+    ap.add_argument("--listing", default=str(ROOT / "src" / "core" / "stage0-listing.txt"))
+    ap.add_argument("--out", default=str(ROOT / "src" / "core" / "stage0.hex"))
     ap.add_argument("--base", default="0x400000",
                     help="load address of this compiler image")
     ap.add_argument("--va-delta", default="0",

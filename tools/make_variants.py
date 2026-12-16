@@ -4,8 +4,8 @@
 Transparency note, same rule as the original stage-0: no C, assembler,
 or compiler encodes any instruction here. Every instruction byte comes
 from a hand-encoded listing: the shared parser/codegen core in
-src/stage0-listing.txt, plus hand-encoded per-OS fragments in
-src/variants/ (headers, host I/O shims, generated-program runtimes,
+src/core/stage0-listing.txt, plus hand-encoded per-OS fragments in
+src/fragments/ (headers, host I/O shims, generated-program runtimes,
 ARM64 templates and emit helpers).
 
 This script only does mechanical assembly of those listings:
@@ -21,9 +21,9 @@ This script only does mechanical assembly of those listings:
   - for ARM64 targets, swaps the x86 emit sequences for calls to
     hand-encoded emit helpers that emit ARM64 instruction words.
 
-It writes variant listings to src/variants/listings/ and, by running
+It writes variant listings to src/generated/listings/ + src/generated/hex/ and, by running
 the resolver and a hex-to-binary transcription, compiler binaries to
-dist/. The original Linux x86-64 compiler (src/stage0-listing.txt,
+dist/. The original Linux x86-64 compiler (src/core/stage0-listing.txt,
 ./zandp) is not touched.
 """
 import re
@@ -34,8 +34,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
-VAR = SRC / "variants"
-LISTINGS = VAR / "listings"
+FRAGMENTS = SRC / "fragments"
+LISTINGS = SRC / "generated" / "listings"
+HEX = SRC / "generated" / "hex"
 DIST = ROOT / "dist"
 
 # ---------------------------------------------------------------- hosts
@@ -43,11 +44,11 @@ DIST = ROOT / "dist"
 # offset (PE only). header: fragment file. header_len: bytes.
 HOSTS = {
     "linux-x86_64": dict(base=0x400000, va_delta=0,
-                         header="elf-x86-header.txt", header_len=120),
+                         header="header-elf-x86_64.txt", header_len=120),
     "windows-x86_64": dict(base=0x400000, va_delta=0xC00,
-                           header="pe-header.txt", header_len=1536),
+                           header="header-pe-x86_64.txt", header_len=1536),
     "macos-x86_64": dict(base=0x100000000, va_delta=0,
-                         header="macho-x86-header.txt", header_len=456),
+                         header="header-macho-x86_64.txt", header_len=456),
 }
 
 # -------------------------------------------------------------- targets
@@ -56,23 +57,23 @@ HOSTS = {
 # where access is PC-relative because the image slides).
 TARGETS = {
     "linux-x86_64": dict(base=0x400000, code_delta=0, arch="x86",
-                         header="elf-x86-header.txt", header_len=120,
+                         header="header-elf-x86_64.txt", header_len=120,
                          runtime=None, globals=0x410000),
     "windows-x86_64": dict(base=0x400000, code_delta=0xC00, arch="x86",
-                           header="pe-header.txt", header_len=1536,
-                           runtime="runtime-windows.txt",
+                           header="header-pe-x86_64.txt", header_len=1536,
+                           runtime="runtime-windows-x86_64.txt",
                            globals=0x410000),
     "macos-x86_64": dict(base=0x100000000, code_delta=0, arch="x86",
-                         header="macho-x86-header.txt", header_len=456,
-                         runtime="runtime-macos-x86.txt",
+                         header="header-macho-x86_64.txt", header_len=456,
+                         runtime="runtime-macos-x86_64.txt",
                          globals=0x100010000),
     "linux-arm64": dict(base=0x400000, code_delta=0, arch="arm64",
-                        header="elf-arm64-header.txt", header_len=120,
-                        runtime="runtime-arm64-linux.txt",
+                        header="header-elf-arm64.txt", header_len=120,
+                        runtime="runtime-linux-arm64.txt",
                         globals=0x410000),
     "macos-arm64": dict(base=0x100000000, code_delta=0, arch="arm64",
-                        header="macho-arm64-header.txt", header_len=464,
-                        runtime="runtime-arm64-macos.txt",
+                        header="header-macho-arm64.txt", header_len=464,
+                        runtime="runtime-macos-arm64.txt",
                         globals=None),
 }
 
@@ -89,7 +90,7 @@ TPL_LEN_ARM = dict(tpl_prologue=12, tpl_epilogue=12, tpl_ret0=16,
 
 
 def read_fragment(name):
-    return (VAR / name).read_text().splitlines()
+    return (FRAGMENTS / name).read_text().splitlines()
 
 
 def fragment_section(lines, start_label, end_label=None):
@@ -108,7 +109,7 @@ def fragment_section(lines, start_label, end_label=None):
 
 
 def base_regions():
-    lines = (SRC / "stage0-listing.txt").read_text().splitlines()
+    lines = (SRC / "core" / "stage0-listing.txt").read_text().splitlines()
     def idx(pred, start=0):
         for i in range(start, len(lines)):
             if pred(lines[i]):
@@ -379,7 +380,7 @@ def assemble_main(regions, host_name, target_name, target):
     main = list(regions["main"])
     error = list(regions["error"])
     if host_name.startswith("windows"):
-        frag = read_fragment("host-windows.txt")
+        frag = read_fragment("host-windows-x86_64.txt")
         read_part = fragment_section(frag, "_start", "write_loop")
         write_part = fragment_section(frag, "write_loop", "error")
         error = fragment_section(frag, "error")
@@ -441,7 +442,7 @@ def assemble_main(regions, host_name, target_name, target):
 def arm_transforms(core, target_name, target):
     """Swap x86 emit sequences in the core for ARM64 emit-helper calls."""
     # Branch/call/patch helpers: replace emit_call_to..patch_here.
-    frag = read_fragment("arm-helpers.txt")
+    frag = read_fragment("helpers-arm64.txt")
     helpers = fragment_section(frag, "emit_call_to")
     # Drop the other OS's global-access helpers (dead code, and the
     # Linux ones carry a {globals_imm64} placeholder).
@@ -569,7 +570,7 @@ def arm_transforms(core, target_name, target):
 def tpl_exit_len(target):
     if target["arch"] == "arm64":
         return 12
-    return 25 if target["runtime"] == "runtime-windows.txt" else 9
+    return 25 if target["runtime"] == "runtime-windows-x86_64.txt" else 9
 
 
 def build_variant(host_name, target_name, regions):
@@ -622,19 +623,20 @@ def build_variant(host_name, target_name, regions):
         f"{target_name} target",
         "=" * 70,
         "Generated by tools/make_variants.py from the hand-encoded core",
-        "listing (src/stage0-listing.txt) and hand-encoded fragments in",
-        "src/variants/. Every instruction byte was encoded by hand; the",
+        "listing (src/core/stage0-listing.txt) and hand-encoded fragments in",
+        "src/fragments/. Every instruction byte was encoded by hand; the",
         "generator only splices fragments and relocates address",
         "constants. See docs/stage0-internals.md.",
         "",
     ]
     listing = prose + header + body
     LISTINGS.mkdir(parents=True, exist_ok=True)
+    HEX.mkdir(parents=True, exist_ok=True)
     DIST.mkdir(parents=True, exist_ok=True)
     name = f"zandp-{host_name}-to-{target_name}"
     listing_path = LISTINGS / f"{name}-listing.txt"
     listing_path.write_text("\n".join(listing) + "\n")
-    hex_path = LISTINGS / f"{name}.hex"
+    hex_path = HEX / f"{name}.hex"
     gen_runtime = target["base"] + target["code_delta"] + \
         target["header_len"]
     subprocess.run(

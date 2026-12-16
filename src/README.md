@@ -1,0 +1,32 @@
+# How the compiler is built
+
+Everything under `src/` is hand-encoded machine code listings, plus
+generated files clearly separated from them.
+
+- `core/` — the stage-0 compiler itself. `stage0-listing.txt` is the
+  source: every instruction as hex bytes with the mnemonic in a
+  comment. `stage0.hex` is the same bytes without comments.
+  `tools/resolve_labels.py` turns the listing into the hex file; it
+  computes label offsets and jump displacements, nothing more. It does
+  not encode instructions.
+- `fragments/` — hand-encoded per-OS pieces, named
+  `<kind>-<os>-<arch>.txt`: executable headers (`header-elf-x86_64`,
+  `header-pe-x86_64`, `header-macho-arm64`, ...), generated-program
+  runtimes, the Windows host I/O shim, and the ARM64 templates and
+  emit helpers.
+- `generated/` — output of `tools/make_variants.py`: the spliced
+  listing and hex for each of the 15 host/target compiler variants.
+  Checked in so anyone can read exactly what shipped, but never edited
+  by hand. Regenerate instead.
+
+To rebuild everything:
+
+    python3 tools/resolve_labels.py
+    python3 tools/make_variants.py
+
+That writes the 15 compiler binaries to `dist/` (gitignored; they ship
+as release assets). The original Linux x86-64 compiler is 4,886 bytes
+and does not change unless the core listing changes on purpose.
+
+The long version, including what mechanical help was used and what
+was verified where, is in `docs/stage0-internals.md`.

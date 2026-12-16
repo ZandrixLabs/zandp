@@ -35,11 +35,11 @@ Nothing to install, no runtime. What comes out runs on its own.
 
 You can also rebuild the compiler yourself, and honestly we'd rather you
 did than trust a binary. The source is the listing in
-`src/stage0-listing.txt`; `src/stage0.hex` is the same bytes as plain
+`src/core/stage0-listing.txt`; `src/core/stage0.hex` is the same bytes as plain
 hex, so rebuilding is a hex-to-binary transcription:
 
 ```
-perl -ne 's/[^0-9a-fA-F]//g; print pack("H*", $_)' src/stage0.hex > zandp
+perl -ne 's/[^0-9a-fA-F]//g; print pack("H*", $_)' src/core/stage0.hex > zandp
 chmod +x zandp
 ```
 

@@ -1,0 +1,71 @@
+; ---- header: macOS x86-64 Mach-O (456 bytes, code at file offset 456) ----
+; Hand-encoded. Static, no-dyld design: LC_UNIXTHREAD entry (the kernel
+; jumps straight to rip; LC_MAIN would require dyld and libSystem),
+; flags 0 (no PIE: code uses absolute addresses), __TEXT r-x and
+; __DATA rw- as separate segments (no W+X anywhere). __DATA is all
+; zero-fill (fileoff 0, filesize 0) covering buffers/globals at
+; base+0x10000 onward, base 0x100000000. __TEXT filesize is at file
+; offset 152 and the LC_UNIXTHREAD rip at file offset 416; both are
+; patched in generated programs. Generated files are padded to at
+; least 4096 bytes (XNU is reported to refuse smaller Mach-O files).
+; Runtime is UNVERIFIED: no Mac was available. See
+; docs/stage0-internals.md.
+cf fa ed fe                                     ; MH_MAGIC_64
+07 00 00 01                                     ; CPU_TYPE_X86_64
+03 00 00 00                                     ; CPU_SUBTYPE_X86_64_ALL
+02 00 00 00                                     ; MH_EXECUTE
+05 00 00 00                                     ; ncmds = 5
+a8 01 00 00                                     ; sizeofcmds = 424
+00 00 00 00                                     ; flags = 0 (no PIE, no DYLDLINK)
+00 00 00 00                                     ; reserved
+19 00 00 00 48 00 00 00                         ; LC_SEGMENT_64 __PAGEZERO, cmdsize 72
+5f 5f 50 41 47 45 5a 45 52 4f 00 00 00 00 00 00 ; "__PAGEZERO"
+00 00 00 00 00 00 00 00                         ; vmaddr 0
+00 00 00 00 01 00 00 00                         ; vmsize 0x100000000
+00 00 00 00 00 00 00 00                         ; fileoff 0
+00 00 00 00 00 00 00 00                         ; filesize 0
+00 00 00 00                                     ; maxprot 0
+00 00 00 00                                     ; initprot 0
+00 00 00 00                                     ; nsects 0
+00 00 00 00                                     ; flags 0
+19 00 00 00 48 00 00 00                         ; LC_SEGMENT_64 __TEXT, cmdsize 72
+5f 5f 54 45 58 54 00 00 00 00 00 00 00 00 00 00 ; "__TEXT"
+00 00 00 00 01 00 00 00                         ; vmaddr 0x100000000
+00 00 01 00 00 00 00 00                         ; vmsize 0x10000
+00 00 00 00 00 00 00 00                         ; fileoff 0
+@filesz64                                       ; filesize (patched in generated programs)
+05 00 00 00                                     ; maxprot r-x
+05 00 00 00                                     ; initprot r-x
+00 00 00 00                                     ; nsects 0
+00 00 00 00                                     ; flags 0
+19 00 00 00 48 00 00 00                         ; LC_SEGMENT_64 __DATA, cmdsize 72
+5f 5f 44 41 54 41 00 00 00 00 00 00 00 00 00 00 ; "__DATA"
+00 00 01 00 01 00 00 00                         ; vmaddr 0x100010000
+00 00 0f 00 00 00 00 00                         ; vmsize 0xf0000
+00 00 00 00 00 00 00 00                         ; fileoff 0 (filesize 0, all zero-fill)
+00 00 00 00 00 00 00 00                         ; filesize 0
+03 00 00 00                                     ; maxprot rw-
+03 00 00 00                                     ; initprot rw-
+00 00 00 00                                     ; nsects 0
+00 00 00 00                                     ; flags 0
+32 00 00 00 18 00 00 00                         ; LC_BUILD_VERSION, cmdsize 24
+01 00 00 00                                     ; platform macOS
+00 0e 0a 00                                     ; minos 10.14.0
+00 0e 0a 00                                     ; sdk 10.14.0
+00 00 00 00                                     ; ntools 0
+05 00 00 00 b8 00 00 00                         ; LC_UNIXTHREAD, cmdsize 184
+04 00 00 00                                     ; flavor x86_THREAD_STATE64
+2a 00 00 00                                     ; count 42
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; rax rbx
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; rcx rdx
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; rdi rsi
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; rbp rsp (kernel replaces rsp)
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; r8 r9
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; r10 r11
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; r12 r13
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; r14 r15
+c8 01 00 00 01 00 00 00                         ; rip = 0x1000001c8 (patched in generated programs)
+02 02 00 00 00 00 00 00                         ; rflags 0x202
+00 00 00 00 00 00 00 00                         ; cs (kernel sets selectors)
+00 00 00 00 00 00 00 00                         ; fs
+00 00 00 00 00 00 00 00                         ; gs

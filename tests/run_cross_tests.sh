@@ -1,7 +1,7 @@
 #!/bin/sh
 # Cross-target tests for the 0.2.0 compiler variants in dist/.
 #
-# For every target, each tests/*.zp program must compile with the
+# For every target, each tests/language/*.zp program must compile with the
 # Linux x86-64 host variant, and each tests/error/*.zp program must be
 # rejected. Programs are then run where a runner exists on this
 # machine: Linux x86-64 natively, Linux ARM64 under qemu-aarch64 if
@@ -25,7 +25,7 @@ for target in linux-x86_64 windows-x86_64 macos-x86_64 linux-arm64 macos-arm64; 
     fi
     pass=0
     total=0
-    for src in "$script_dir"/*.zp; do
+    for src in "$script_dir"/language/*.zp; do
         total=$((total + 1))
         if "$compiler" < "$src" > "$tmp/prog" 2> "$tmp/err" && [ -s "$tmp/prog" ]; then
             pass=$((pass + 1))
@@ -56,12 +56,12 @@ run_suite() {
     compiler="$root/dist/zandp-linux-x86_64-to-$target"
     pass=0
     total=0
-    for src in "$script_dir"/*.zp; do
+    for src in "$script_dir"/language/*.zp; do
         total=$((total + 1))
         name=$(basename "$src" .zp)
         "$compiler" < "$src" > "$tmp/prog" 2> "$tmp/err" || { echo "FAIL $target $name compile"; fail=1; continue; }
         chmod +x "$tmp/prog"
-        if $runner "$tmp/prog" > "$tmp/out" 2> "$tmp/err" && diff -q "$script_dir/$name.expected" "$tmp/out" > /dev/null; then
+        if $runner "$tmp/prog" > "$tmp/out" 2> "$tmp/err" && diff -q "$script_dir/language/$name.expected" "$tmp/out" > /dev/null; then
             pass=$((pass + 1))
         else
             echo "FAIL $target run $name"

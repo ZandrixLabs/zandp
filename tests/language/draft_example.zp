@@ -1,0 +1,17 @@
+# Count and classify numbers
+limit = 10
+i = 1
+
+while i <= limit:
+    if i % 2 == 0:
+        print(i)
+        print("is even")
+    else:
+        print(i)
+        print("is odd")
+    i = i + 1
+
+def double(n):
+    return n * 2
+
+print(double(21))

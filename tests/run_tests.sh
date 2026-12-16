@@ -1,13 +1,13 @@
 #!/bin/sh
 # Run the ZandP test programs against a compiler.
-# Usage: run_tests.sh [compiler]   (default: ../zandp relative to this script)
+# Usage: run_tests.sh [compiler]   (default: ../dist/zandp-linux-x86_64-to-linux-x86_64)
 #
-# Each tests/*.zp must compile, exit 0, and print exactly its .expected
+# Each tests/language/*.zp must compile, exit 0, and print exactly its .expected
 # file. Each tests/error/*.zp must fail to compile with a non-zero exit
 # code and a message containing "error" on stderr.
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-compiler=${1:-"$script_dir/../zandp"}
+compiler=${1:-"$script_dir/../dist/zandp-linux-x86_64-to-linux-x86_64"}
 
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT INT TERM
@@ -15,10 +15,10 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 pass=0
 fail=0
 
-for src in "$script_dir"/*.zp; do
+for src in "$script_dir"/language/*.zp; do
     [ -e "$src" ] || continue
     name=$(basename "$src" .zp)
-    expected="$script_dir/$name.expected"
+    expected="$script_dir/language/$name.expected"
     exe="$tmp/$name"
     out="$tmp/$name.out"
     err="$tmp/$name.err"

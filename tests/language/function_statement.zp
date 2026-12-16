@@ -1,0 +1,6 @@
+def show(n):
+    print(n)
+    return n
+
+show(7)
+print(show(8) + 1)
