@@ -1,2 +1,0 @@
-x = 3  # set x
-print(x)  # show it
