@@ -1,5 +1,0 @@
-def double(n):
-    return n * 2
-
-print(double(21))
-print(double(0 - 4))
