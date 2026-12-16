@@ -53,3 +53,20 @@ while i < 15:
 
 `count.zp` is the README program: loop, condition, and a function,
 printing odd/even for 1 to 10 and then `42`.
+
+## Grades with else if
+
+`grades.zp` chains conditions with `else if` (development branch,
+next monthly release):
+
+```
+def grade(score):
+    if score >= 90:
+        print("A")
+    else if score >= 75:
+        print("B")
+    else if (score >= 60):
+        print("C")
+    else:
+        print("D")
+```

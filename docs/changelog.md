@@ -4,6 +4,15 @@ title: Changelog
 
 # Changelog
 
+## Unreleased (0.3.0 in progress)
+
+First 0.3.0 increment, on the development branch — not released yet.
+`else if` chains, spelled out instead of `elif` (writing `elif` is a
+compile error), and optional parentheses around conditions:
+`if (x > 0):`, `else if (x == 0):`, `while (i < 10):`. The core
+compiler grew from 4,886 to 5,052 bytes, still hand-encoded. Test
+suite is 35 programs now (28 language, 7 error).
+
 ## 0.2.0
 
 More operating systems. Hosts: Linux, Windows, macOS on x86-64.

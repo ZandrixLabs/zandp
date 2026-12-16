@@ -126,14 +126,22 @@ No `and`, `or`, or `not` yet. Nest `if`s, or do arithmetic on the
 ## Conditionals
 
 ```
-if x > 0:
-    print("positive")
+if score >= 90:
+    print("A")
+else if score >= 75:
+    print("B")
+else if score >= 60:
+    print("C")
 else:
-    print("not positive")
+    print("D")
 ```
 
-Non-zero is true. `else` is optional. No `elif`; nest an `if`
-inside the `else`.
+Non-zero is true. Chains use `else if`, spelled out — there is no
+`elif`, and writing it is a compile error. The final `else` is
+optional, and so are parentheses around the condition:
+`if (x > 0):`, `else if (x == 0):`, and `while (i < 10):` all work,
+same as without them. (New on the development branch; it ships with
+the next monthly release, not in 0.2.0.)
 
 ## Loops
 

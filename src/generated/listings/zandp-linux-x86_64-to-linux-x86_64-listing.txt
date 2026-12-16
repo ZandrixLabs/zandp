@@ -860,25 +860,49 @@ check_else:
 e8 @rel32:skip_blank                            ; call skip_blank
 e8 @rel32:at_eof                                ; call at_eof
 48 85 c0                                        ; test rax,rax
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 e8 @rel32:peek_indent                           ; call peek_indent
 48 3b 04 24                                     ; cmp rax,[rsp]
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 48 a1 00 40 49 00 00 00 00 00                   ; mov rax,[CUR]
 48 03 04 24                                     ; add rax,[rsp]
 48 89 c1                                        ; mov rcx,rax
 80 39 65                                        ; cmp byte [rcx],'e'
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 80 79 01 6c                                     ; cmp byte [rcx+1],'l'
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 80 79 02 73                                     ; cmp byte [rcx+2],'s'
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 80 79 03 65                                     ; cmp byte [rcx+3],'e'
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 80 79 04 3a                                     ; cmp byte [rcx+4],':'
-74 @rel8:check_else_yes                         ; je yes
+74 @rel8:check_else_yes                         ; je yes (plain else)
 80 79 04 20                                     ; cmp byte [rcx+4],' '
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
+ba 04 00 00 00                                  ; mov edx,4 (offset past "else")
+check_else_scan:
+80 3c 11 20                                     ; cmp byte [rcx+rdx],' '
+75 @rel8:check_else_scan_done                   ; jne scan done
+48 ff c2                                        ; inc rdx
+eb @rel8:check_else_scan                        ; jmp scan (skip spaces)
+check_else_scan_done:
+80 3c 11 3a                                     ; cmp byte [rcx+rdx],':'
+74 @rel8:check_else_yes                         ; je yes (else with spaces)
+80 3c 11 69                                     ; cmp byte [rcx+rdx],'i'
+0f 85 @rel32:check_else_no                          ; jne no
+80 7c 11 01 66                                  ; cmp byte [rcx+rdx+1],'f'
+0f 85 @rel32:check_else_no                          ; jne no
+80 7c 11 02 20                                  ; cmp byte [rcx+rdx+2],' '
+74 @rel8:check_else_if                          ; je else if
+80 7c 11 02 28                                  ; cmp byte [rcx+rdx+2],'('
+0f 85 @rel32:check_else_no                          ; jne no
+check_else_if:
+48 8d 04 11                                     ; lea rax,[rcx+rdx] (the "if")
+48 83 c0 02                                     ; add rax,2 (past "if")
+48 a3 00 40 49 00 00 00 00 00                   ; mov [CUR],rax
+b8 02 00 00 00                                  ; mov eax,2 (else if)
+59                                              ; pop rcx (discard indent)
+c3                                              ; ret
 check_else_yes:
 48 a1 00 40 49 00 00 00 00 00                   ; mov rax,[CUR]
 48 03 04 24                                     ; add rax,[rsp]
@@ -909,7 +933,7 @@ e8 @rel32:parse_name                            ; call parse_name
 b9 02 00 00 00                                  ; mov ecx,2
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
-0f 85 @rel32:stmt_if                            ; jne stmt_if
+0f 85 @rel32:stmt_if_dispatch                   ; jne stmt_if_dispatch
 48 be @addr64:kw_else                           ; mov rsi,kw_else
 b9 04 00 00 00                                  ; mov ecx,4
 e8 @rel32:name_eq                               ; call name_eq
@@ -1022,7 +1046,12 @@ e8 @rel32:emit_imm64                            ; call emit_imm64
 stmt_done:
 58                                              ; pop rax (indent)
 c3                                              ; ret
+stmt_if_dispatch:
+58                                              ; pop rax (indent)
+e8 @rel32:stmt_if                               ; call stmt_if (the if/else-if chain)
+c3                                              ; ret
 stmt_if:
+50                                              ; push rax (indent)
 e8 @rel32:parse_expr                            ; call parse_expr
 b0 3a                                           ; mov al,':'
 e8 @rel32:expect_char                           ; call expect_char
@@ -1039,6 +1068,8 @@ e8 @rel32:parse_block                           ; call parse_block
 e8 @rel32:check_else                            ; call check_else
 48 85 c0                                        ; test rax,rax
 74 @rel8:stmt_if_no_else                        ; je no else
+48 83 f8 02                                     ; cmp rax,2
+74 @rel8:stmt_if_else_if                        ; je else if
 e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph
 50                                              ; push rax (end patch)
 48 8b 44 24 08                                  ; mov rax,[rsp+8] (je patch)
@@ -1053,6 +1084,17 @@ e9 @rel32:stmt_done                              ; jmp done
 stmt_if_no_else:
 58                                              ; pop rax (je patch)
 e8 @rel32:patch_here                            ; call patch_here
+e9 @rel32:stmt_done                              ; jmp done
+stmt_if_else_if:
+e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph (jump to chain end)
+50                                              ; push rax (end patch)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (je patch)
+e8 @rel32:patch_here                            ; call patch_here (false lands here)
+48 8b 44 24 10                                  ; mov rax,[rsp+16] (indent)
+e8 @rel32:stmt_if                               ; call stmt_if (rest of the chain)
+58                                              ; pop rax (end patch)
+e8 @rel32:patch_here                            ; call patch_here
+58                                              ; pop rax (je patch, discard)
 e9 @rel32:stmt_done                              ; jmp done
 stmt_while:
 e8 @rel32:get_out_addr                          ; call get_out_addr
