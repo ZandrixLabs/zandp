@@ -144,7 +144,7 @@ say that here than claim support we haven't seen work.
 
 ZandP is released under the ZandP License — see `LICENSE`. The terms are
 modeled on the Python Software Foundation License Version 2, adapted for
-ZandP and ZandrixAI. ZandP isn't affiliated with or endorsed by the
+ZandP and Zandrix. ZandP isn't affiliated with or endorsed by the
 Python Software Foundation.
 
-Copyright (c) 2026 ZandrixAI.
+Copyright (c) 2026 Zandrix.
