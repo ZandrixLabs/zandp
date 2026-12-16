@@ -1,15 +1,14 @@
 # How the stage-0 compiler works
 
-The stage-0 compiler is a single Linux x86-64 executable, 4,886 bytes,
-hand-written in machine code. Its source is `src/stage0-listing.txt`: every
-instruction written out as hex bytes with the mnemonic in a comment.
-`src/stage0.hex` is the same bytes as plain hex text, and the `zandp`
-binary attached to each release is that hex transcribed to binary.
+One Linux x86-64 executable, 4,886 bytes, hand-written in machine
+code. Source is `src/stage0-listing.txt` — every instruction as hex
+bytes with the mnemonic in a comment. `src/stage0.hex` is the same
+bytes as plain hex, and the release binary is that hex transcribed.
 
 ## Transparency note
 
-No C, Python, assembler, or compiler encoded any instruction in stage-0.
-Two mechanical aids were used, and they are worth stating plainly:
+No C, Python, assembler, or compiler encoded any instruction here.
+Two mechanical aids were used. Stating them plainly:
 
 - `tools/resolve_labels.py` reads the listing, computes label
   offsets, jump displacements, and label addresses (the `@` tokens in the
@@ -21,8 +20,31 @@ Two mechanical aids were used, and they are worth stating plainly:
   transcription (a `perl` one-liner in the README, or `xxd -r -p` where
   available).
 
-Debugging used `strace`, `objdump` disassembly of the hand-encoded bytes,
-and shell test scripts. None of those produced compiler bytes.
+Debugging was `strace`, `objdump` on the hand-encoded bytes, and
+shell test scripts. None of that produced compiler bytes.
+
+Same rule for the 0.2.0 variants below. Every new byte — PE and
+Mach-O headers, Windows shims and runtime, macOS syscall numbers,
+ARM64 templates and runtimes, the x86-64 emit helpers that produce
+ARM64 words — was hand-encoded in `src/variants/`. Two more
+mechanical aids, same kind as the label resolver:
+
+- `tools/make_variants.py` splices the hand-encoded fragments into
+  the shared parser/codegen core, relocates absolute address
+  constants for a different load base, rewrites absolute disp32
+  scalar accesses to RIP-relative form (disp32 cannot reach
+  `0x100000000`), rewrites imm32 address add/sub into an imm64
+  sequence, patches template-length immediates, and for ARM64
+  targets swaps x86 emit sequences for calls to the hand-encoded
+  emit helpers. It encodes no instructions; the replacement byte
+  sequences it inserts are written out in the script and fragments
+  as hand-encoded hex.
+- Verification used `file`, `llvm-readobj`/`llvm-otool`/
+  `llvm-objdump` disassembly and structure checks, Wine 9.0 for the
+  Windows binaries, and qemu-aarch64 8.2 for the Linux ARM64
+  programs. Those tools only inspected or ran the bytes. None of
+  them produced compiler bytes, and no assembler was used at any
+  point.
 
 ## Building the compiler
 
@@ -33,8 +55,8 @@ chmod +x zandp
 
 ## What the compiler does
 
-`zandp` reads the whole ZandP program from standard input, compiles it in
-one pass, and writes a complete ELF executable to standard output:
+`zandp` reads the whole program from stdin, compiles it in one pass,
+writes a complete ELF to stdout:
 
 ```
 ./zandp < program.zp > program
@@ -42,42 +64,104 @@ chmod +x program
 ./program
 ```
 
-The compiler is a recursive-descent parser that emits x86-64 code as it
-parses. Expressions leave their value in `rax`; binary operators push the
-left side, evaluate the right side into `rcx`, then combine. `if` and
-`while` emit conditional jumps whose displacements are patched once the
-block end is known. A `def` emits a jump over the function body, records
-the body's address, and compiles the body with a stack frame: parameters
-are read from above the frame pointer, locals from below it, which is what
-makes recursion work. Global variables live at fixed addresses in the
-generated program.
+Recursive-descent parser, emits x86-64 as it parses. Expressions
+leave their value in `rax`; binary operators push the left side,
+evaluate the right into `rcx`, combine. `if` and `while` emit jumps
+patched once the block end is known. A `def` jumps over its body,
+records the address, compiles the body with a stack frame —
+parameters above the frame pointer, locals below. That's what makes
+recursion work. Globals sit at fixed addresses in the output.
 
-Every generated program starts with a small runtime, copied from a
-template inside the compiler: print a signed 64-bit integer, print a text
-literal, and the division-by-zero error path. The generated executable is
-standalone; it needs no interpreter, libraries, or ZandP installation.
+Every generated program starts with a small runtime copied from a
+template in the compiler: print an integer, print text, division-by-
+zero error path. Standalone. No interpreter, no libraries, no ZandP
+installation needed to run the result.
 
 ## Memory layout
 
-The compiler loads at `0x400000` as one read/write/execute segment. Its
-buffers sit in the zero-filled tail of the segment: source text at
-`0x410000`, the output ELF at `0x450000`, symbol tables at `0x490000`
-onwards. Generated programs also load at `0x400000`, with global variables
-at `0x410000`. That is why generated programs are limited to under
-61,440 bytes: the code must not reach the variable area.
+Loads at `0x400000`, one read/write/execute segment. Buffers live in
+the zero-filled tail: source at `0x410000`, output ELF at `0x450000`,
+symbol tables from `0x490000`. Generated programs load at `0x400000`
+too, globals at `0x410000` — hence the 61,440-byte cap. Code mustn't
+reach the variable area.
 
 ## Limits that come from this design
 
-- At most 256 global variables, 64 functions, 15 parameters per function,
-  and 15 local variables per function (parameters not counted).
-- Names are at most 15 characters, because symbol table entries store
-  16-byte zero-padded names.
-- Source text is at most 256 KiB.
-- One pass, no optimization: the generated code is correct, not clever.
+Caps: 256 globals, 64 functions, 15 parameters and 15 locals per
+function (parameters not counted in the locals). Names max 15
+characters, because symbol entries store 16-byte zero-padded names.
+Source max 256 KiB. One pass, no optimization — generated code is
+correct, not clever.
+
+## Operating-system variants (0.2.0)
+
+One shared parser/codegen core; three things vary per host/target:
+the executable header, the host I/O shims, and the generated
+runtime/encoding. Per-target variants instead of a target flag,
+because the core has no argument parsing and no honest room to grow
+one in hand-encoded form. A variant is the same core with different
+hand-encoded pieces spliced in, which keeps the original Linux
+compiler byte-identical. Names are `zandp-<host>-to-<target>`, built
+by `tools/make_variants.py` into `dist/`, listings in
+`src/variants/listings/`. Hosts: Linux, Windows, macOS on x86-64.
+Targets add Linux ARM64 and macOS ARM64. 15 variants, 5,038 to 8,287
+bytes each.
+
+Per target:
+
+- **Linux x86-64** is the original. The variant produced by the
+  generator passes the same 31/31 suite; `./zandp` itself is
+  untouched and still 4,886 bytes.
+- **Windows x86-64** is a PE32+ console executable, image base
+  `0x400000`, no ASLR (the code uses absolute addresses), one RWX
+  `.text` section whose zero-filled tail holds the buffers and
+  globals at the same addresses as Linux. The import table sits at
+  the start of the section and imports `GetStdHandle`, `ReadFile`,
+  `WriteFile`, and `ExitProcess` from kernel32. A failed `ReadFile`
+  is treated as end of input, which covers the broken-pipe case
+  when source is piped in. Host and generated programs ran the full
+  suite under Wine 9.0. Real Windows has not run them yet.
+- **macOS x86-64** is a static Mach-O with no dyld: `LC_UNIXTHREAD`
+  entry, flags 0 (no PIE), `__TEXT` r-x and `__DATA` rw- as separate
+  segments, BSD syscall numbers (`0x2000001/3/4`) with carry-flag
+  error checks in the host shims. Generated files are padded to at
+  least 4,096 bytes because XNU is reported to refuse smaller
+  Mach-O files. Structurally checked with `llvm-otool`; not run on
+  a Mac. Unverified.
+- **Linux ARM64** is an AArch64 ELF, same layout as x86-64 with
+  `p_align` `0x10000` so 64K-page kernels load it. The backend is
+  new: hand-encoded ARM64 templates plus x86-64 emit helpers that
+  write ARM64 instruction words for branches, calls, frame access,
+  global access, comparisons (`cset`), and 64-bit constants
+  (`movz`/`movk`). The full v0 language compiles, and all 25 test
+  programs produced the expected output under qemu-aarch64.
+  Physical ARM hardware has not run them yet.
+- **macOS ARM64** is an ARM64 Mach-O with `LC_MAIN`, dyld and
+  libSystem load commands, `svc #0x80` with the syscall number in
+  `x16`, and PC-relative global access (`adrp`) because the image
+  slides. It does not emit a code signature, and unsigned ARM64
+  code is killed by macOS, so generated programs need
+  `codesign --force --sign -` before they run. Emitting an ad-hoc
+  signature from the compiler would mean implementing SHA-256 page
+  hashing in hand-written machine code; we have not done that.
+  Structurally checked only. Unverified.
+
+What's missing, and why:
+
+- **No native ARM64 host compiler.** The ARM64 backend emits ARM64
+  code from an x86-64 host. A compiler that itself runs on ARM64
+  means rewriting the whole core in hand-encoded AArch64. That is
+  the honest next step, and qemu-aarch64 now exists in our test
+  setup to check it against, but it is not in 0.2.0 and we do not
+  claim it.
+- **No Android or iOS.** Android wants PIE executables linked
+  against its own loader conventions and iOS wants signed app
+  bundles with entitlements. Neither is a header swap, and faking
+  either would be worse than leaving them out.
 
 ## Next step
 
-Stage-0 exists to bootstrap. Once ZandP can read and write files and work
-with byte arrays, the compiler gets rewritten in ZandP itself and compiled
-by stage-0. From that point the language is self-hosting and stage-0 is
-only kept as the historical seed.
+Stage-0 exists to bootstrap. Once ZandP reads/writes files and
+handles byte arrays, we rewrite the compiler in ZandP and compile it
+with stage-0. From there it's self-hosting, and stage-0 stays around
+as the historical seed.

@@ -4,7 +4,7 @@ title: Examples
 
 # Examples
 
-Complete programs live in the `examples/` folder of the
+Complete programs live in `examples/` in the
 [repository](https://github.com/ZandrixLabs/zandp/tree/main/examples).
 Compile any of them the same way:
 
@@ -51,6 +51,5 @@ while i < 15:
 
 ## Count and classify
 
-The `count.zp` example combines a loop, a condition, and a function —
-it's the program from the README, printing whether each number from 1
-to 10 is odd or even, then `42`.
+`count.zp` is the README program: loop, condition, and a function,
+printing odd/even for 1 to 10 and then `42`.

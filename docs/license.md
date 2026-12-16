@@ -4,12 +4,13 @@ title: License
 
 # License
 
-ZandP is released under the ZandP License. I modeled the terms on the
-Python Software Foundation License Version 2 and adapted them for ZandP
-and Zandrix. ZandP isn't affiliated with or endorsed by the Python
-Software Foundation.
+ZandP is released under the ZandP License. The terms are modeled on
+the Python Software Foundation License Version 2 and adapted for
+ZandP and Zandrix. To be clear: ZandP isn't affiliated with or
+endorsed by the Python Software Foundation, we just liked how their
+license reads and kept the shape of it.
 
-The full text is in the
+Full text in the
 [LICENSE file](https://github.com/ZandrixLabs/zandp/blob/main/LICENSE)
 in the repository.
 

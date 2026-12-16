@@ -1,9 +1,9 @@
-# ZandP language reference (0.1.0)
+# ZandP language reference (0.2.0)
 
-This describes the language as implemented by the stage-0 compiler in
-version 0.1.0. It is a small subset of a Python-like syntax, on purpose:
-the compiler was hand-written in x86-64 machine code, so the language grows
-as the compiler does.
+What the stage-0 compiler implements in 0.2.0. The language didn't
+change from 0.1.0 — 0.2.0 added operating systems, not syntax. It's a
+small Python-like subset, deliberately. The compiler was hand-written
+in machine code, so the language grows as the compiler does.
 
 Compiling a program:
 
@@ -13,17 +13,22 @@ chmod +x program
 ./program
 ```
 
-The compiler reads source from standard input and writes a Linux x86-64 ELF
-executable to standard output.
+Source in on stdin, standalone executable out on stdout. The format
+depends on the variant: ELF for Linux (x86-64 and ARM64), PE for
+Windows x86-64, Mach-O for macOS (x86-64 and ARM64). Variants are
+named `zandp-<host>-to-<target>`; [Installation](installation.md)
+says which exist and how far each is verified. Two practical notes:
+Windows output needs an `.exe` name to run, and macOS ARM64 output
+needs an ad-hoc signature (`codesign --force --sign -`) before macOS
+will start it.
 
 ## Program structure
 
-A program is a sequence of statements, one per line. Blocks are defined by
-indentation, exactly 4 spaces per level (no tabs). Block headers end with
-`:`. There are no braces and no semicolons.
+Statements, one per line. Blocks are indentation — exactly 4 spaces
+per level, no tabs — and headers end with `:`. No braces, no
+semicolons.
 
-`#` starts a comment that runs to the end of the line. Blank lines are
-ignored.
+`#` comments to end of line. Blank lines are ignored.
 
 ```
 # a comment
@@ -34,12 +39,9 @@ print(x)
 
 ## Values
 
-There are two kinds of value:
-
-- Signed 64-bit integers. These can be stored in variables and used in
-  expressions.
-- Text literals, written in double quotes. In this version text can only be
-  printed; it cannot be stored in a variable.
+Two kinds. Signed 64-bit integers, which go in variables and
+expressions. And text literals in double quotes, which for now can
+only be printed — you can't store one in a variable yet.
 
 ## Variables
 
@@ -51,11 +53,11 @@ x = x + 1
 print(x)
 ```
 
-Reading a variable that was never assigned gives 0; it is not an error.
-Names are at most 15 characters long.
+Reading a variable that was never assigned gives 0. Not an error —
+a wart we know about. Names cap out at 15 characters.
 
-Variables assigned at the top level are global. Variables assigned inside a
-function are local to that function (see Functions).
+Top-level assignments are global. Assignments inside a function are
+local to it (see Functions).
 
 ## Printing
 
@@ -97,17 +99,19 @@ print((2 + 3) * 4)
 print(-5 + 3)
 ```
 
-Division and remainder follow the x86-64 convention:
+Division and remainder truncate toward zero, every target:
 
 - `/` truncates toward zero: `7 / 2` is `3`, `-7 / 2` is `-3`.
 - `%` is a remainder with the sign of the dividend: `7 % 2` is `1`,
   `-7 % 2` is `-1`.
 
-Dividing or taking a remainder by zero ends the running program with exit
-code 1 and an error message, rather than producing a value.
+Divide or remainder by zero and the program ends: exit code 1,
+error message, no value. One edge case differs by target and we're
+not papering over it: `-9223372036854775808 / -1` has no 64-bit
+answer. ARM64 wraps it back to `-9223372036854775808`, remainder 0.
+x86-64 traps in hardware and the program dies with a signal.
 
-Comparisons produce the integer 1 when true and 0 when false, and can be
-used anywhere an integer can:
+Comparisons produce 1 or 0, usable anywhere an integer is:
 
 ```
 print(3 < 5)
@@ -116,8 +120,8 @@ print(3 == 5)
 
 This prints `1` and then `0`.
 
-There are no `and`, `or`, or `not` operators in this version. Combine
-conditions with nested `if` statements, or with arithmetic on 1/0 values.
+No `and`, `or`, or `not` yet. Nest `if`s, or do arithmetic on the
+1/0 values — both work fine.
 
 ## Conditionals
 
@@ -128,8 +132,8 @@ else:
     print("not positive")
 ```
 
-Any non-zero value counts as true. The `else` part is optional. There is no
-`elif`; nest an `if` inside the `else` block instead.
+Non-zero is true. `else` is optional. No `elif`; nest an `if`
+inside the `else`.
 
 ## Loops
 
@@ -140,14 +144,13 @@ while i <= 3:
     i = i + 1
 ```
 
-The condition is checked before each iteration, so the body may run zero
-times. There is no `for` loop and no `break` or `continue` in this version;
-use a condition variable to leave a loop early.
+Condition checked before each pass, so the body can run zero times.
+No `for`, no `break`/`continue` yet — use a condition variable to
+leave early.
 
 ## Functions
 
-Functions are defined with `def`, at the top level only, and must be defined
-before they are called:
+`def`, top level only, defined before they're called:
 
 ```
 def double(n):
@@ -156,11 +159,9 @@ def double(n):
 print(double(21))
 ```
 
-- Parameters are local variables, filled from the arguments in order.
-- `return expression` ends the call and gives back the value.
-- A call can appear inside an expression or as a statement on its own
-  (in which case the returned value is discarded).
-- Recursion works:
+Parameters are locals, filled in argument order. `return expression`
+ends the call with that value. Calls work inside expressions or as
+statements on their own (return value discarded). Recursion works:
 
 ```
 def factorial(n):
@@ -171,29 +172,33 @@ def factorial(n):
 print(factorial(5))
 ```
 
-- Functions can call other functions that were defined earlier.
-- Local variables must be assigned before they are read. Assigning a name
-  inside a function always makes it local, even if a global with the same
-  name exists; reading a name that is not a parameter or local reads the
-  global. A function may have at most 15 parameters and 15 local variables.
-- A function that reaches the end of its body without `return` returns 0.
-  Functions may take zero parameters.
+Functions can call earlier-defined functions. Locals must be assigned
+before they're read, and assigning a name inside a function always
+makes it local, even if a global shares the name; reading a name that
+isn't a parameter or local reads the global. Caps: 15 parameters, 15
+locals. Reach the end without `return` and the function returns 0.
+Zero parameters is fine.
 
 `return` outside a function is an error.
 
 ## Errors
 
-If the compiler cannot understand the program — a syntax error, bad
-indentation, a call to a function that was never defined, the wrong number
-of arguments, a redefined function, a nested `def`, an unterminated text
-literal, `return` outside a function, or syntax from a later version of
-the language such as `for` or `elif` — it exits with a non-zero code,
-prints `zandp: error` to standard error, and writes nothing to standard
-output. Check the compiler's exit code before running its output.
+If the compiler can't make sense of the program — syntax error, bad
+indentation, call to an undefined function, wrong argument count,
+redefined function, nested `def`, unterminated text literal, `return`
+outside a function, or later-version syntax like `for`/`elif` — it
+exits non-zero, prints `zandp: error` to stderr, and writes nothing
+to stdout. Check the exit code before running the output. Seriously,
+that one bites people.
 
-## Limitations in 0.1.0
+## Limitations in 0.2.0
 
-- Linux x86-64 only.
+- Compiler hosts are x86-64 Linux, Windows, macOS. No native ARM64
+  host yet; Linux/macOS ARM64 are cross-compile targets. Android and
+  iOS aren't supported.
+- Verification is uneven, and we flag it where it matters: Linux
+  x86-64 native-tested, Linux ARM64 under qemu-aarch64, Windows under
+  Wine, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
 - No floats, lists, dicts, classes, imports, `for`, `elif`,
   `and` / `or` / `not`, or string variables.

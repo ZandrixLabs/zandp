@@ -1,0 +1,671 @@
+#!/usr/bin/env python3
+"""Build ZandP compiler variants for other operating systems.
+
+Transparency note, same rule as the original stage-0: no C, assembler,
+or compiler encodes any instruction here. Every instruction byte comes
+from a hand-encoded listing: the shared parser/codegen core in
+src/stage0-listing.txt, plus hand-encoded per-OS fragments in
+src/variants/ (headers, host I/O shims, generated-program runtimes,
+ARM64 templates and emit helpers).
+
+This script only does mechanical assembly of those listings:
+  - splices fragments in place of the Linux-specific regions,
+  - relocates absolute address constants for a different load base
+    (the same kind of arithmetic tools/resolve_labels.py does for
+    label displacements),
+  - rewrites absolute disp32 scalar accesses to RIP-relative form
+    (needed when the load base is 0x100000000, where disp32 cannot
+    reach), and imm32 address add/sub to an imm64 sequence,
+  - patches template-length immediates when a target's template has
+    a different length,
+  - for ARM64 targets, swaps the x86 emit sequences for calls to
+    hand-encoded emit helpers that emit ARM64 instruction words.
+
+It writes variant listings to src/variants/listings/ and, by running
+the resolver and a hex-to-binary transcription, compiler binaries to
+dist/. The original Linux x86-64 compiler (src/stage0-listing.txt,
+./zandp) is not touched.
+"""
+import re
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "src"
+VAR = SRC / "variants"
+LISTINGS = VAR / "listings"
+DIST = ROOT / "dist"
+
+# ---------------------------------------------------------------- hosts
+# base: load address. va_delta: code label VA = base + va_delta + file
+# offset (PE only). header: fragment file. header_len: bytes.
+HOSTS = {
+    "linux-x86_64": dict(base=0x400000, va_delta=0,
+                         header="elf-x86-header.txt", header_len=120),
+    "windows-x86_64": dict(base=0x400000, va_delta=0xC00,
+                           header="pe-header.txt", header_len=1536),
+    "macos-x86_64": dict(base=0x100000000, va_delta=0,
+                         header="macho-x86-header.txt", header_len=456),
+}
+
+# -------------------------------------------------------------- targets
+# code_delta: generated code VA = base + code_delta + file offset.
+# globals: absolute address of global variable 0 (None for macOS ARM64,
+# where access is PC-relative because the image slides).
+TARGETS = {
+    "linux-x86_64": dict(base=0x400000, code_delta=0, arch="x86",
+                         header="elf-x86-header.txt", header_len=120,
+                         runtime=None, globals=0x410000),
+    "windows-x86_64": dict(base=0x400000, code_delta=0xC00, arch="x86",
+                           header="pe-header.txt", header_len=1536,
+                           runtime="runtime-windows.txt",
+                           globals=0x410000),
+    "macos-x86_64": dict(base=0x100000000, code_delta=0, arch="x86",
+                         header="macho-x86-header.txt", header_len=456,
+                         runtime="runtime-macos-x86.txt",
+                         globals=0x100010000),
+    "linux-arm64": dict(base=0x400000, code_delta=0, arch="arm64",
+                        header="elf-arm64-header.txt", header_len=120,
+                        runtime="runtime-arm64-linux.txt",
+                        globals=0x410000),
+    "macos-arm64": dict(base=0x100000000, code_delta=0, arch="arm64",
+                        header="macho-arm64-header.txt", header_len=464,
+                        runtime="runtime-arm64-macos.txt",
+                        globals=None),
+}
+
+# Template lengths per arch (bytes), for patching mov ecx,N immediates.
+TPL_LEN_X86 = dict(tpl_exit=None, tpl_prologue=11, tpl_epilogue=5,
+                   tpl_ret0=7, tpl_test_rax=3, tpl_movrcx_pop=4,
+                   tpl_cmp_rax_rcx=3, tpl_movzx=4, tpl_add=3, tpl_sub=3,
+                   tpl_imul=4, tpl_neg=3, tpl_mov_rax_rdx=3,
+                   tpl_div1=5, tpl_div2=5)
+TPL_LEN_ARM = dict(tpl_prologue=12, tpl_epilogue=12, tpl_ret0=16,
+                   tpl_test_rax=4, tpl_movrcx_pop=8, tpl_cmp_rax_rcx=4,
+                   tpl_movzx=4, tpl_add=4, tpl_sub=4, tpl_imul=4,
+                   tpl_neg=4, tpl_mov_rax_rdx=4, tpl_div1=12, tpl_div2=4)
+
+
+def read_fragment(name):
+    return (VAR / name).read_text().splitlines()
+
+
+def fragment_section(lines, start_label, end_label=None):
+    """Lines from start_label: up to (not including) end_label:."""
+    out, on = [], False
+    for line in lines:
+        if line.strip() == start_label + ":":
+            on = True
+        elif on and end_label and line.strip() == end_label + ":":
+            break
+        if on:
+            out.append(line)
+    if not out:
+        raise SystemExit(f"fragment section {start_label} not found")
+    return out
+
+
+def base_regions():
+    lines = (SRC / "stage0-listing.txt").read_text().splitlines()
+    def idx(pred, start=0):
+        for i in range(start, len(lines)):
+            if pred(lines[i]):
+                return i
+        raise SystemExit("region marker not found")
+    i_header = idx(lambda l: "ELF64 header" in l)
+    i_start = idx(lambda l: l.strip() == "_start:")
+    i_error = idx(lambda l: l.strip() == "error:")
+    i_emit1 = idx(lambda l: l.strip() == "emit1:")
+    i_tpl = idx(lambda l: l.strip() == "tpl_exit:")
+    i_runtime = idx(lambda l: l.strip() == "runtime_template:")
+    return dict(
+        prose=lines[:i_header],
+        header=lines[i_header:i_start],
+        main=lines[i_start:i_error],
+        error=lines[i_error:i_emit1],
+        core=lines[i_emit1:i_tpl],
+        templates=lines[i_tpl:i_runtime],
+        runtime=lines[i_runtime:],
+    )
+
+
+# ------------------------------------------------------- transformations
+ADDR64_RE = re.compile(r"\b([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2}) 00 "
+                       r"00 00 00 00\b")
+
+
+def relocate_imm64(lines, host_base):
+    """Rewrite imm64/moffs64 host buffer addresses for a new load base.
+
+    Values in [0x410000, 0x500000) are compiler buffers/tables/scalars
+    at fixed offsets from the base. Only the address bytes change.
+    """
+    out = []
+    for line in lines:
+        code, sep, comment = line.partition(";")
+        def sub(m):
+            val = int(m.group(1), 16) | int(m.group(2), 16) << 8 \
+                | int(m.group(3), 16) << 16
+            if 0x410000 <= val < 0x500000:
+                new = host_base + (val - 0x400000)
+                return " ".join(f"{b:02x}" for b in struct.pack("<Q", new))
+            return m.group(0)
+        code = ADDR64_RE.sub(sub, code)
+        out.append(code + sep + comment if sep else code)
+    return out
+
+
+SCALAR_RE = re.compile(
+    r"^(48 (?:8b 0c|89 0c|3b 1c|3b 0c)) 25 ([0-9a-f]{2}) 40 49 00"
+    r"(\s*;.*)?$")
+SCALAR_CMP_RE = re.compile(
+    r"^(48 83) 3c 25 ([0-9a-f]{2}) 40 49 00 00(\s*;.*)?$")
+MODRM_RIP = {"8b 0c": "8b 0d", "89 0c": "89 0d",
+             "3b 1c": "3b 1d", "3b 0c": "3b 0d"}
+
+
+def rip_relative_scalars(lines, va_delta):
+    """Absolute disp32 scalar access -> RIP-relative.
+
+    Scalars live at image offset 0x94000+. disp = scalar offset -
+    va_delta - (token offset + 4), which the resolver's @rip32 token
+    computes from the file offset.
+    """
+    out = []
+    for line in lines:
+        m = SCALAR_RE.match(line.strip())
+        if m:
+            head, off, comment = m.group(1), int(m.group(2), 16), \
+                m.group(3) or ""
+            modrm = head.split(" ", 1)[1]
+            head = "48 " + MODRM_RIP[modrm]
+            arg = 0x94000 + off - va_delta
+            out.append(f"{head} @rip32:{arg:#x} {comment}".rstrip())
+            continue
+        m = SCALAR_CMP_RE.match(line.strip())
+        if m:
+            off, comment = int(m.group(2), 16), m.group(3) or ""
+            # Trailing imm8: RIP is one byte past the disp field end.
+            arg = 0x94000 + off - va_delta - 1
+            out.append(f"48 83 3d @rip32:{arg:#x} 00 {comment}".rstrip())
+            continue
+        out.append(line)
+    return out
+
+
+def imm64_bytes(val):
+    return " ".join(f"{b:02x}" for b in struct.pack("<Q", val))
+
+
+def rewrite_imm32_addr(lines, host, target):
+    """imm32 add/sub of an address -> mov r8,imm64; op reg,r8.
+
+    Needed when either base is 0x100000000 (imm32 sign-extends).
+    r8 is dead at every one of these sites in the core.
+    """
+    out_base = host["base"] + 0x50000          # output buffer VA
+    funcs = host["base"] + 0x91000             # function table VA
+    code_va = target["base"] + target["code_delta"]
+    globals_va = target["globals"]
+    rules = [
+        # (exact code, replacement lines)
+        ("48 2d 00 00 45 00",
+         [f"49 b8 {imm64_bytes(out_base)} ; mov r8,output buffer",
+          "4c 29 c0 ; sub rax,r8"]),
+        ("48 05 00 00 40 00",
+         [f"49 b8 {imm64_bytes(code_va)} ; mov r8,generated code base",
+          "4c 01 c0 ; add rax,r8"]),
+        ("48 81 ea 00 00 45 00",
+         [f"49 b8 {imm64_bytes(out_base)} ; mov r8,output buffer",
+          "4c 29 c2 ; sub rdx,r8"]),
+        ("48 81 c2 04 00 40 00",
+         [f"49 b8 {imm64_bytes(code_va + 4)} ; mov r8,generated code base+4",
+          "4c 01 c2 ; add rdx,r8"]),
+        ("48 05 00 10 49 00",
+         [f"49 b8 {imm64_bytes(funcs)} ; mov r8,function table",
+          "4c 01 c0 ; add rax,r8"]),
+        ("48 81 c1 00 10 49 00",
+         [f"49 b8 {imm64_bytes(funcs)} ; mov r8,function table",
+          "4c 01 c1 ; add rcx,r8"]),
+    ]
+    if globals_va is not None:
+        rules.append(
+            ("48 05 00 00 41 00",
+             [f"49 b8 {imm64_bytes(globals_va)} ; mov r8,globals",
+              "4c 01 c0 ; add rax,r8"]))
+    out = []
+    for line in lines:
+        code = line.split(";")[0].strip()
+        replaced = False
+        for exact, repl in rules:
+            if code == exact:
+                out.extend(repl)
+                replaced = True
+                break
+        if not replaced:
+            out.append(line)
+    return out
+
+
+def patch_tpl_lengths(lines, tpl_len):
+    """mov ecx,N right after mov rsi,tpl_X -> target template length."""
+    out = []
+    pending = None
+    for line in lines:
+        m = re.search(r"@addr64:(tpl_[a-z0-9_]+)", line)
+        if m:
+            pending = m.group(1)
+            out.append(line)
+            continue
+        m = re.match(r"^b9 [0-9a-f]{2} 00 00 00(\s*;.*)?$", line.strip())
+        if m and pending in tpl_len and tpl_len[pending] is not None:
+            n = tpl_len[pending]
+            out.append(f"b9 {n:02x} 00 00 00 ; mov ecx,{n} "
+                       f"({pending} length)")
+            pending = None
+            continue
+        if line.strip() and not line.strip().startswith(";"):
+            pending = None
+        out.append(line)
+    return out
+
+
+def code_of(line):
+    return line.split(";")[0].strip()
+
+
+def replace_block(lines, old_codes, new_lines, count=1):
+    """Replace the first subsequence whose code parts equal old_codes."""
+    codes = [code_of(l) for l in lines]
+    for i in range(len(lines) - len(old_codes) + 1):
+        if codes[i:i + len(old_codes)] == old_codes:
+            return lines[:i] + new_lines + lines[i + len(old_codes):]
+    raise SystemExit(f"block not found: {old_codes[:2]}...")
+
+
+def replace_all_blocks(lines, old_codes, new_lines):
+    n = 0
+    while True:
+        codes = [code_of(l) for l in lines]
+        for i in range(len(lines) - len(old_codes) + 1):
+            if codes[i:i + len(old_codes)] == old_codes:
+                lines = lines[:i] + new_lines + lines[i + len(old_codes):]
+                n += 1
+                break
+        else:
+            return lines, n
+
+
+def outbuf_mov():
+    return "48 ba 00 00 45 00 00 00 00 00 ; mov rdx,output buffer"
+
+
+def entry_patch_lines(target_name, target):
+    if target_name.startswith("windows"):
+        return ["48 2d 00 00 40 00 ; sub rax,0x400000 (entry RVA)",
+                outbuf_mov(),
+                "89 42 68 ; mov [rdx+0x68],eax (AddressOfEntryPoint)"]
+    if target_name == "macos-x86_64":
+        # LC_UNIXTHREAD: rip field holds the absolute entry address.
+        return [outbuf_mov(),
+                "48 89 82 a0 01 00 00 ; mov [rdx+416],rax (patch rip)"]
+    if target_name.startswith("macos"):
+        return [f"49 b8 {imm64_bytes(target['base'])} ; mov r8,image base",
+                "4c 29 c0 ; sub rax,r8 (entry offset)",
+                outbuf_mov(),
+                "48 89 82 a8 01 00 00 ; mov [rdx+424],rax (LC_MAIN entryoff)"]
+    return [outbuf_mov(),
+            "48 89 42 18 ; mov [rdx+24],rax (patch e_entry)"]
+
+
+def size_patch_lines(target_name, target):
+    if target_name.startswith("windows"):
+        return ["50 ; push rax (output size)",
+                "48 2d 00 04 00 00 ; sub rax,0x400 (header)",
+                "48 05 ff 01 00 00 ; add rax,0x1ff",
+                "48 25 00 fe ff ff ; and rax,-512 (raw size)",
+                outbuf_mov(),
+                "89 42 5c ; mov [rdx+0x5c],eax (SizeOfCode)",
+                "89 82 58 01 00 00 ; mov [rdx+0x158],eax (SizeOfRawData)",
+                "58 ; pop rax"]
+    if target_name == "macos-x86_64":
+        return [outbuf_mov(),
+                "48 89 82 98 00 00 00 ; mov [rdx+152],rax (__TEXT filesize)"]
+    if target_name.startswith("macos"):
+        return [outbuf_mov(),
+                "48 89 82 98 00 00 00 ; mov [rdx+152],rax (__TEXT filesize)",
+                "48 2d " + " ".join(f"{b:02x}" for b in
+                                    struct.pack("<I",
+                                                target["header_len"])) +
+                f" ; sub rax,{target['header_len']} (header)",
+                "48 89 82 d8 00 00 00 ; mov [rdx+216],rax (section size)"]
+    return [outbuf_mov(),
+            "48 89 42 60 ; mov [rdx+96],rax (p_filesz)",
+            "48 c7 c0 00 00 02 00 ; mov rax,0x20000",
+            "48 89 42 68 ; mov [rdx+104],rax (p_memsz)"]
+
+
+def mac_syscall_swaps(lines):
+    """Linux syscall sequences -> macOS BSD numbers + carry-flag error."""
+    lines = replace_block(lines,
+        ["31 c0", "31 ff", "0f 05", "48 85 c0",
+         "0f 84 @rel32:read_done", "0f 8c @rel32:error"],
+        ["b8 03 00 00 02 ; mov eax,0x2000003 (read)",
+         "31 ff ; xor edi,edi (stdin)",
+         "0f 05 ; syscall",
+         "0f 82 @rel32:error ; jc error (BSD error flag)",
+         "48 85 c0 ; test rax,rax",
+         "0f 84 @rel32:read_done ; je read_done (EOF)"])
+    lines = replace_block(lines,
+        ["b8 01 00 00 00", "bf 01 00 00 00", "48 89 de",
+         "48 8b 14 24", "0f 05", "48 85 c0", "0f 8e @rel32:error"],
+        ["b8 04 00 00 02 ; mov eax,0x2000004 (write)",
+         "bf 01 00 00 00 ; mov edi,1 (stdout)",
+         "48 89 de ; mov rsi,rbx",
+         "48 8b 14 24 ; mov rdx,[rsp]",
+         "0f 05 ; syscall",
+         "0f 82 @rel32:error ; jc error",
+         "48 85 c0 ; test rax,rax",
+         "0f 8e @rel32:error ; jle error"])
+    lines, _ = replace_all_blocks(lines,
+        ["b8 3c 00 00 00"],
+        ["b8 01 00 00 02 ; mov eax,0x2000001 (exit)"])
+    return lines
+
+
+def assemble_main(regions, host_name, target_name, target):
+    main = list(regions["main"])
+    error = list(regions["error"])
+    if host_name.startswith("windows"):
+        frag = read_fragment("host-windows.txt")
+        read_part = fragment_section(frag, "_start", "write_loop")
+        write_part = fragment_section(frag, "write_loop", "error")
+        error = fragment_section(frag, "error")
+        # main up to read_done: replaced; keep from the init after it.
+        i = next(i for i, l in enumerate(main)
+                 if l.strip() == "read_done:")
+        main = read_part + main[i + 1:]
+        i = next(i for i, l in enumerate(main)
+                 if l.strip() == "write_loop:")
+        main = main[:i] + write_part
+    elif host_name.startswith("macos"):
+        main = mac_syscall_swaps(main)
+        error, _ = replace_all_blocks(error,
+            ["b8 01 00 00 00"],
+            ["b8 04 00 00 02 ; mov eax,0x2000004 (write)"])
+        error, _ = replace_all_blocks(error,
+            ["b8 3c 00 00 00"],
+            ["b8 01 00 00 02 ; mov eax,0x2000001 (exit)"])
+    # Emit the target header template instead of copying our own header.
+    main = replace_block(main,
+        ["48 be 00 00 40 00 00 00 00 00", "b9 78 00 00 00",
+         "e8 @rel32:emit_template"],
+        ["48 be @addr64:gen_header_template ; mov rsi,gen_header_template",
+         "b9 " + " ".join(f"{b:02x}" for b in
+                          struct.pack("<I", target["header_len"])) +
+         f" ; mov ecx,{target['header_len']} (header length)",
+         "e8 @rel32:emit_template ; call emit_template"])
+    # Patch entry point.
+    main = replace_block(main,
+        ["48 ba 00 00 45 00 00 00 00 00", "48 89 42 18"],
+        entry_patch_lines(target_name, target))
+    if target_name.startswith("macos"):
+        # Pad generated Mach-O to at least 4096 bytes: XNU is reported
+        # to refuse smaller files. Padding sits after the exit code.
+        # Address constants use the Linux-base placeholders and are
+        # relocated by the transforms below like the rest of main.
+        main = replace_block(main,
+            ["48 a1 10 40 49 00 00 00 00 00",
+             "48 2d 00 00 45 00"],
+            ["mac_pad_loop:",
+             "48 a1 10 40 49 00 00 00 00 00 ; mov rax,[OUTP]",
+             "49 b8 00 10 45 00 00 00 00 00 ; mov r8,output buffer+0x1000",
+             "4c 39 c0 ; cmp rax,r8",
+             "73 @rel8:mac_pad_done ; jae done (size >= 4096)",
+             "31 c0 ; xor eax,eax (pad byte)",
+             "e8 @rel32:emit1 ; call emit1",
+             "eb @rel8:mac_pad_loop ; jmp loop",
+             "mac_pad_done:",
+             "48 a1 10 40 49 00 00 00 00 00 ; mov rax,[OUTP]",
+             "48 2d 00 00 45 00 ; sub rax,output buffer (output size)"])
+    # Patch size fields.
+    main = replace_block(main,
+        ["48 ba 00 00 45 00 00 00 00 00", "48 89 42 60",
+         "48 c7 c0 00 00 02 00", "48 89 42 68"],
+        size_patch_lines(target_name, target))
+    return main, error
+
+
+def arm_transforms(core, target_name, target):
+    """Swap x86 emit sequences in the core for ARM64 emit-helper calls."""
+    # Branch/call/patch helpers: replace emit_call_to..patch_here.
+    frag = read_fragment("arm-helpers.txt")
+    helpers = fragment_section(frag, "emit_call_to")
+    # Drop the other OS's global-access helpers (dead code, and the
+    # Linux ones carry a {globals_imm64} placeholder).
+    if target_name.startswith("macos"):
+        i = next(i for i, l in enumerate(helpers)
+                 if l.strip() == "emit_arm_global_load_linux:")
+        j = next(i for i, l in enumerate(helpers)
+                 if l.strip() == "emit_arm_global_load_macos:")
+        helpers = helpers[:i] + helpers[j:]
+    else:
+        i = next(i for i, l in enumerate(helpers)
+                 if l.strip() == "emit_arm_global_load_macos:")
+        helpers = helpers[:i]
+    i = next(i for i, l in enumerate(core)
+             if l.strip() == "emit_call_to:")
+    j = next(i for i, l in enumerate(core)
+             if "source scanning helpers" in l)
+    core = core[:i] + helpers + [""] + core[j:]
+    # push rax (generated) -> str x0,[sp,#-16]!
+    core, n = replace_all_blocks(core,
+        ["b0 50", "e8 @rel32:emit1"],
+        ["e8 @rel32:emit_arm_push ; call emit_arm_push"])
+    assert n >= 4, n
+    # mov rax,imm64 (number literal)
+    core = replace_block(core,
+        ["b0 48", "e8 @rel32:emit1", "b0 b8", "e8 @rel32:emit1",
+         "48 89 d8", "e9 @rel32:emit_imm64"],
+        ["48 89 d8 ; mov rax,rbx (value)",
+         "e9 @rel32:emit_arm_imm64_x0 ; jmp emit_arm_imm64_x0"])
+    # global load: index already in rax
+    load = "emit_arm_global_load_" + \
+        ("macos" if target_name.startswith("macos") else "linux")
+    store = "emit_arm_global_store_" + \
+        ("macos" if target_name.startswith("macos") else "linux")
+    core = replace_block(core,
+        ["50", "b0 48", "e8 @rel32:emit1", "b0 a1", "e8 @rel32:emit1",
+         "58", "48 c1 e0 03", "48 05 00 00 41 00",
+         "e9 @rel32:emit_imm64"],
+        [f"e9 @rel32:{load} ; jmp {load} (index in rax)"])
+    # param/local load (two sites, identical shape)
+    core, n = replace_all_blocks(core,
+        ["51", "b0 48", "e8 @rel32:emit1", "b0 8b", "e8 @rel32:emit1",
+         "b0 45", "e8 @rel32:emit1", "58", "e9 @rel32:emit1"],
+        ["48 89 c8 ; mov rax,rcx (param disp)",
+         "e9 @rel32:emit_arm_frame_load ; jmp emit_arm_frame_load"])
+    if n == 0:
+        # local site pushes rax, not rcx
+        core, n = replace_all_blocks(core,
+            ["50", "b0 48", "e8 @rel32:emit1", "b0 8b",
+             "e8 @rel32:emit1", "b0 45", "e8 @rel32:emit1", "58",
+             "e9 @rel32:emit1"],
+            ["e9 @rel32:emit_arm_frame_load ; jmp emit_arm_frame_load (disp in rax)"])
+    # The two sites differ in the pushed register; handle leftovers.
+    core, n2 = replace_all_blocks(core,
+        ["50", "b0 48", "e8 @rel32:emit1", "b0 8b", "e8 @rel32:emit1",
+         "b0 45", "e8 @rel32:emit1", "58", "e9 @rel32:emit1"],
+        ["e9 @rel32:emit_arm_frame_load ; jmp emit_arm_frame_load (disp in rax)"])
+    assert n + n2 == 2, (n, n2)
+    # call-arg stack cleanup: add rsp,imm8
+    core = replace_block(core,
+        ["50", "b0 48", "e8 @rel32:emit1", "b0 83", "e8 @rel32:emit1",
+         "b0 c4", "e8 @rel32:emit1", "58", "e8 @rel32:emit1"],
+        ["e8 @rel32:emit_arm_add_sp ; call emit_arm_add_sp (argc*8 in rax)"])
+    # frame store
+    core = replace_block(core,
+        ["50", "b0 48", "e8 @rel32:emit1", "b0 89", "e8 @rel32:emit1",
+         "b0 45", "e8 @rel32:emit1", "58", "e8 @rel32:emit1",
+         "e9 @rel32:stmt_done"],
+        ["e8 @rel32:emit_arm_frame_store ; call emit_arm_frame_store (disp in rax)",
+         "e9 @rel32:stmt_done ; jmp done"])
+    # global store
+    core = replace_block(core,
+        ["50", "b0 48", "e8 @rel32:emit1", "b0 a3", "e8 @rel32:emit1",
+         "58", "48 c1 e0 03", "48 05 00 00 41 00",
+         "e8 @rel32:emit_imm64"],
+        [f"e8 @rel32:{store} ; call {store} (index in rax)"])
+    # comparison setcc sequence
+    core = replace_block(core,
+        ["59", "b0 0f", "e8 @rel32:emit1",
+         "48 ba @addr64:setcc_table", "48 0f b6 04 0a",
+         "e8 @rel32:emit1", "b0 c0", "e8 @rel32:emit1"],
+        ["59 ; pop rcx (opcode)",
+         "e8 @rel32:emit_arm_cset ; call emit_arm_cset"])
+    # print string: data address offset and alignment, then load
+    # address/length into x1/x2. Whole tail of stmt_print_string.
+    i = next(i for i, l in enumerate(core)
+             if l.strip() == "stmt_print_str_done:")
+    j = next(i for i, l in enumerate(core)
+             if l.strip() == "stmt_def:")
+    tail = [
+        "stmt_print_str_done:",
+        "48 ff c3 ; inc rbx (past closing quote)",
+        "48 89 d8 ; mov rax,rbx",
+        "48 a3 00 40 49 00 00 00 00 00 ; mov [CUR],rax",
+        "b0 0a ; mov al,10",
+        "e8 @rel32:emit1 ; call emit1 (newline)",
+        "e8 @rel32:get_out_addr ; call get_out_addr",
+        "48 2b 44 24 08 ; sub rax,[rsp+8] (length incl newline)",
+        "50 ; push rax (length)",
+        "e8 @rel32:emit_arm_align ; call emit_arm_align (pad to 4)",
+        "48 8b 44 24 08 ; mov rax,[rsp+8] (patch position)",
+        "e8 @rel32:patch_here ; call patch_here",
+        "48 8b 44 24 10 ; mov rax,[rsp+16] (data address)",
+        "e8 @rel32:emit_arm_imm64_x1 ; call emit_arm_imm64_x1",
+        "58 ; pop rax (length)",
+        "e8 @rel32:emit_arm_imm32_x2 ; call emit_arm_imm32_x2",
+        "58 ; pop rax (patch, discard)",
+        "58 ; pop rax (data address, discard)",
+        "48 b8 @genaddr64:runtime_print_str ; mov rax,print_str",
+        "e8 @rel32:emit_call_to ; call emit_call_to",
+        "b0 29 ; mov al,')'",
+        "e8 @rel32:expect_char ; call expect_char",
+        "e8 @rel32:end_of_line ; call end_of_line",
+        "e9 @rel32:stmt_done ; jmp done",
+        "",
+    ]
+    core = core[:i] + tail + core[j:]
+    # string data starts after a 4-byte branch, not a 5-byte jump
+    core = replace_block(core,
+        ["48 83 c0 05"],
+        ["48 83 c0 04 ; add rax,4 (data after branch)"])
+    return core
+
+
+def tpl_exit_len(target):
+    if target["arch"] == "arm64":
+        return 12
+    return 25 if target["runtime"] == "runtime-windows.txt" else 9
+
+
+def build_variant(host_name, target_name, regions):
+    host, target = HOSTS[host_name], TARGETS[target_name]
+    main, error = assemble_main(regions, host_name, target_name, target)
+    core = list(regions["core"])
+    if target["arch"] == "arm64":
+        core = arm_transforms(core, target_name, target)
+        templates = read_fragment("templates-arm64.txt")
+        tpl_len = dict(TPL_LEN_ARM)
+    else:
+        templates = list(regions["templates"])
+        tpl_len = dict(TPL_LEN_X86)
+    tpl_len["tpl_exit"] = tpl_exit_len(target)
+    if target["runtime"]:
+        runtime = read_fragment(target["runtime"])
+        # runtime fragment starts with tpl_exit; templates region in
+        # the base listing also holds tpl_exit..runtime_template.
+        tpl_part = fragment_section(runtime, "tpl_exit",
+                                    "runtime_template")
+        runtime_part = fragment_section(runtime, "runtime_template")
+        if target["arch"] == "x86":
+            templates = tpl_part + templates[2:]
+        else:
+            templates = tpl_part + templates
+        runtime = runtime_part
+    else:
+        runtime = list(regions["runtime"])
+    # Generated header template data (tokens zeroed; patched at runtime).
+    gen_header = []
+    for line in read_fragment(target["header"]):
+        line = re.sub(r"@(filesz64|fileszminus64:\d+)",
+                      "00 00 00 00 00 00 00 00", line)
+        line = re.sub(r"@(rawsize32|filesz32)", "00 00 00 00", line)
+        gen_header.append(line)
+    gen_header = (["gen_header_template:"] + gen_header +
+                  ["gen_header_end:"])
+    body = main + error + core + templates + runtime + gen_header
+    # Mechanical transforms on the code body (not the host header).
+    body = patch_tpl_lengths(body, tpl_len)
+    body = rip_relative_scalars(body, host["va_delta"])
+    body = rewrite_imm32_addr(body, host, target)
+    body = relocate_imm64(body, host["base"])
+    if target["arch"] == "arm64" and target["globals"] is not None:
+        body = [l.replace("{globals_imm64}",
+                          imm64_bytes(target["globals"])) for l in body]
+    header = read_fragment(host["header"])
+    prose = [
+        f"ZandP stage-0 compiler variant: {host_name} host, "
+        f"{target_name} target",
+        "=" * 70,
+        "Generated by tools/make_variants.py from the hand-encoded core",
+        "listing (src/stage0-listing.txt) and hand-encoded fragments in",
+        "src/variants/. Every instruction byte was encoded by hand; the",
+        "generator only splices fragments and relocates address",
+        "constants. See docs/stage0-internals.md.",
+        "",
+    ]
+    listing = prose + header + body
+    LISTINGS.mkdir(parents=True, exist_ok=True)
+    DIST.mkdir(parents=True, exist_ok=True)
+    name = f"zandp-{host_name}-to-{target_name}"
+    listing_path = LISTINGS / f"{name}-listing.txt"
+    listing_path.write_text("\n".join(listing) + "\n")
+    hex_path = LISTINGS / f"{name}.hex"
+    gen_runtime = target["base"] + target["code_delta"] + \
+        target["header_len"]
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "resolve_labels.py"),
+         "--listing", str(listing_path), "--out", str(hex_path),
+         "--base", hex(host["base"]), "--va-delta", hex(host["va_delta"]),
+         "--gen-runtime", hex(gen_runtime)],
+        check=True, capture_output=True, text=True)
+    # Hex-to-binary transcription (mechanical, as with stage0.hex).
+    data = bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "",
+                                hex_path.read_text()))
+    bin_path = DIST / (name + (".exe" if host_name.startswith("windows")
+                               else ""))
+    bin_path.write_bytes(data)
+    bin_path.chmod(0o755)
+    return bin_path, len(data)
+
+
+def main():
+    regions = base_regions()
+    combos = []
+    if len(sys.argv) > 1:
+        for arg in sys.argv[1:]:
+            host, target = arg.split(":")
+            combos.append((host, target))
+    else:
+        combos = [(h, t) for h in HOSTS for t in TARGETS]
+    for host_name, target_name in combos:
+        path, size = build_variant(host_name, target_name, regions)
+        print(f"{path.name}: {size} bytes")
+
+
+if __name__ == "__main__":
+    main()

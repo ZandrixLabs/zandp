@@ -4,54 +4,42 @@ title: Home
 
 # ZandP
 
-*A Python-like programming language built from scratch — starting from
-hand-written machine code*
+Python-like syntax. Hand-written machine code underneath.
 
-Hi, I'm King. ZandP is a small programming language I'm building from the
-bottom up. The syntax looks like Python because I like how Python reads,
-but underneath there is no Python. There is no C either, and no
-assembler. The first compiler was written by hand in x86-64 machine code,
-byte by byte, and the whole compiler is 4,886 bytes.
+ZandP is a small language we're building from the bottom up. It reads
+like Python because we like how Python reads, but there's no Python in
+it, and no C or assembler either. The first compiler was encoded by
+hand in x86-64 machine code. All 4,886 bytes of it.
 
-ZandP is part of [Zandrix](https://github.com/ZandrixLabs), where I build
-products that are more efficient, faster, and free. A compiler you can
-hold in 5 KB, that turns your program into a standalone executable with
-nothing to install, felt like the right place to start.
+It's part of [Zandrix](https://github.com/ZandrixLabs), where we build
+products that are more efficient, faster, and free. A compiler under
+5 KB that turns your program into a standalone executable — no install,
+no runtime — seemed like a reasonable place to start.
 
----
-
-## Why ZandP?
-
-- **Built from scratch** — the stage-0 compiler is hand-encoded x86-64
-  machine code. No other language underneath it.
-- **Tiny** — 4,886 bytes of compiler, and the programs it produces need
-  no runtime and no installation.
-- **Readable** — Python-style indentation, `print(...)`, `def` and
-  `return`. If you can read Python, you can read ZandP.
-- **Honest** — version 0.1.0 is small and says so. Integers, print,
-  if/else, while, and functions with recursion work today; the limits
-  are written down, not hidden.
-
----
+What you get in 0.2.0: integers, print, if/else, while, and functions
+with recursion, on Linux, Windows, and macOS, with ARM64 targets for
+Linux and macOS. The limits are written down in the
+[language reference](language-reference.md), not hidden. Some of them
+will annoy you. They annoy us too; they're next on the list.
 
 ## Quick install
 
-You need Linux on x86-64. Download the `zandp` binary from the
-[latest release](https://github.com/ZandrixLabs/zandp/releases), then:
+On Linux x86-64, download the compiler from the
+[latest release](https://github.com/ZandrixLabs/zandp/releases):
 
 ```bash
-chmod +x zandp-linux-x86_64
-./zandp-linux-x86_64 < hello.zp > hello
+chmod +x zandp-linux-x86_64-to-linux-x86_64
+./zandp-linux-x86_64-to-linux-x86_64 < hello.zp > hello
 chmod +x hello
 ./hello
 ```
 
-See [Installation](installation.md) for building the compiler yourself
-from its hex listing.
+Other systems, and how far each one is actually verified, are on the
+[Installation](installation.md) page. Short version: Linux is
+native-tested, Windows ran under Wine, ARM64 Linux ran under qemu, and
+macOS hasn't run on a Mac yet. We say so wherever it comes up.
 
----
-
-## Quick start
+## A first program
 
 `hello.zp`:
 
@@ -59,7 +47,7 @@ from its hex listing.
 print("Hello, world!")
 ```
 
-And a program with a loop and a function:
+Loops and functions look like you'd expect:
 
 ```
 def double(n):
@@ -71,17 +59,13 @@ while i <= 5:
     i = i + 1
 ```
 
-That prints 2, 4, 6, 8, 10. The [Quick Start](quickstart.md) walks
-through compiling and running your first programs, and the
-[language reference](language-reference.md) describes everything
-version 0.1.0 can do.
-
----
+Prints 2, 4, 6, 8, 10. The [Quick Start](quickstart.md) goes through
+compiling and running things properly.
 
 ## Where it's going
 
-0.1.0 is the stage-0 compiler: integers, print, if/else, while, and
-functions. Next I want byte arrays and file reading and writing — that's
-enough to rewrite the compiler in ZandP itself, so the language can
-build itself. After that, text variables, `for` loops, lists, and a
-proper standard library.
+0.1.0 was stage-0 on Linux. 0.2.0 took the same language to Windows,
+macOS, and ARM64 targets. Next: byte arrays and file reading/writing,
+which is enough to rewrite the compiler in ZandP itself so the
+language builds itself. Then text variables, `for` loops, lists, and a
+standard library.

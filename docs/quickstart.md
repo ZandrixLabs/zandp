@@ -4,8 +4,12 @@ title: Quick Start
 
 # Quick Start
 
-A ZandP program is a text file ending in `.zp`. The compiler reads it on
-standard input and writes a Linux executable on standard output:
+A ZandP program is a text file ending in `.zp`. The compiler reads it
+on standard input and writes a standalone executable on standard
+output. Which OS that executable is for depends on the variant you
+picked (`zandp-<host>-to-<target>`); examples here use Linux x86-64.
+[Installation](installation.md) covers the other systems and how far
+each is verified.
 
 ```bash
 ./zandp < program.zp > program
@@ -29,9 +33,8 @@ That prints `42`.
 
 ## Variables and loops
 
-Variables are created by assignment, like Python. Blocks are defined by
-4-space indentation and end with a `:` on the header line — no braces,
-no semicolons.
+Assignment creates a variable, like Python. Blocks are 4-space
+indentation, header lines end with `:`. No braces, no semicolons.
 
 ```
 # Count from 1 to 5
@@ -41,7 +44,7 @@ while i <= 5:
     i = i + 1
 ```
 
-`#` starts a comment. `if` and `else` work the way you'd expect:
+`#` starts a comment. `if`/`else` is what you'd expect:
 
 ```
 i = 4
@@ -53,8 +56,8 @@ else:
 
 ## Functions
 
-Functions are defined with `def`, return values with `return`, and can
-call themselves:
+`def` defines a function, `return` gives back a value, and functions
+can call themselves:
 
 ```
 def factorial(n):
@@ -65,12 +68,10 @@ def factorial(n):
 print(factorial(10))
 ```
 
-That prints `3628800`. Functions must be defined before they're used,
-and only at the top level of the program.
+Prints `3628800`. Define functions before you use them, top level
+only — the compiler won't look ahead.
 
-## Where to go next
-
-- [Writing ZandP](guides/writing-zandp.md) — a tour of the language
-- [Examples](guides/examples.md) — complete programs to read and run
-- [Language reference](language-reference.md) — everything 0.1.0 does,
-  including its limits
+From here: [Writing ZandP](guides/writing-zandp.md) for a tour,
+[Examples](guides/examples.md) for complete programs, and the
+[language reference](language-reference.md) for everything 0.2.0 does,
+limits included.

@@ -4,14 +4,15 @@ title: Writing ZandP
 
 # Writing ZandP
 
-This is a tour of the language as it exists in version 0.1.0. For the
-exact rules, see the [language reference](../language-reference.md).
+A tour of the language as it stands in 0.2.0. Exact rules live in
+the [language reference](../language-reference.md); this page is the
+friendlier version.
 
 ## Values
 
-There are two kinds of value. Signed 64-bit integers can be stored in
-variables and used in expressions. Text literals, in double quotes, can
-be printed — in this version they can't be stored in a variable yet.
+Two kinds of value. Signed 64-bit integers go in variables and
+expressions. Text literals in double quotes can be printed, but not
+stored in a variable yet. That one's coming.
 
 ```
 print("text with escapes: \n \t \\ \"")
@@ -31,13 +32,13 @@ print(-7 % 2)        # -1, remainder keeps the sign of the left side
 print(3 < 5)         # 1
 ```
 
-Dividing or taking a remainder by zero stops the program with exit
-code 1 and an error message.
+Divide by zero and the program stops: exit code 1, error message.
+No silent garbage value.
 
 ## Variables
 
-Assignment creates a variable. There are no declarations and no types
-to write down.
+Assignment creates a variable. No declarations, no types to write
+down.
 
 ```
 limit = 10
@@ -45,13 +46,12 @@ limit = limit + 5
 print(limit)
 ```
 
-Reading a variable that was never assigned gives 0 instead of an error —
-a known wart of this version, written down in the reference.
+Read a variable nobody assigned and you get 0, not an error. Known
+wart. It's in the reference so it doesn't bite you by surprise.
 
 ## Control flow
 
-Blocks are 4-space indentation, headers end with `:`. That's the whole
-rule.
+4-space indentation, headers end with `:`. That's the whole rule.
 
 ```
 i = 1
@@ -65,8 +65,8 @@ while i <= 10:
     i = i + 1
 ```
 
-There is no `for` or `elif` yet, and no `break` or `continue`. Loops are
-`while`, choices are `if`/`else`.
+No `for` or `elif` yet, no `break` or `continue`. Loops are `while`,
+choices are `if`/`else`. You get used to it fast.
 
 ## Functions
 
@@ -80,14 +80,13 @@ def quadruple(n):
 print(quadruple(21))
 ```
 
-Functions take parameters, have their own local variables, can read
-globals, and can call themselves — recursion was tested to depth 500.
-They must be defined before use and only at the top level. Falling off
-the end of a function returns 0.
+Parameters, locals, reading globals, calling themselves — recursion
+tested to depth 500. Define before use, top level only. Fall off the
+end without a `return` and you get 0.
 
 ## What isn't there yet
 
-Floats, lists, dicts, classes, imports, `for`, `elif`, `and`/`or`/`not`,
-and string variables are all still to come. The
-[reference](../language-reference.md) lists the exact limits of this
-version — I'd rather you read them there than discover them by surprise.
+Floats, lists, dicts, classes, imports, `for`, `elif`,
+`and`/`or`/`not`, string variables — all still to come. The
+[reference](../language-reference.md) lists the exact limits. Read
+them there rather than discovering them the hard way.

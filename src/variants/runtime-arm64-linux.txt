@@ -1,0 +1,59 @@
+; Linux ARM64 generated-program runtime, hand-encoded.
+; print_int: x0=value. print_str: x1=ptr, x2=len. divzero: stderr
+; message, exit 1. Syscalls: write 64, exit 93, number in x8, svc #0.
+; Clobbers x0-x6 and x8; x29/x30/sp preserved.
+tpl_exit:
+00 00 80 d2                                     ; mov x0,#0
+a8 0b 80 d2                                     ; mov x8,#93 (exit)
+01 00 00 d4                                     ; svc #0
+runtime_template:
+runtime_print_int:
+ff c3 00 d1                                     ; sub sp,sp,#48
+e1 c3 00 91                                     ; add x1,sp,#48 (buffer end)
+21 04 00 d1                                     ; sub x1,x1,#1
+42 01 80 d2                                     ; mov x2,#10 (newline)
+22 00 00 39                                     ; strb w2,[x1]
+03 00 80 d2                                     ; mov x3,#0 (sign flag)
+1f 00 00 f1                                     ; cmp x0,#0
+6a 00 00 54                                     ; b.ge +12 (pos)
+e0 03 00 cb                                     ; neg x0,x0 (magnitude, INT64_MIN-safe unsigned)
+23 00 80 d2                                     ; mov x3,#1
+45 01 80 d2                                     ; mov x5,#10
+04 08 c5 9a                                     ; loop: udiv x4,x0,x5
+86 80 05 9b                                     ; msub x6,x4,x5,x0 (remainder)
+c6 c0 00 91                                     ; add x6,x6,#48 ('0')
+21 04 00 d1                                     ; sub x1,x1,#1
+26 00 00 39                                     ; strb w6,[x1]
+e0 03 04 aa                                     ; mov x0,x4
+1f 00 00 f1                                     ; cmp x0,#0
+21 ff ff 54                                     ; b.ne -28 (loop)
+7f 00 00 f1                                     ; cmp x3,#0
+80 00 00 54                                     ; b.eq +16 (write)
+21 04 00 d1                                     ; sub x1,x1,#1
+a2 05 80 d2                                     ; mov x2,#45 ('-')
+22 00 00 39                                     ; strb w2,[x1]
+e3 c3 00 91                                     ; write: add x3,sp,#48
+62 00 01 cb                                     ; sub x2,x3,x1 (length)
+20 00 80 d2                                     ; mov x0,#1 (stdout)
+08 08 80 d2                                     ; mov x8,#64 (write)
+01 00 00 d4                                     ; svc #0
+ff c3 00 91                                     ; add sp,sp,#48
+c0 03 5f d6                                     ; ret
+runtime_print_str:
+20 00 80 d2                                     ; mov x0,#1 (stdout)
+08 08 80 d2                                     ; mov x8,#64 (write)
+01 00 00 d4                                     ; svc #0 (x1/x2 set by caller)
+c0 03 5f d6                                     ; ret
+runtime_divzero:
+40 00 80 d2                                     ; mov x0,#2 (stderr)
+e1 00 00 10                                     ; adr x1,msg (+28)
+02 03 80 d2                                     ; mov x2,#24
+08 08 80 d2                                     ; mov x8,#64 (write)
+01 00 00 d4                                     ; svc #0
+20 00 80 d2                                     ; mov x0,#1
+a8 0b 80 d2                                     ; mov x8,#93 (exit)
+01 00 00 d4                                     ; svc #0
+rt_divmsg:
+7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
+62 79 20 7a 65 72 6f 0a                         ; "by zero\n"
+runtime_end:

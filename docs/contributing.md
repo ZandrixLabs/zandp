@@ -4,21 +4,26 @@ title: Contributing
 
 # Contributing
 
-ZandP is young, and help is welcome — bug reports especially. If a
-program compiles to the wrong thing, or the compiler accepts something
-it shouldn't, please open an issue with the smallest program that shows
-it.
+Help is welcome. Bug reports most of all — if a program compiles to
+the wrong thing, or the compiler accepts something it shouldn't, open
+an issue with the smallest program that shows it. Small repros get
+fixed fastest.
 
-A few things to know before sending changes:
+Before sending changes, a few ground rules we actually enforce:
 
-- The stage-0 compiler's source is the hand-encoded listing in
-  `src/stage0-listing.txt`. Changes to the compiler mean editing that
-  listing by hand and regenerating `src/stage0.hex` with
-  `tools/resolve_labels.py`. No assembler, no C — that's the point of
-  stage-0, and [the internals page](stage0-internals.md) explains the
+- The compiler's source is the hand-encoded listing in
+  `src/stage0-listing.txt`, plus the per-OS fragments in
+  `src/variants/`. Changes mean editing those listings by hand and
+  regenerating with `tools/resolve_labels.py` /
+  `tools/make_variants.py`. No assembler, no C. That's the point of
+  stage-0, and the [internals page](stage0-internals.md) explains the
   rules we hold ourselves to.
-- Run the tests before and after: `tests/run_tests.sh ./zandp`. All 31
-  should pass, and new behavior should come with a new test.
-- Documentation lives in `docs/` and is built with MkDocs Material,
-  the same setup as llmforge. Preview it locally with `mkdocs serve`
-  after `pip install mkdocs mkdocs-material pymdown-extensions`.
+- Tests before and after: `tests/run_tests.sh ./zandp`, all 31
+  passing, plus `tests/run_cross_tests.sh` if you touched a variant.
+  New behavior comes with a new test.
+- Be straight about verification. If you tested under Wine or qemu,
+  say Wine or qemu. If macOS code hasn't run on a Mac, it hasn't.
+  We'd rather merge an honest "unverified" than a confident guess.
+- Docs live in `docs/`, MkDocs Material, same setup as llmforge.
+  Preview with `mkdocs serve` after
+  `pip install mkdocs mkdocs-material pymdown-extensions`.

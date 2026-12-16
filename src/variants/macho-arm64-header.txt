@@ -1,0 +1,70 @@
+; ---- header: macOS Mach-O 64-bit ARM64 (464 bytes, code follows) ----
+; Hand-encoded. __PAGEZERO low 4 GiB, __TEXT r-x at 0x100000000
+; vmsize 0x10000, __DATA rw at 0x100010000 (globals, zero-filled),
+; LC_MAIN entry offset 464, dyld + libSystem load commands
+; (LC_MAIN is started by dyld), no imported symbols: pure BSD
+; syscalls via svc.
+; IMPORTANT: unsigned ARM64 Mach-O is killed by macOS before entry.
+; Generated programs must be ad-hoc signed before running:
+;   codesign --force --sign - ./program
+; Runtime on real macOS hardware is UNVERIFIED (see docs).
+cf fa ed fe                                     ; MH_MAGIC_64
+0c 00 00 01                                     ; CPU_TYPE_ARM64
+00 00 00 00                                     ; CPU_SUBTYPE_ARM64_ALL
+02 00 00 00                                     ; MH_EXECUTE
+07 00 00 00                                     ; ncmds 7
+b0 01 00 00                                     ; sizeofcmds 432
+05 00 00 00                                     ; flags MH_NOUNDEFS | MH_DYLDLINK
+00 00 00 00                                     ; reserved
+19 00 00 00 48 00 00 00                         ; LC_SEGMENT_64, cmdsize 72 (__PAGEZERO)
+5f 5f 50 41 47 45 5a 45 52 4f 00 00 00 00 00 00 ; "__PAGEZERO"
+00 00 00 00 00 00 00 00                         ; vmaddr 0
+00 00 00 00 01 00 00 00                         ; vmsize 0x100000000
+00 00 00 00 00 00 00 00                         ; fileoff 0
+00 00 00 00 00 00 00 00                         ; filesize 0
+00 00 00 00 00 00 00 00                         ; maxprot/initprot none
+00 00 00 00 00 00 00 00                         ; nsects 0, flags 0
+19 00 00 00 98 00 00 00                         ; LC_SEGMENT_64, cmdsize 152 (__TEXT + 1 section)
+5f 5f 54 45 58 54 00 00 00 00 00 00 00 00 00 00 ; "__TEXT"
+00 00 00 00 01 00 00 00                         ; vmaddr 0x100000000
+00 00 01 00 00 00 00 00                         ; vmsize 0x10000
+00 00 00 00 00 00 00 00                         ; fileoff 0
+@filesz64                                       ; filesize (patched by resolver / compiler)
+05 00 00 00 05 00 00 00                         ; maxprot/initprot r-x
+01 00 00 00 00 00 00 00                         ; nsects 1, flags 0
+5f 5f 74 65 78 74 00 00 00 00 00 00 00 00 00 00 ; section "__text"
+5f 5f 54 45 58 54 00 00 00 00 00 00 00 00 00 00 ; segment "__TEXT"
+d0 01 00 00 01 00 00 00                         ; section addr 0x1000001d0
+@fileszminus64:464                              ; section size
+d0 01 00 00                                     ; section offset 464
+02 00 00 00                                     ; align 2 (4 bytes)
+00 00 00 00 00 00 00 00                         ; reloff/nreloc 0
+00 04 00 80                                     ; flags S_ATTR_PURE/SOME_INSTRUCTIONS
+00 00 00 00 00 00 00 00 00 00 00 00             ; reserved1/2/3
+19 00 00 00 48 00 00 00                         ; LC_SEGMENT_64, cmdsize 72 (__DATA)
+5f 5f 44 41 54 41 00 00 00 00 00 00 00 00 00 00 ; "__DATA"
+00 00 01 00 01 00 00 00                         ; vmaddr 0x100010000 (globals)
+00 00 01 00 00 00 00 00                         ; vmsize 0x10000
+00 00 00 00 00 00 00 00                         ; fileoff 0
+00 00 00 00 00 00 00 00                         ; filesize 0 (zero-filled)
+03 00 00 00 03 00 00 00                         ; maxprot/initprot rw-
+00 00 00 00 00 00 00 00                         ; nsects 0, flags 0
+0e 00 00 00 20 00 00 00                         ; LC_LOAD_DYLINKER, cmdsize 32
+0c 00 00 00                                     ; name offset 12
+2f 75 73 72 2f 6c 69 62 2f 64 79 6c 64 00 00 00 ; "/usr/lib/dyld"
+00 00 00 00                                     ; padding
+0c 00 00 00 38 00 00 00                         ; LC_LOAD_DYLIB, cmdsize 56
+18 00 00 00                                     ; name offset 24
+02 00 00 00                                     ; timestamp 2
+00 00 00 00                                     ; current version 0
+00 00 00 00                                     ; compatibility version 0
+2f 75 73 72 2f 6c 69 62 2f 6c 69 62 53 79 73 74 ; "/usr/lib/libSyst"
+65 6d 2e 42 2e 64 79 6c 69 62 00 00 00 00 00 00 ; "em.B.dylib"
+28 00 00 80 18 00 00 00                         ; LC_MAIN, cmdsize 24
+d0 01 00 00 00 00 00 00                         ; entryoff 464 (patched in generated programs)
+00 00 00 00 00 00 00 00                         ; stacksize 0 (default)
+32 00 00 00 18 00 00 00                         ; LC_BUILD_VERSION, cmdsize 24
+01 00 00 00                                     ; platform macOS
+00 00 0b 00                                     ; minos 11.0
+00 00 0b 00                                     ; sdk 11.0
+00 00 00 00                                     ; ntools 0
