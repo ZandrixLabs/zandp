@@ -1,5 +1,0 @@
-print("one\ntwo")
-print("a\tb")
-print("say \"hi\"")
-print("back\\slash")
-print("done")
