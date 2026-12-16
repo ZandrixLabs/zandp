@@ -1,0 +1,9 @@
+def add3(a, b, c):
+    return a + b + c
+
+def area(width, height):
+    return width * height
+
+print(add3(1, 2, 3))
+print(add3(10, 20, 30))
+print(area(6, 7))

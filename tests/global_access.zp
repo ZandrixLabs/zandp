@@ -1,0 +1,8 @@
+g = 7
+
+def read_g():
+    return g
+
+print(read_g())
+g = 9
+print(read_g())

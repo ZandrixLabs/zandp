@@ -1,0 +1,1 @@
+print(nosuchfunction(1))
