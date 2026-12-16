@@ -4,7 +4,7 @@ The stage-0 compiler is a single Linux x86-64 executable, 4,886 bytes,
 hand-written in machine code. Its source is `src/stage0-listing.txt`: every
 instruction written out as hex bytes with the mnemonic in a comment.
 `src/stage0.hex` is the same bytes as plain hex text, and the `zandp`
-binary in the repository root is that hex transcribed to binary.
+binary attached to each release is that hex transcribed to binary.
 
 ## Transparency note
 

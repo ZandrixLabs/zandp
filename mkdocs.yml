@@ -1,0 +1,55 @@
+# ZandP Documentation Configuration
+
+site_name: ZandP
+site_description: A Python-like programming language built from scratch, starting from hand-written machine code
+site_author: King
+site_url: https://ZandrixLabs.github.io/zandp/
+
+repo_name: ZandrixLabs/zandp
+repo_url: https://github.com/ZandrixLabs/zandp
+
+copyright: "Copyright &copy; 2026 Zandrix"
+
+# Extra CSS
+extra_css:
+  - stylesheets/extra.css
+
+# Plugins
+plugins:
+  - search
+
+# Material theme features
+theme:
+  name: material
+  features:
+    - content.code.annotate
+  navigation_depth: 3
+
+# Markdown extensions
+markdown_extensions:
+  - admonition
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - toc:
+      permalink: true
+
+# Navigation structure
+nav:
+  - Home: index.md
+  - Installation:
+      - installation.md
+  - Quick Start:
+      - quickstart.md
+  - Guides:
+      - guides/writing-zandp.md
+      - guides/examples.md
+  - Reference:
+      - language-reference.md
+      - stage0-internals.md
+  - Community:
+      - contributing.md
+      - changelog.md
+      - license.md

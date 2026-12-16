@@ -70,9 +70,11 @@ def double(n):
 print(double(21))
 ```
 
-There are a few more programs in `examples/`, the full reference for this
-version is in `docs/language-reference.md`, and the tests are in `tests/`
-(run them with `tests/run_tests.sh` — 31 tests, all passing at release).
+There are a few more programs in `examples/`, and the tests are in
+`tests/` (run them with `tests/run_tests.sh` — 31 tests, all passing at
+release). The full documentation lives at
+https://ZandrixLabs.github.io/zandp/ — same MkDocs setup as llmforge —
+with the source in `docs/`.
 
 ## What works today
 
