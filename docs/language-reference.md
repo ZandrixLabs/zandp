@@ -85,11 +85,14 @@ print("a\tb")
 
 ## Expressions
 
-Arithmetic operators, tightest binding first:
+Operators, tightest binding first:
 
 1. `*`, `/`, `%`
 2. `+`, `-`
 3. Comparisons: `==`, `!=`, `<`, `>`, `<=`, `>=`
+4. `not`
+5. `and`
+6. `or`
 
 Parentheses group as usual, and `-` can be used as a unary minus:
 
@@ -120,20 +123,55 @@ print(3 == 5)
 
 This prints `1` and then `0`.
 
-No `and`, `or`, or `not` yet. Nest `if`s, or do arithmetic on the
-1/0 values — both work fine.
+`and`, `or`, and `not` combine values the Python way, and also
+produce 1 or 0 — never one of the operands — so they work in
+`print`, assignments, conditions, and `return` alike:
+
+```
+x = 7
+print(x > 0 and x < 10)
+print(not x == 7)
+```
+
+That prints `1` and then `0`. `not` binds looser than comparisons,
+so `not x == 7` means `not (x == 7)`, and `and` binds tighter than
+`or`, so `1 or 0 and 0` is 1. Parentheses override all of it.
+
+`and` and `or` short-circuit: the right side only runs when the
+left side hasn't already decided the answer. That makes guards
+like this safe when `x` is 0, and a function call on the skipped
+side doesn't run at all:
+
+```
+print(x != 0 and 10 / x > 1)
+```
+
+The three words are reserved — you can't use them as variable or
+function names, and a missing operand (`x = 1 and`, `print(not)`)
+is a compile error. Names that merely contain them are fine:
+`android`, `nothing`, and `orchard` are ordinary variables. (New
+on the development branch; it ships with the next monthly release,
+not in 0.2.0.)
 
 ## Conditionals
 
 ```
-if x > 0:
-    print("positive")
+if score >= 90:
+    print("A")
+else if score >= 75:
+    print("B")
+else if score >= 60:
+    print("C")
 else:
-    print("not positive")
+    print("D")
 ```
 
-Non-zero is true. `else` is optional. No `elif`; nest an `if`
-inside the `else`.
+Non-zero is true. Chains use `else if`, spelled out — there is no
+`elif`, and writing it is a compile error. The final `else` is
+optional, and so are parentheses around the condition:
+`if (x > 0):`, `else if (x == 0):`, and `while (i < 10):` all work,
+same as without them. (New on the development branch; it ships with
+the next monthly release, not in 0.2.0.)
 
 ## Loops
 
@@ -200,8 +238,9 @@ that one bites people.
   x86-64 native-tested, Linux ARM64 under qemu-aarch64, Windows under
   Wine, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
-- No floats, lists, dicts, classes, imports, `for`, `elif`,
-  `and` / `or` / `not`, or string variables.
+- No floats, lists, dicts, classes, imports, `for`, `elif`, or
+  string variables. (`else if` and `and`/`or`/`not` are on the
+  development branch, not in 0.2.0.)
 - Functions must be defined before use, at the top level only.
 - Reading an undefined variable gives 0.
 - Locals must be assigned before use; at most 15 parameters and 15 locals

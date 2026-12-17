@@ -1,0 +1,18 @@
+# Grade a few scores with an else if chain
+def grade(score):
+    if score < 0 or score > 100:
+        print("?")
+    else if score >= 90:
+        print("A")
+    else if score >= 75:
+        print("B")
+    else if (score >= 60):
+        print("C")
+    else:
+        print("D")
+
+grade(95)
+grade(80)
+grade(61)
+grade(12)
+grade(105)

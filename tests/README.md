@@ -16,6 +16,11 @@ records that expectation. The error cases are:
 - `return_outside_function.zp` — `return` at the top level
 - `wrong_arg_count.zp` — a call with too many arguments
 - `unterminated_string.zp` — a text literal with no closing quote
+- `elif_not_supported.zp` — `elif` instead of `else if`
+- `and_missing_operand.zp` — `x = 1 and` with nothing after it
+- `or_missing_operand.zp` — `x = 1 or` with nothing after it
+- `not_missing_operand.zp` — `print(not)` with nothing after it
+- `and_as_variable.zp` — `and` used as a value; it's a reserved word
 
 Run everything with:
 
@@ -24,6 +29,7 @@ tests/run_tests.sh
 ```
 
 The script takes the compiler path as its first argument and defaults to
-`../zandp` relative to this directory, so `tests/run_tests.sh ./zandp`
-works from the repository root too. It prints a pass/fail line per test,
+`../dist/zandp-linux-x86_64-to-linux-x86_64` relative to this
+directory, so `tests/run_tests.sh ./zandp` works from the repository
+root too. It prints a pass/fail line per test,
 a summary count, and exits non-zero if anything failed.

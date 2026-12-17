@@ -40,3 +40,13 @@ e2 03 00 aa                                     ; mov x2,x0 (save dividend for %
 41 00 00 54                                     ; b.ne +8 (skip divzero call)
 tpl_div2:
 00 0c c1 9a                                     ; sdiv x0,x0,x1
+tpl_normalize:
+1f 00 00 f1                                     ; cmp x0,#0
+e0 07 9f 9a                                     ; cset x0,ne
+tpl_not:
+1f 00 00 f1                                     ; cmp x0,#0
+e0 17 9f 9a                                     ; cset x0,eq
+tpl_mov_rax_0:
+00 00 80 d2                                     ; mov x0,#0
+tpl_mov_rax_1:
+20 00 80 d2                                     ; mov x0,#1

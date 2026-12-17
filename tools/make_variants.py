@@ -82,11 +82,14 @@ TPL_LEN_X86 = dict(tpl_exit=None, tpl_prologue=11, tpl_epilogue=5,
                    tpl_ret0=7, tpl_test_rax=3, tpl_movrcx_pop=4,
                    tpl_cmp_rax_rcx=3, tpl_movzx=4, tpl_add=3, tpl_sub=3,
                    tpl_imul=4, tpl_neg=3, tpl_mov_rax_rdx=3,
-                   tpl_div1=5, tpl_div2=5)
+                   tpl_div1=5, tpl_div2=5, tpl_normalize=10,
+                   tpl_not=10, tpl_mov_rax_0=2, tpl_mov_rax_1=5)
 TPL_LEN_ARM = dict(tpl_prologue=12, tpl_epilogue=12, tpl_ret0=16,
                    tpl_test_rax=4, tpl_movrcx_pop=8, tpl_cmp_rax_rcx=4,
                    tpl_movzx=4, tpl_add=4, tpl_sub=4, tpl_imul=4,
-                   tpl_neg=4, tpl_mov_rax_rdx=4, tpl_div1=12, tpl_div2=4)
+                   tpl_neg=4, tpl_mov_rax_rdx=4, tpl_div1=12, tpl_div2=4,
+                   tpl_normalize=8, tpl_not=8, tpl_mov_rax_0=4,
+                   tpl_mov_rax_1=4)
 
 
 def read_fragment(name):

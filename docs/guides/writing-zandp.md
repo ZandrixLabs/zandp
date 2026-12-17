@@ -65,8 +65,33 @@ while i <= 10:
     i = i + 1
 ```
 
-No `for` or `elif` yet, no `break` or `continue`. Loops are `while`,
-choices are `if`/`else`. You get used to it fast.
+Choices chain with `else if` — spelled out, no `elif`:
+
+```
+if score >= 90:
+    print("A")
+else if score >= 75:
+    print("B")
+else:
+    print("C")
+```
+
+Parentheses around a condition are optional too: `if (x > 0):` and
+`while (i < 10):` read fine if that's your habit. No `for` yet, no
+`break` or `continue`. Loops are `while`. You get used to it fast.
+
+Conditions combine with `and`, `or`, and `not`, and `and`/`or`
+short-circuit — the right side is skipped when the left side
+already decides it, so `x != 0 and 10 / x > 1` won't divide by
+zero:
+
+```
+if x > 0 and x < 10:
+    print("small")
+```
+
+(The `else if` chain and `and`/`or`/`not` are on the development
+branch, landing in the next monthly release.)
 
 ## Functions
 
@@ -86,7 +111,7 @@ end without a `return` and you get 0.
 
 ## What isn't there yet
 
-Floats, lists, dicts, classes, imports, `for`, `elif`,
-`and`/`or`/`not`, string variables — all still to come. The
+Floats, lists, dicts, classes, imports, `for`, string
+variables — all still to come. The
 [reference](../language-reference.md) lists the exact limits. Read
 them there rather than discovering them the hard way.

@@ -192,6 +192,16 @@ e8 @rel32:emit_imm32                            ; call emit_imm32 (placeholder)
 48 a1 10 40 49 00 00 00 00 00                   ; mov rax,[OUTP]
 48 83 e8 04                                     ; sub rax,4 (patch position)
 c3                                              ; ret
+emit_jne_ph:
+b0 0f                                           ; mov al,0x0f
+e8 @rel32:emit1                                 ; call emit1
+b0 85                                           ; mov al,0x85 (jne rel32)
+e8 @rel32:emit1                                 ; call emit1
+31 c0                                           ; xor eax,eax
+e8 @rel32:emit_imm32                            ; call emit_imm32 (placeholder)
+48 a1 10 40 49 00 00 00 00 00                   ; mov rax,[OUTP]
+48 83 e8 04                                     ; sub rax,4 (patch position)
+c3                                              ; ret
 emit_jmp_ph:
 b0 e9                                           ; mov al,0xe9
 e8 @rel32:emit1                                 ; call emit1
@@ -509,58 +519,184 @@ e8 @rel32:add_name                              ; call add_name
 c3                                              ; ret
 
 ; ---- expressions. Result code leaves value in rax. ----
+; Precedence, loosest first: or, and, not, comparisons, + -, * / %.
+; and/or short-circuit: the right side is skipped when the left side
+; already decides it. and/or/not produce 1 or 0, like comparisons.
+; try_keyword: rsi/rcx = keyword text/length. Returns 1 and consumes
+; the name if the next whole name is that keyword, else restores the
+; source position and returns 0. Whole-name compare is what keeps
+; identifiers like android, orchard, and nothing working.
+try_keyword:
+56                                              ; push rsi (keyword)
+51                                              ; push rcx (length)
+48 a1 00 40 49 00 00 00 00 00                   ; mov rax,[CUR]
+50                                              ; push rax (saved CUR)
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+50                                              ; push rax (char)
+e8 @rel32:is_alpha                              ; call is_alpha
+48 85 c0                                        ; test rax,rax
+58                                              ; pop rax (char; flags kept)
+74 @rel8:try_keyword_no                         ; je no (not a name)
+e8 @rel32:parse_name                            ; call parse_name (whole name)
+48 8b 74 24 10                                  ; mov rsi,[rsp+16] (keyword)
+48 8b 4c 24 08                                  ; mov rcx,[rsp+8] (length)
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+74 @rel8:try_keyword_no                         ; je no (a different name)
+58                                              ; pop rax (saved CUR, discard)
+59                                              ; pop rcx
+5e                                              ; pop rsi
+b8 01 00 00 00                                  ; mov eax,1 (keyword consumed)
+c3                                              ; ret
+try_keyword_no:
+58                                              ; pop rax (saved CUR)
+48 a3 00 40 49 00 00 00 00 00                   ; mov [CUR],rax (restore position)
+59                                              ; pop rcx
+5e                                              ; pop rsi
+31 c0                                           ; xor eax,eax
+c3                                              ; ret
+; check_reserved: the name just parsed must not be and/or/not.
+; Those are operators now, not variables or functions.
+check_reserved:
+48 be @addr64:kw_and                            ; mov rsi,kw_and
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:error                              ; jne error (and is reserved)
+48 be @addr64:kw_or                             ; mov rsi,kw_or
+b9 02 00 00 00                                  ; mov ecx,2
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:error                              ; jne error (or is reserved)
+48 be @addr64:kw_not                            ; mov rsi,kw_not
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:error                              ; jne error (not is reserved)
+c3                                              ; ret
 parse_expr:
+e8 @rel32:parse_and                             ; call parse_and
+parse_or_loop:
+48 be @addr64:kw_or                             ; mov rsi,kw_or
+b9 02 00 00 00                                  ; mov ecx,2
+e8 @rel32:try_keyword                           ; call try_keyword
+48 85 c0                                        ; test rax,rax
+74 @rel8:parse_or_done                          ; je done (no or)
+48 be @addr64:tpl_test_rax                      ; mov rsi,tpl_test_rax
+b9 03 00 00 00 ; mov ecx,3 (tpl_test_rax length)
+e8 @rel32:emit_template                         ; call emit_template
+e8 @rel32:emit_jne_ph                           ; call emit_jne_ph (left true: skip right)
+50                                              ; push rax (true patch)
+e8 @rel32:parse_and                             ; call parse_and (right side)
+48 be @addr64:tpl_normalize                     ; mov rsi,tpl_normalize
+b9 0a 00 00 00 ; mov ecx,10 (tpl_normalize length)
+e8 @rel32:emit_template                         ; call emit_template (right to 1/0)
+e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph
+50                                              ; push rax (end patch)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (true patch)
+e8 @rel32:patch_here                            ; call patch_here (true lands here)
+48 be @addr64:tpl_mov_rax_1                     ; mov rsi,tpl_mov_rax_1
+b9 05 00 00 00 ; mov ecx,5 (tpl_mov_rax_1 length)
+e8 @rel32:emit_template                         ; call emit_template
+58                                              ; pop rax (end patch)
+e8 @rel32:patch_here                            ; call patch_here
+58                                              ; pop rax (true patch, discard)
+eb @rel8:parse_or_loop                          ; jmp loop
+parse_or_done:
+c3                                              ; ret
+parse_and:
+e8 @rel32:parse_not                             ; call parse_not
+parse_and_loop:
+48 be @addr64:kw_and                            ; mov rsi,kw_and
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:try_keyword                           ; call try_keyword
+48 85 c0                                        ; test rax,rax
+74 @rel8:parse_and_done                         ; je done (no and)
+48 be @addr64:tpl_test_rax                      ; mov rsi,tpl_test_rax
+b9 03 00 00 00 ; mov ecx,3 (tpl_test_rax length)
+e8 @rel32:emit_template                         ; call emit_template
+e8 @rel32:emit_je_ph                            ; call emit_je_ph (left false: skip right)
+50                                              ; push rax (false patch)
+e8 @rel32:parse_not                             ; call parse_not (right side)
+48 be @addr64:tpl_normalize                     ; mov rsi,tpl_normalize
+b9 0a 00 00 00 ; mov ecx,10 (tpl_normalize length)
+e8 @rel32:emit_template                         ; call emit_template (right to 1/0)
+e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph
+50                                              ; push rax (end patch)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (false patch)
+e8 @rel32:patch_here                            ; call patch_here (false lands here)
+48 be @addr64:tpl_mov_rax_0                     ; mov rsi,tpl_mov_rax_0
+b9 02 00 00 00 ; mov ecx,2 (tpl_mov_rax_0 length)
+e8 @rel32:emit_template                         ; call emit_template
+58                                              ; pop rax (end patch)
+e8 @rel32:patch_here                            ; call patch_here
+58                                              ; pop rax (false patch, discard)
+eb @rel8:parse_and_loop                         ; jmp loop
+parse_and_done:
+c3                                              ; ret
+parse_not:
+48 be @addr64:kw_not                            ; mov rsi,kw_not
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:try_keyword                           ; call try_keyword
+48 85 c0                                        ; test rax,rax
+74 @rel8:parse_cmp                              ; je parse_cmp (no not)
+e8 @rel32:parse_not                             ; call parse_not (operand; comparisons inside)
+48 be @addr64:tpl_not                           ; mov rsi,tpl_not
+b9 0a 00 00 00 ; mov ecx,10 (tpl_not length)
+e9 @rel32:emit_template                         ; jmp emit_template
+parse_cmp:
 e8 @rel32:parse_add                             ; call parse_add
-parse_expr_loop:
+parse_cmp_loop:
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
 3c 3d                                           ; cmp al,'='
-74 @rel8:parse_expr_eq                          ; je maybe ==
+74 @rel8:parse_cmp_eq                          ; je maybe ==
 3c 21                                           ; cmp al,'!'
-74 @rel8:parse_expr_ne                          ; je maybe !=
+74 @rel8:parse_cmp_ne                          ; je maybe !=
 3c 3c                                           ; cmp al,'<'
-74 @rel8:parse_expr_lt                          ; je maybe <= or <
+74 @rel8:parse_cmp_lt                          ; je maybe <= or <
 3c 3e                                           ; cmp al,'>'
-74 @rel8:parse_expr_gt                          ; je maybe >= or >
+74 @rel8:parse_cmp_gt                          ; je maybe >= or >
 c3                                              ; ret
-parse_expr_eq:
+parse_cmp_eq:
 e8 @rel32:peek_next_char                        ; call peek_next_char
 3c 3d                                           ; cmp al,'='
 0f 85 @rel32:error                              ; jne error (single = in expr)
 ba 00 00 00 00                                  ; mov edx,0 (==)
-eb @rel8:parse_expr_two                         ; jmp two-char op
-parse_expr_ne:
+eb @rel8:parse_cmp_two                         ; jmp two-char op
+parse_cmp_ne:
 e8 @rel32:peek_next_char                        ; call peek_next_char
 3c 3d                                           ; cmp al,'='
 0f 85 @rel32:error                              ; jne error
 ba 01 00 00 00                                  ; mov edx,1 (!=)
-eb @rel8:parse_expr_two                         ; jmp two-char op
-parse_expr_lt:
+eb @rel8:parse_cmp_two                         ; jmp two-char op
+parse_cmp_lt:
 e8 @rel32:peek_next_char                        ; call peek_next_char
 3c 3d                                           ; cmp al,'='
-74 @rel8:parse_expr_le                          ; je <=
+74 @rel8:parse_cmp_le                          ; je <=
 ba 04 00 00 00                                  ; mov edx,4 (<)
-eb @rel8:parse_expr_one                         ; jmp one-char op
-parse_expr_le:
+eb @rel8:parse_cmp_one                         ; jmp one-char op
+parse_cmp_le:
 ba 02 00 00 00                                  ; mov edx,2 (<=)
-eb @rel8:parse_expr_two                         ; jmp two-char op
-parse_expr_gt:
+eb @rel8:parse_cmp_two                         ; jmp two-char op
+parse_cmp_gt:
 e8 @rel32:peek_next_char                        ; call peek_next_char
 3c 3d                                           ; cmp al,'='
-74 @rel8:parse_expr_ge                          ; je >=
+74 @rel8:parse_cmp_ge                          ; je >=
 ba 05 00 00 00                                  ; mov edx,5 (>)
-eb @rel8:parse_expr_one                         ; jmp one-char op
-parse_expr_ge:
+eb @rel8:parse_cmp_one                         ; jmp one-char op
+parse_cmp_ge:
 ba 03 00 00 00                                  ; mov edx,3 (>=)
-parse_expr_two:
+parse_cmp_two:
 52                                              ; push rdx (opcode)
 e8 @rel32:advance                               ; call advance
 e8 @rel32:advance                               ; call advance
-eb @rel8:parse_expr_rhs                         ; jmp rhs
-parse_expr_one:
+eb @rel8:parse_cmp_rhs                         ; jmp rhs
+parse_cmp_one:
 52                                              ; push rdx
 e8 @rel32:advance                               ; call advance
-parse_expr_rhs:
+parse_cmp_rhs:
 b0 50                                           ; mov al,0x50 (push rax)
 e8 @rel32:emit1                                 ; call emit1
 e8 @rel32:parse_add                             ; call parse_add
@@ -581,7 +717,7 @@ e8 @rel32:emit1                                 ; call emit1
 48 be @addr64:tpl_movzx                         ; mov rsi,tpl_movzx
 b9 04 00 00 00 ; mov ecx,4 (tpl_movzx length)
 e8 @rel32:emit_template                         ; call emit_template
-e9 @rel32:parse_expr_loop                       ; jmp loop
+e9 @rel32:parse_cmp_loop                       ; jmp loop
 parse_add:
 e8 @rel32:parse_mul                             ; call parse_mul
 parse_add_loop:
@@ -723,6 +859,7 @@ e9 @rel32:expect_char                           ; jmp expect_char
 parse_primary_name:
 58                                              ; pop rax
 e8 @rel32:parse_name                            ; call parse_name
+e8 @rel32:check_reserved                        ; call check_reserved (and/or/not are not variables)
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
 3c 28                                           ; cmp al,'('
@@ -867,25 +1004,49 @@ check_else:
 e8 @rel32:skip_blank                            ; call skip_blank
 e8 @rel32:at_eof                                ; call at_eof
 48 85 c0                                        ; test rax,rax
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 e8 @rel32:peek_indent                           ; call peek_indent
 48 3b 04 24                                     ; cmp rax,[rsp]
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 48 a1 00 40 49 00 00 00 00 00                   ; mov rax,[CUR]
 48 03 04 24                                     ; add rax,[rsp]
 48 89 c1                                        ; mov rcx,rax
 80 39 65                                        ; cmp byte [rcx],'e'
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 80 79 01 6c                                     ; cmp byte [rcx+1],'l'
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 80 79 02 73                                     ; cmp byte [rcx+2],'s'
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 80 79 03 65                                     ; cmp byte [rcx+3],'e'
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
 80 79 04 3a                                     ; cmp byte [rcx+4],':'
-74 @rel8:check_else_yes                         ; je yes
+74 @rel8:check_else_yes                         ; je yes (plain else)
 80 79 04 20                                     ; cmp byte [rcx+4],' '
-75 @rel8:check_else_no                          ; jne no
+0f 85 @rel32:check_else_no                          ; jne no
+ba 04 00 00 00                                  ; mov edx,4 (offset past "else")
+check_else_scan:
+80 3c 11 20                                     ; cmp byte [rcx+rdx],' '
+75 @rel8:check_else_scan_done                   ; jne scan done
+48 ff c2                                        ; inc rdx
+eb @rel8:check_else_scan                        ; jmp scan (skip spaces)
+check_else_scan_done:
+80 3c 11 3a                                     ; cmp byte [rcx+rdx],':'
+74 @rel8:check_else_yes                         ; je yes (else with spaces)
+80 3c 11 69                                     ; cmp byte [rcx+rdx],'i'
+0f 85 @rel32:check_else_no                          ; jne no
+80 7c 11 01 66                                  ; cmp byte [rcx+rdx+1],'f'
+0f 85 @rel32:check_else_no                          ; jne no
+80 7c 11 02 20                                  ; cmp byte [rcx+rdx+2],' '
+74 @rel8:check_else_if                          ; je else if
+80 7c 11 02 28                                  ; cmp byte [rcx+rdx+2],'('
+0f 85 @rel32:check_else_no                          ; jne no
+check_else_if:
+48 8d 04 11                                     ; lea rax,[rcx+rdx] (the "if")
+48 83 c0 02                                     ; add rax,2 (past "if")
+48 a3 00 40 49 00 00 00 00 00                   ; mov [CUR],rax
+b8 02 00 00 00                                  ; mov eax,2 (else if)
+59                                              ; pop rcx (discard indent)
+c3                                              ; ret
 check_else_yes:
 48 a1 00 40 49 00 00 00 00 00                   ; mov rax,[CUR]
 48 03 04 24                                     ; add rax,[rsp]
@@ -916,7 +1077,7 @@ e8 @rel32:parse_name                            ; call parse_name
 b9 02 00 00 00                                  ; mov ecx,2
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
-0f 85 @rel32:stmt_if                            ; jne stmt_if
+0f 85 @rel32:stmt_if_dispatch                   ; jne stmt_if_dispatch
 48 be @addr64:kw_else                           ; mov rsi,kw_else
 b9 04 00 00 00                                  ; mov ecx,4
 e8 @rel32:name_eq                               ; call name_eq
@@ -955,6 +1116,7 @@ e8 @rel32:parse_expr                            ; call parse_expr
 e8 @rel32:end_of_line                           ; call end_of_line
 e9 @rel32:stmt_done                              ; jmp done
 stmt_call:
+e8 @rel32:check_reserved                        ; call check_reserved (no calling and/or/not)
 e8 @rel32:parse_call                            ; call parse_call
 e8 @rel32:end_of_line                           ; call end_of_line
 e9 @rel32:stmt_done                              ; jmp done
@@ -965,6 +1127,7 @@ e8 @rel32:parse_expr                            ; call parse_expr
 e8 @rel32:end_of_line                           ; call end_of_line
 e9 @rel32:stmt_done                              ; jmp done
 stmt_maybe_assign:
+e8 @rel32:check_reserved                        ; call check_reserved (no assigning to and/or/not)
 e8 @rel32:peek_next_char                        ; call peek_next_char
 3c 3d                                           ; cmp al,'='
 74 @rel8:stmt_restore_expr                      ; je ==, expression statement
@@ -1029,7 +1192,12 @@ e8 @rel32:emit_imm64                            ; call emit_imm64
 stmt_done:
 58                                              ; pop rax (indent)
 c3                                              ; ret
+stmt_if_dispatch:
+58                                              ; pop rax (indent)
+e8 @rel32:stmt_if                               ; call stmt_if (the if/else-if chain)
+c3                                              ; ret
 stmt_if:
+50                                              ; push rax (indent)
 e8 @rel32:parse_expr                            ; call parse_expr
 b0 3a                                           ; mov al,':'
 e8 @rel32:expect_char                           ; call expect_char
@@ -1046,6 +1214,8 @@ e8 @rel32:parse_block                           ; call parse_block
 e8 @rel32:check_else                            ; call check_else
 48 85 c0                                        ; test rax,rax
 74 @rel8:stmt_if_no_else                        ; je no else
+48 83 f8 02                                     ; cmp rax,2
+74 @rel8:stmt_if_else_if                        ; je else if
 e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph
 50                                              ; push rax (end patch)
 48 8b 44 24 08                                  ; mov rax,[rsp+8] (je patch)
@@ -1060,6 +1230,17 @@ e9 @rel32:stmt_done                              ; jmp done
 stmt_if_no_else:
 58                                              ; pop rax (je patch)
 e8 @rel32:patch_here                            ; call patch_here
+e9 @rel32:stmt_done                              ; jmp done
+stmt_if_else_if:
+e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph (jump to chain end)
+50                                              ; push rax (end patch)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (je patch)
+e8 @rel32:patch_here                            ; call patch_here (false lands here)
+48 8b 44 24 10                                  ; mov rax,[rsp+16] (indent)
+e8 @rel32:stmt_if                               ; call stmt_if (rest of the chain)
+58                                              ; pop rax (end patch)
+e8 @rel32:patch_here                            ; call patch_here
+58                                              ; pop rax (je patch, discard)
 e9 @rel32:stmt_done                              ; jmp done
 stmt_while:
 e8 @rel32:get_out_addr                          ; call get_out_addr
@@ -1184,6 +1365,7 @@ stmt_def:
 48 83 3c 24 00                                  ; cmp qword [rsp],0 (indent)
 0f 85 @rel32:error                              ; jne error (def not top level)
 e8 @rel32:parse_name                            ; call parse_name
+e8 @rel32:check_reserved                        ; call check_reserved (no function named and/or/not)
 48 be 00 10 49 00 00 00 00 00                   ; mov rsi,FUNCS
 48 8b 0d @rip32:0x94020                          ; mov rcx,[NFUNC]
 ba 20 00 00 00                                  ; mov edx,32
@@ -1211,6 +1393,7 @@ e8 @rel32:cur_char                              ; call cur_char
 74 @rel8:stmt_def_params_close                  ; je no params
 stmt_def_param_loop:
 e8 @rel32:parse_name                            ; call parse_name
+e8 @rel32:check_reserved                        ; call check_reserved (no parameter named and/or/not)
 e8 @rel32:search_params                         ; call search_params
 48 83 f8 ff                                     ; cmp rax,-1
 0f 85 @rel32:error                              ; jne error (duplicate param)
@@ -1282,6 +1465,12 @@ kw_return:
 72 65 74 75 72 6e                               ; "return"
 kw_print:
 70 72 69 6e 74                                  ; "print"
+kw_and:
+61 6e 64                                        ; "and"
+kw_or:
+6f 72                                           ; "or"
+kw_not:
+6e 6f 74                                        ; "not"
 msg_error:
 7a 61 6e 64 70 3a 20 65 72 72 6f 72 0a          ; "zandp: error\n"
 setcc_table:
@@ -1316,6 +1505,14 @@ tpl_div1:
 48 85 c9 75 05                                  ; test rcx,rcx; jne +5 (skip call)
 tpl_div2:
 48 99 48 f7 f9                                  ; cqo; idiv rcx
+tpl_normalize:
+48 85 c0 0f 95 c0 48 0f b6 c0                   ; test rax,rax; setne al; movzx rax,al
+tpl_not:
+48 85 c0 0f 94 c0 48 0f b6 c0                   ; test rax,rax; sete al; movzx rax,al
+tpl_mov_rax_0:
+31 c0                                           ; xor eax,eax
+tpl_mov_rax_1:
+b8 01 00 00 00                                  ; mov eax,1
 
 ; ---- runtime template: copied into every generated program ----
 runtime_template:

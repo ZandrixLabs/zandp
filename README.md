@@ -70,7 +70,7 @@ print(double(21))
 ```
 
 More programs in `examples/`. Tests in `tests/` — `tests/run_tests.sh`,
-31 of them, all passing. Full docs at
+44 of them, all passing on the development branch. Full docs at
 https://ZandrixLabs.github.io/zandp/ (same MkDocs setup as llmforge),
 source in `docs/`.
 
@@ -92,8 +92,10 @@ Plenty. It's an early language and the limits are real:
   ARM64 host compiler yet, so ARM64 programs get cross-compiled from an
   x86-64 host. No Android, no iOS.
 - Integers only. No floats, lists, dicts, classes, imports, `for`,
-  `elif`, `and`/`or`/`not`, or string variables. Text can be printed,
-  not stored.
+  `elif`, or string variables. Text can be printed, not stored.
+  (`else if` chains and `and`/`or`/`not` with short-circuit
+  evaluation are done on the development branch; they ship with
+  the next monthly release, not in 0.2.0.)
 - `/` truncates toward zero, `%` keeps the sign of the left side, so
   `-7 / 2` is `-3` and `-7 % 2` is `-1`. Dividing by zero stops the
   program with exit code 1 and an error message.
