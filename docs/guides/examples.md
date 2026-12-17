@@ -73,3 +73,9 @@ def grade(score):
     else:
         print("D")
 ```
+
+## For loops, break, and continue
+
+`for_range.zp` sums 1 to 100 with `for` and `+=`, skips odd numbers
+with `continue`, and stops a search with `break` (development
+branch, next monthly release).

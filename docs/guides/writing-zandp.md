@@ -77,8 +77,30 @@ else:
 ```
 
 Parentheses around a condition are optional too: `if (x > 0):` and
-`while (i < 10):` read fine if that's your habit. No `for` yet, no
-`break` or `continue`. Loops are `while`. You get used to it fast.
+`while (i < 10):` read fine if that's your habit.
+
+Counting loops use `for` over `range`, and `break`/`continue` work
+in both kinds of loop:
+
+```
+total = 0
+for i in range(1, 101):
+    total += i
+print(total)          # 5050
+
+for i in range(10):
+    if i % 2 == 1:
+        continue
+    if i > 6:
+        break
+    print(i)          # 0 2 4 6
+```
+
+`range` takes one argument (stop), two (start, stop), or three
+(start, stop, step, negative steps included). `True` and `False`
+are just 1 and 0, so `while True:` with a `break` inside is the
+usual endless loop. Augmented assignment (`+= -= *= /= %=`) works
+on globals, locals, and parameters.
 
 Conditions combine with `and`, `or`, and `not`, and `and`/`or`
 short-circuit — the right side is skipped when the left side
@@ -90,8 +112,10 @@ if x > 0 and x < 10:
     print("small")
 ```
 
-(The `else if` chain and `and`/`or`/`not` are on the development
-branch, landing in the next monthly release.)
+(The `else if` chain, `and`/`or`/`not`, `for`, `break`/`continue`,
+`True`/`False`, and augmented assignment are on the development
+branch, landing in the next monthly release. Compile errors there
+also name the line: `zandp: error: line 12`.)
 
 ## Functions
 
@@ -111,7 +135,7 @@ end without a `return` and you get 0.
 
 ## What isn't there yet
 
-Floats, lists, dicts, classes, imports, `for`, string
+Floats, lists, dicts, classes, imports, string
 variables — all still to come. The
 [reference](../language-reference.md) lists the exact limits. Read
 them there rather than discovering them the hard way.

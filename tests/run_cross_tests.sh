@@ -37,13 +37,15 @@ for target in linux-x86_64 windows-x86_64 macos-x86_64 linux-arm64 macos-arm64; 
     done
     for src in "$script_dir"/error/*.zp; do
         total=$((total + 1))
-        if "$compiler" < "$src" > "$tmp/prog" 2> "$tmp/err"; then
-            echo "FAIL $target error/$(basename "$src") compiled"
-            fail=1
-        elif grep -q error "$tmp/err" && [ ! -s "$tmp/prog" ]; then
+        name=$(basename "$src" .zp)
+        "$compiler" < "$src" > "$tmp/prog" 2> "$tmp/err"
+        status=$?
+        if [ "$status" -eq 1 ] && [ ! -s "$tmp/prog" ] && \
+           diff -q "$script_dir/error/$name.expected_error" "$tmp/err" > /dev/null; then
             pass=$((pass + 1))
         else
-            echo "FAIL $target error/$(basename "$src") wrong failure mode"
+            echo "FAIL $target error/$name (exit $status, stderr:)"
+            cat "$tmp/err"
             fail=1
         fi
     done

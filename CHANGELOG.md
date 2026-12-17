@@ -19,6 +19,27 @@ containing them (`android`, `nothing`) still work. Core compiler
 is 5,625 bytes. All 15 variants regenerated. Test suite is 44
 programs now (33 language, 11 error).
 
+Then the rest of 0.3.0, one increment at a time, each tested before
+the next started. `True` and `False` as integer literals 1 and 0
+(reserved words; `print(True)` prints `1`). `break` and `continue`
+in `while` loops, innermost loop only, a compile error outside a
+loop. `for i in range(...)` with one, two, or three arguments,
+negative steps included; the arguments are evaluated once, a step
+of 0 is an empty loop, and `break`/`continue` work inside. Augmented
+assignment `+= -= *= /= %=` for globals, locals, and parameters.
+And compile errors now report the source line:
+`zandp: error: line 12`, still exit code 1 with nothing on stdout,
+on every host including the Windows shim. The error tests assert
+the exact message, line number included.
+
+Core compiler is 7,793 bytes, still hand-encoded; the 15 variants
+are 7,952 to 11,206 bytes. Test suite is 67 programs (38 language,
+29 error): 67/67 compile/error on all five targets, 38/38 programs
+run on Linux x86-64 native, Linux ARM64 under qemu-aarch64, and
+Windows under Wine. macOS targets are compile-checked only, as
+before — still not run on a Mac. 0.3.0 is not released yet; this
+merges at the monthly release.
+
 ## 0.2.0
 
 More operating systems. Hosts: Linux, Windows, macOS on x86-64.

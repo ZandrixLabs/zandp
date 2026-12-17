@@ -43,6 +43,13 @@ Two kinds. Signed 64-bit integers, which go in variables and
 expressions. And text literals in double quotes, which for now can
 only be printed — you can't store one in a variable yet.
 
+`True` and `False` are integer literals, 1 and 0. There is no
+separate boolean type, so `print(True)` prints `1`, `True + True`
+is 2, and they combine with comparisons and `and`/`or`/`not` like
+any other integer. Both words are reserved; `Truex` and lowercase
+`true` are ordinary names. (Development branch, next monthly
+release.)
+
 ## Variables
 
 Variables are created by assignment:
@@ -55,6 +62,17 @@ print(x)
 
 Reading a variable that was never assigned gives 0. Not an error —
 a wart we know about. Names cap out at 15 characters.
+
+Augmented assignment updates a variable in place: `+=`, `-=`,
+`*=`, `/=`, and `%=` (development branch). The right side is a
+whole expression, so `x *= 2 + 3` multiplies `x` by 5, and
+`x /= 0` stops the program the same way `x / 0` does. It resolves
+the name the way a read does — parameter, then local, then global —
+so inside a function `counter += 1` updates a global `counter`
+unless a local or parameter already has that name, and an
+unassigned global starts from 0. Plain `=` still creates a local
+inside a function; `+=` does not. The operator is one token:
+`x + = 1` is an error, and so is chaining, `x += y += 1`.
 
 Top-level assignments are global. Assignments inside a function are
 local to it (see Functions).
@@ -149,9 +167,10 @@ print(x != 0 and 10 / x > 1)
 The three words are reserved — you can't use them as variable or
 function names, and a missing operand (`x = 1 and`, `print(not)`)
 is a compile error. Names that merely contain them are fine:
-`android`, `nothing`, and `orchard` are ordinary variables. (New
-on the development branch; it ships with the next monthly release,
-not in 0.2.0.)
+`android`, `nothing`, and `orchard` are ordinary variables. The
+same goes for the other reserved words: `True`, `False`, `break`,
+`continue`, `for`, `in`, and `range`. (New on the development
+branch; it ships with the next monthly release, not in 0.2.0.)
 
 ## Conditionals
 
@@ -183,8 +202,49 @@ while i <= 3:
 ```
 
 Condition checked before each pass, so the body can run zero times.
-No `for`, no `break`/`continue` yet — use a condition variable to
-leave early.
+
+`break` leaves the innermost loop and `continue` skips to its next
+pass (development branch). Both work in `while` and `for`, nested
+loops included, and using either outside a loop is a compile
+error:
+
+```
+i = 0
+while True:
+    i += 1
+    if i == 3:
+        continue
+    if i > 5:
+        break
+    print(i)
+```
+
+That prints 1, 2, 4, 5.
+
+`for` loops over `range`, with one, two, or three arguments
+(development branch):
+
+```
+for i in range(5):          # 0 1 2 3 4
+    print(i)
+for i in range(2, 6):       # 2 3 4 5
+    print(i)
+for i in range(0, 10, 3):   # 0 3 6 9
+    print(i)
+for i in range(5, 0, -2):   # 5 3 1
+    print(i)
+```
+
+The arguments are evaluated once, left to right, before the loop
+starts, so changing a variable they came from inside the body does
+not change the iteration. A step of 0 is an empty loop, not an
+error. The loop variable is an ordinary variable — global at the
+top level, local inside a function unless a parameter already has
+the name — assigned at the top of every pass. Assigning to it in
+the body does not affect the next pass, and an empty range leaves
+it untouched, which also means it keeps its last value after the
+loop. Only `range(...)` can follow `in` for now; iterating over
+lists comes with lists.
 
 ## Functions
 
@@ -224,10 +284,14 @@ Zero parameters is fine.
 If the compiler can't make sense of the program — syntax error, bad
 indentation, call to an undefined function, wrong argument count,
 redefined function, nested `def`, unterminated text literal, `return`
-outside a function, or later-version syntax like `for`/`elif` — it
-exits non-zero, prints `zandp: error` to stderr, and writes nothing
-to stdout. Check the exit code before running the output. Seriously,
-that one bites people.
+or `break` outside where it belongs, or later-version syntax like
+`elif` — it exits with code 1, prints `zandp: error: line N` to
+stderr with the source line where it got stuck, and writes nothing
+to stdout (the line number is on the development branch; 0.2.0
+prints just `zandp: error`). Check the exit code before running the
+output. Seriously, that one bites people. There is still only one
+message for every error — the line number is the whole diagnosis
+for now.
 
 ## Limitations in 0.2.0
 
@@ -238,9 +302,11 @@ that one bites people.
   x86-64 native-tested, Linux ARM64 under qemu-aarch64, Windows under
   Wine, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
-- No floats, lists, dicts, classes, imports, `for`, `elif`, or
-  string variables. (`else if` and `and`/`or`/`not` are on the
-  development branch, not in 0.2.0.)
+- No floats, lists, dicts, classes, imports, `elif`, or string
+  variables. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
+  `True`/`False`, `break`/`continue`, `for` over `range`, augmented
+  assignment, error line numbers — is done on the development
+  branch, not in 0.2.0.)
 - Functions must be defined before use, at the top level only.
 - Reading an undefined variable gives 0.
 - Locals must be assigned before use; at most 15 parameters and 15 locals

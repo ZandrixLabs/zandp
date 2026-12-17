@@ -70,7 +70,7 @@ print(double(21))
 ```
 
 More programs in `examples/`. Tests in `tests/` — `tests/run_tests.sh`,
-44 of them, all passing on the development branch. Full docs at
+67 of them, all passing on the development branch. Full docs at
 https://ZandrixLabs.github.io/zandp/ (same MkDocs setup as llmforge),
 source in `docs/`.
 
@@ -91,11 +91,13 @@ Plenty. It's an early language and the limits are real:
 - The compiler runs on x86-64 Linux, Windows, and macOS. No native
   ARM64 host compiler yet, so ARM64 programs get cross-compiled from an
   x86-64 host. No Android, no iOS.
-- Integers only. No floats, lists, dicts, classes, imports, `for`,
+- Integers only. No floats, lists, dicts, classes, imports,
   `elif`, or string variables. Text can be printed, not stored.
-  (`else if` chains and `and`/`or`/`not` with short-circuit
-  evaluation are done on the development branch; they ship with
-  the next monthly release, not in 0.2.0.)
+  (0.3.0 control flow is done on the development branch: `else if`
+  chains, `and`/`or`/`not` with short-circuit evaluation,
+  `True`/`False`, `break`/`continue`, `for` over `range`, augmented
+  assignment, and line numbers in compile errors. It ships with the
+  next monthly release, not in 0.2.0.)
 - `/` truncates toward zero, `%` keeps the sign of the left side, so
   `-7 / 2` is `-3` and `-7 % 2` is `-1`. Dividing by zero stops the
   program with exit code 1 and an error message.
@@ -110,10 +112,10 @@ Plenty. It's an early language and the limits are real:
 
 0.1.0 was the stage-0 compiler on Linux: integers, print, if/else,
 while, functions. 0.2.0 took that same language to more operating
-systems without changing the syntax. Next up is byte arrays and file
-read/write, which is enough to write the compiler in ZandP itself.
-After that: text variables, `for` loops, lists, a standard library
-worth the name.
+systems without changing the syntax. 0.3.0 control flow is done on
+the development branch (see above). Next up is text, lists, and
+dictionaries, then file read/write — enough to write the compiler
+in ZandP itself and self-host.
 
 ## Operating systems
 

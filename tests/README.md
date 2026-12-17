@@ -6,9 +6,10 @@ when the program compiles, runs with exit code 0, and prints exactly what
 the `.expected` file contains.
 
 The programs in `error/` are the opposite: each one is invalid, and
-compiling it must fail with a non-zero exit code and a message on standard
-error containing the word `error`. The matching `.expected_exit` file
-records that expectation. The error cases are:
+compiling it must fail with exit code 1, nothing on stdout, and
+stderr exactly matching the matching `.expected_error` file, line
+number included. The matching `.expected_exit` file records that
+expectation in words. The error cases are:
 
 - `syntax_error.zp` — an incomplete assignment
 - `undefined_function.zp` — a call to a function that was never defined
@@ -21,6 +22,17 @@ records that expectation. The error cases are:
 - `or_missing_operand.zp` — `x = 1 or` with nothing after it
 - `not_missing_operand.zp` — `print(not)` with nothing after it
 - `and_as_variable.zp` — `and` used as a value; it's a reserved word
+- `true_as_variable.zp` / `false_as_variable.zp` — assigning to `True`/`False`
+- `break_outside_loop.zp` / `continue_outside_loop.zp` — outside any loop
+- `break_after_loop.zp` — after the loop has ended, still an error
+- `break_as_variable.zp` — `break` is a reserved word
+- `for_missing_in.zp` / `for_not_range.zp` / `for_missing_colon.zp` — malformed `for`
+- `for_no_args.zp` / `for_too_many_args.zp` — `range` takes 1 to 3 arguments
+- `range_as_variable.zp` — `range` is a reserved word
+- `aug_missing_operand.zp` / `aug_bad_operator.zp` / `aug_chained.zp` — malformed `+=`
+- `aug_true.zp` — augmented assignment to `True`
+- `error_line_deep.zp` / `error_line_in_function.zp` — the reported line
+  number counts comments, blank lines, and function bodies correctly
 
 Run everything with:
 

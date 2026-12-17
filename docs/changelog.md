@@ -6,12 +6,43 @@ title: Changelog
 
 ## Unreleased (0.3.0 in progress)
 
-First 0.3.0 increment, on the development branch — not released yet.
+0.3.0 increments so far, on the development branch — not released
+yet.
+
 `else if` chains, spelled out instead of `elif` (writing `elif` is a
 compile error), and optional parentheses around conditions:
 `if (x > 0):`, `else if (x == 0):`, `while (i < 10):`. The core
-compiler grew from 4,886 to 5,052 bytes, still hand-encoded. Test
-suite is 35 programs now (28 language, 7 error).
+compiler grew from 4,886 to 5,052 bytes, still hand-encoded.
+
+Then `and` / `or` / `not`, with short-circuit evaluation: the right
+side of `and`/`or` is skipped when the left side decides it, so
+`x != 0 and 10 / x > 1` is safe at `x = 0`. Results are 1 or 0,
+like comparisons. Precedence is comparisons, then `not`, then
+`and`, then `or`. The three words are reserved names now; names
+containing them (`android`, `nothing`) still work. Core compiler
+is 5,625 bytes. All 15 variants regenerated. Test suite is 44
+programs now (33 language, 11 error).
+
+Then the rest of 0.3.0, one increment at a time, each tested before
+the next started. `True` and `False` as integer literals 1 and 0
+(reserved words; `print(True)` prints `1`). `break` and `continue`
+in `while` loops, innermost loop only, a compile error outside a
+loop. `for i in range(...)` with one, two, or three arguments,
+negative steps included; the arguments are evaluated once, a step
+of 0 is an empty loop, and `break`/`continue` work inside. Augmented
+assignment `+= -= *= /= %=` for globals, locals, and parameters.
+And compile errors now report the source line:
+`zandp: error: line 12`, still exit code 1 with nothing on stdout,
+on every host including the Windows shim. The error tests assert
+the exact message, line number included.
+
+Core compiler is 7,793 bytes, still hand-encoded; the 15 variants
+are 7,952 to 11,206 bytes. Test suite is 67 programs (38 language,
+29 error): 67/67 compile/error on all five targets, 38/38 programs
+run on Linux x86-64 native, Linux ARM64 under qemu-aarch64, and
+Windows under Wine. macOS targets are compile-checked only, as
+before — still not run on a Mac. 0.3.0 is not released yet; this
+merges at the monthly release.
 
 ## 0.2.0
 

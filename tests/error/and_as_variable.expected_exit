@@ -1,1 +1,1 @@
-nonzero: compiling this program must fail with a nonzero exit code and a message on stderr containing "error".
+nonzero: compiling this program must fail with exit code 1, no stdout, and stderr exactly matching the .expected_error file (line number included).

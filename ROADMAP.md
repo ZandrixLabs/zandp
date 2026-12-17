@@ -24,6 +24,8 @@ Only what writing the compiler in ZandP needs, in order:
 - 0.3.0, control flow: `else if` (parentheses around conditions
   optional), `and`/`or`/`not`, `True`/`False`, `break`/`continue`,
   `for i in range(...)`, augmented assignment, line numbers in errors.
+  Done on the development branch, tested on every target we can run;
+  it ships with the next monthly release, not before.
 - 0.4.0, data: text variables with slicing and methods, integer lists,
   dictionaries, `input()` with `int()` conversion.
 - 0.5.0, files: `read_file`, `write_file`, `write_bytes`, command-line

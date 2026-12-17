@@ -83,13 +83,18 @@ TPL_LEN_X86 = dict(tpl_exit=None, tpl_prologue=11, tpl_epilogue=5,
                    tpl_cmp_rax_rcx=3, tpl_movzx=4, tpl_add=3, tpl_sub=3,
                    tpl_imul=4, tpl_neg=3, tpl_mov_rax_rdx=3,
                    tpl_div1=5, tpl_div2=5, tpl_normalize=10,
-                   tpl_not=10, tpl_mov_rax_0=2, tpl_mov_rax_1=5)
+                   tpl_not=10, tpl_mov_rax_0=2, tpl_mov_rax_1=5,
+                   tpl_pop_loop=4, tpl_for_setup1=19,
+                   tpl_for_cond=49, tpl_for_load_counter=5,
+                   tpl_for_incr=14)
 TPL_LEN_ARM = dict(tpl_prologue=12, tpl_epilogue=12, tpl_ret0=16,
                    tpl_test_rax=4, tpl_movrcx_pop=8, tpl_cmp_rax_rcx=4,
                    tpl_movzx=4, tpl_add=4, tpl_sub=4, tpl_imul=4,
                    tpl_neg=4, tpl_mov_rax_rdx=4, tpl_div1=12, tpl_div2=4,
                    tpl_normalize=8, tpl_not=8, tpl_mov_rax_0=4,
-                   tpl_mov_rax_1=4)
+                   tpl_mov_rax_1=4, tpl_pop_loop=4,
+                   tpl_for_setup1=24, tpl_for_cond=60,
+                   tpl_for_load_counter=4, tpl_for_incr=16)
 
 
 def read_fragment(name):
@@ -480,11 +485,12 @@ def arm_transforms(core, target_name, target):
         ("macos" if target_name.startswith("macos") else "linux")
     store = "emit_arm_global_store_" + \
         ("macos" if target_name.startswith("macos") else "linux")
-    core = replace_block(core,
+    core, n = replace_all_blocks(core,
         ["50", "b0 48", "e8 @rel32:emit1", "b0 a1", "e8 @rel32:emit1",
          "58", "48 c1 e0 03", "48 05 00 00 41 00",
          "e9 @rel32:emit_imm64"],
         [f"e9 @rel32:{load} ; jmp {load} (index in rax)"])
+    assert n == 2, n
     # param/local load (two sites, identical shape)
     core, n = replace_all_blocks(core,
         ["51", "b0 48", "e8 @rel32:emit1", "b0 8b", "e8 @rel32:emit1",
@@ -503,25 +509,25 @@ def arm_transforms(core, target_name, target):
         ["50", "b0 48", "e8 @rel32:emit1", "b0 8b", "e8 @rel32:emit1",
          "b0 45", "e8 @rel32:emit1", "58", "e9 @rel32:emit1"],
         ["e9 @rel32:emit_arm_frame_load ; jmp emit_arm_frame_load (disp in rax)"])
-    assert n + n2 == 2, (n, n2)
+    assert n + n2 == 3, (n, n2)
     # call-arg stack cleanup: add rsp,imm8
     core = replace_block(core,
         ["50", "b0 48", "e8 @rel32:emit1", "b0 83", "e8 @rel32:emit1",
          "b0 c4", "e8 @rel32:emit1", "58", "e8 @rel32:emit1"],
         ["e8 @rel32:emit_arm_add_sp ; call emit_arm_add_sp (argc*8 in rax)"])
     # frame store
-    core = replace_block(core,
+    core, n = replace_all_blocks(core,
         ["50", "b0 48", "e8 @rel32:emit1", "b0 89", "e8 @rel32:emit1",
-         "b0 45", "e8 @rel32:emit1", "58", "e8 @rel32:emit1",
-         "e9 @rel32:stmt_done"],
-        ["e8 @rel32:emit_arm_frame_store ; call emit_arm_frame_store (disp in rax)",
-         "e9 @rel32:stmt_done ; jmp done"])
+         "b0 45", "e8 @rel32:emit1", "58", "e8 @rel32:emit1"],
+        ["e8 @rel32:emit_arm_frame_store ; call emit_arm_frame_store (disp in rax)"])
+    assert n == 2, n
     # global store
-    core = replace_block(core,
+    core, n = replace_all_blocks(core,
         ["50", "b0 48", "e8 @rel32:emit1", "b0 a3", "e8 @rel32:emit1",
          "58", "48 c1 e0 03", "48 05 00 00 41 00",
          "e8 @rel32:emit_imm64"],
         [f"e8 @rel32:{store} ; call {store} (index in rax)"])
+    assert n == 2, n
     # comparison setcc sequence
     core = replace_block(core,
         ["59", "b0 0f", "e8 @rel32:emit1",

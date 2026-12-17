@@ -159,6 +159,33 @@ What's missing, and why:
   bundles with entitlements. Neither is a header swap, and faking
   either would be worse than leaving them out.
 
+## 0.3.0 control flow (development branch, not released)
+
+The core grew from 4,886 bytes (0.2.0) to 7,793 bytes on the
+development branch: `else if`, `and`/`or`/`not` with short-circuit
+jumps, `True`/`False`, `break`/`continue`, `for` over `range`,
+augmented assignment, and error line numbers. Same rules as
+everything above — every new byte hand-encoded in the core listing
+or the ARM64 template fragment, mechanical aids limited to the
+label resolver and the variant splicer.
+
+Two design points worth writing down. Loop contexts live in a bump
+pool in the compiler's zero-filled tail: each loop being parsed
+pushes a context with its break/continue patch lists, which is how
+`break` finds the innermost loop and how using it outside a loop
+is a compile error. And a `for` loop keeps its counter, stop, and
+step on the generated program's stack, so nested and recursive
+loops each get their own; `break` pops those three slots on the
+way out. Error line numbers are counted at error time from the
+source position, newlines before the cursor plus one, which lands
+on the offending line for the parse errors we have tests for.
+
+Verification on the branch: 67/67 tests native (38 language, 29
+error with exact line numbers), compile/error 67/67 on all five
+targets, programs 38/38 on Linux native, ARM64 under
+qemu-aarch64, and Windows under Wine, including the Windows host
+compiler itself. macOS is compile-checked only. Not released yet.
+
 ## Next step
 
 Stage-0 exists to bootstrap. Once ZandP reads/writes files and
