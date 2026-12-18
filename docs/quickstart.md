@@ -6,8 +6,10 @@ title: Quick Start
 
 A ZandP program is a text file ending in `.zp`. The compiler reads it
 on standard input and writes a standalone executable on standard
-output. Which OS that executable is for depends on the variant you
-picked (`zandp-<host>-to-<target>`); examples here use Linux x86-64.
+output. There are six native variants, `zandp-<os>-<arch>` for Linux,
+Windows, and macOS on x86-64 and ARM64; pick the one matching your
+computer and the program it writes runs on that same system. Examples
+here use Linux x86-64.
 [Installation](installation.md) covers the other systems and how far
 each is verified.
 

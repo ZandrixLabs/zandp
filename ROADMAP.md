@@ -12,10 +12,11 @@ is self-hosting: the ZandP compiler written in ZandP itself.
 
 ## Where we are
 
-0.2.0: compilers for Linux, Windows, and macOS hosts, targeting those
-three plus Linux and macOS on ARM64 — 15 variants. The language itself
-is still small: integers, text literals, variables, if/else, while,
-functions with recursion.
+0.2.0 is the latest release. On the development branch: six native
+compiler variants — Linux, Windows, and macOS on x86-64 and ARM64,
+named `zandp-<os>-<arch>` — plus 0.3.0 control flow. The language
+itself is still small: integers, text literals, variables, if/else,
+while, functions with recursion.
 
 ## To self-hosting
 
@@ -24,7 +25,7 @@ Only what writing the compiler in ZandP needs, in order:
 - 0.3.0, control flow: `else if` (parentheses around conditions
   optional), `and`/`or`/`not`, `True`/`False`, `break`/`continue`,
   `for i in range(...)`, augmented assignment, line numbers in errors.
-  Done on the development branch, tested on every target we can run;
+  Done on the development branch, tested on every variant we can run;
   it ships with the next monthly release, not before.
 - 0.4.0, data: text variables with slicing and methods, integer lists,
   dictionaries, `input()` with `int()` conversion.
@@ -33,7 +34,7 @@ Only what writing the compiler in ZandP needs, in order:
 - 0.6.0, stage-1: the compiler rewritten in ZandP, compiled by
   stage-0, verified against the full test suite, then compiled by
   itself. That bootstrap check is self-hosting proven.
-- 1.0.0: stage-1 ships as the compiler for all variants, language
+- 1.0.0: stage-1 ships as the compiler for all six variants, language
   frozen for 1.x.
 
 ## After self-hosting
@@ -44,9 +45,11 @@ Only what writing the compiler in ZandP needs, in order:
 - 1.3.0, the Rust layer: optional memory-safety rules, no garbage
   collector.
 - 1.4.0, the Go layer: lightweight tasks and channels.
+- Cross-compiling returns as a `--target` flag after self-hosting.
+  The templates for it stay in the compiler internals until then.
 - Then floats, imports, a standard library, and the rest — each as a
   small tested increment, the same way everything here gets built.
 
 Dates are not promised. Versions ship when their tests pass on every
-target we can run, and the release notes say plainly what was verified
+variant we can run, and the release notes say plainly what was verified
 where.
