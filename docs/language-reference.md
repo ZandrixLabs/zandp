@@ -14,9 +14,9 @@ chmod +x program
 ```
 
 Source in on stdin, standalone executable out on stdout. The format
-depends on the variant: ELF for Linux (x86-64 and ARM64), PE for
-Windows x86-64, Mach-O for macOS (x86-64 and ARM64). Variants are
-named `zandp-<host>-to-<target>`; [Installation](installation.md)
+depends on the variant: ELF for Linux, PE for Windows, Mach-O for
+macOS, on x86-64 or ARM64. There are six native variants, named
+`zandp-<os>-<arch>`; [Installation](installation.md)
 says which exist and how far each is verified. Two practical notes:
 Windows output needs an `.exe` name to run, and macOS ARM64 output
 needs an ad-hoc signature (`codesign --force --sign -`) before macOS
@@ -295,12 +295,13 @@ for now.
 
 ## Limitations in 0.2.0
 
-- Compiler hosts are x86-64 Linux, Windows, macOS. No native ARM64
-  host yet; Linux/macOS ARM64 are cross-compile targets. Android and
-  iOS aren't supported.
+- Six native variants on the development branch: Linux, Windows, and
+  macOS on x86-64 and ARM64. Android and iOS aren't supported, and
+  there's no 32-bit build.
 - Verification is uneven, and we flag it where it matters: Linux
-  x86-64 native-tested, Linux ARM64 under qemu-aarch64, Windows under
-  Wine, macOS structurally checked only, never run on a Mac.
+  x86-64 native-tested, Linux ARM64 under qemu-aarch64, Windows
+  x86-64 under Wine, Windows ARM64 through a qemu PE harness with
+  kernel32 stubs, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
 - No floats, lists, dicts, classes, imports, `elif`, or string
   variables. (0.3.0 control flow — `else if`, `and`/`or`/`not`,

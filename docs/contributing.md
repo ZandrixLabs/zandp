@@ -18,8 +18,11 @@ Before sending changes, a few ground rules we actually enforce:
   `tools/make_variants.py`. No assembler, no C. That's the point of
   stage-0, and the [internals page](stage0-internals.md) explains the
   rules we hold ourselves to.
-- Tests before and after: `tests/run_tests.sh ./zandp`, all 31
-  passing, plus `tests/run_cross_tests.sh` if you touched a variant.
+- Branch off `dev` and open pull requests against `dev`. `main`
+  holds the latest released compiler and only changes at a
+  release; `dev` is the version in development.
+- Tests before and after: `tests/run_tests.sh ./zandp`, all 67
+  passing, plus `tests/run_variants_tests.sh` if you touched a variant.
   New behavior comes with a new test.
 - Be straight about verification. If you tested under Wine or qemu,
   say Wine or qemu. If macOS code hasn't run on a Mac, it hasn't.

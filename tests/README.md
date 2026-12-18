@@ -41,7 +41,14 @@ tests/run_tests.sh
 ```
 
 The script takes the compiler path as its first argument and defaults to
-`../dist/zandp-linux-x86_64-to-linux-x86_64` relative to this
+`../dist/zandp-linux-x86_64` relative to this
 directory, so `tests/run_tests.sh ./zandp` works from the repository
 root too. It prints a pass/fail line per test,
 a summary count, and exits non-zero if anything failed.
+
+`tests/run_variants_tests.sh` runs the same suite through each of
+the six native variants in `dist/` where a runner exists here:
+Linux x86-64 natively, Linux ARM64 under qemu-aarch64, Windows
+x86-64 under Wine. macOS x86-64, macOS ARM64, and Windows ARM64 are
+checked structurally only there — no Mac here, and Wine on x86-64
+cannot run ARM64 PE files.

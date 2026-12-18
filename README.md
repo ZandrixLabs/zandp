@@ -6,10 +6,12 @@ written by hand in x86-64 machine code, byte by byte, and it's 4,886
 bytes. We're at 0.2.0 now. Still small. It works, though.
 
 The compiler reads source on standard input and writes a standalone
-executable on standard output. 0.2.0 added variants for Windows and
-macOS hosts, plus Linux ARM64 and macOS ARM64 targets. The table further
-down says what we've actually run and what we haven't, because that part
-matters.
+executable on standard output. 0.2.0 took it to Windows and macOS.
+On the development branch there are six native variants — Linux,
+Windows, and macOS, each on x86-64 and ARM64 — named
+`zandp-<os>-<arch>`. Each one runs on that system and builds programs
+for that same system. The table further down says what we've actually
+run and what we haven't, because that part matters.
 
 After this, the plan is file reading and writing in the language, then
 rewriting the compiler in ZandP itself. Self-hosting. That's the whole
@@ -88,9 +90,11 @@ other, and call themselves. Recursion works — tested to depth 500.
 
 Plenty. It's an early language and the limits are real:
 
-- The compiler runs on x86-64 Linux, Windows, and macOS. No native
-  ARM64 host compiler yet, so ARM64 programs get cross-compiled from an
-  x86-64 host. No Android, no iOS.
+- Six native variants on the development branch: Linux, Windows, and
+  macOS on x86-64 and ARM64, including Windows ARM64. No Android, no
+  iOS, and no 32-bit. Cross-compiling to another system from one
+  machine isn't offered; that comes back as a `--target` flag after
+  self-hosting.
 - Integers only. No floats, lists, dicts, classes, imports,
   `elif`, or string variables. Text can be printed, not stored.
   (0.3.0 control flow is done on the development branch: `else if`
@@ -119,24 +123,29 @@ in ZandP itself and self-host.
 
 ## Operating systems
 
-One compiler variant per host/target pair, named
-`zandp-<host>-to-<target>` (`.exe` on Windows hosts). Hosts: Linux,
-Windows, macOS, all x86-64. Targets: those three plus Linux ARM64 and
-macOS ARM64. 15 variants in `dist/`, 5,038 to 8,287 bytes each. Same
-language everywhere; only the executable format and generated runtime
-change (ELF, PE with a kernel32 import table, or Mach-O).
+Six native variants, named `zandp-<os>-<arch>` (`.exe` on Windows):
+`zandp-linux-x86_64`, `zandp-windows-x86_64.exe`,
+`zandp-macos-x86_64`, `zandp-linux-arm64`, `zandp-windows-arm64.exe`,
+`zandp-macos-arm64`. Pick the one matching your computer. Each runs
+there and builds programs for that same system. On the development
+branch they are 7,952 to 18,854 bytes. Same language everywhere; only
+the executable format and generated runtime change (ELF, PE with a
+kernel32 import table, or Mach-O). 0.2.0 is still the latest release;
+the six-variant layout ships with the next monthly release.
 
-What we've actually run, as of 0.2.0:
+What we've actually run on the development branch (67 tests: 38
+language, 29 error):
 
-| Host | Target | Verified |
-| --- | --- | --- |
-| Linux x86-64 | Linux x86-64 | 31/31 tests, native |
-| Linux x86-64 | Linux ARM64 | 25/25 programs under qemu-aarch64, 6/6 error cases rejected |
-| Linux x86-64 | Windows x86-64 | 25/25 programs under Wine 9.0 |
-| Windows x86-64 | Windows x86-64 | full suite under Wine 9.0, compile and run |
-| any x86-64 host | macOS x86-64 / ARM64 | compile-checked and structurally inspected only |
+| Variant | Verified |
+| --- | --- |
+| Linux x86-64 | 38/38 compile+run native, 29/29 error |
+| Linux ARM64 | 38/38 compile+run under qemu-aarch64, 29/29 error |
+| Windows x86-64 | 38/38 compile+run under Wine 9.0, 29/29 error |
+| Windows ARM64 | 38/38 compile+run and 29/29 error through a qemu PE harness with kernel32 stubs — not real Windows |
+| macOS x86-64 / ARM64 | compile-checked and structurally inspected only |
 
-Caveats, plainly: Wine isn't Windows and qemu isn't ARM hardware, so
+Caveats, plainly: Wine isn't Windows, qemu isn't ARM hardware, and
+the Windows ARM64 harness stubs kernel32 with Linux syscalls, so
 those rows still want a run on the real thing. The macOS variants
 haven't run on a Mac at all yet — we checked Mach-O structure and
 disassembly, nothing more. macOS ARM64 programs also need an ad-hoc

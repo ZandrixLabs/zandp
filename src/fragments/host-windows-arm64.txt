@@ -1,0 +1,106 @@
+; Windows ARM64 host I/O shim, hand-encoded. kernel32 imports via
+; the IAT at 0x401050 (GetStdHandle, ReadFile, WriteFile,
+; ExitProcess). AAPCS64: args x0-x4, no shadow space, sp stays
+; 16-byte aligned; the bytes-read/written DWORD sits on the real
+; stack. Compiler registers x19-x28 are callee-saved.
+_start:
+1c 00 80 d2                                      ; movz x28,#0x0,lsl #0 (virtual stack top)
+1c 0a a0 f2                                      ; movk x28,#0x50,lsl #16
+20 01 80 92                                      ; movn x0,#9 (STD_INPUT_HANDLE -10)
+09 0a 82 d2                                      ; movz x9,#0x1050,lsl #0 (IAT GetStdHandle)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (GetStdHandle)
+20 01 3f d6                                      ; blr x9 (GetStdHandle)
+fa 03 00 aa                                      ; mov x26,x0 (stdin handle)
+f4 03 1f aa                                      ; mov x20,#0 (total read)
+host_read_loop:
+02 00 80 d2                                      ; movz x2,#0x0,lsl #0 (capacity)
+82 00 a0 f2                                      ; movk x2,#0x4,lsl #16
+42 00 14 cb                                      ; sub x2,x2,x20 (remaining)
+5f 00 00 f1                                      ; cmp x2,#0
+@armbc:0:read_done                              ; b.cond read_done
+e0 03 1a aa                                      ; mov x0,x26 (handle)
+01 00 80 d2                                      ; movz x1,#0x0,lsl #0 (source buffer)
+21 08 a0 f2                                      ; movk x1,#0x41,lsl #16
+21 00 14 8b                                      ; add x1,x1,x20
+ff 43 00 d1                                      ; sub sp,sp,#16
+e3 03 00 91                                      ; mov x3,sp (bytes read)
+e4 03 1f aa                                      ; mov x4,#0 (overlapped NULL)
+09 0b 82 d2                                      ; movz x9,#0x1058,lsl #0 (IAT ReadFile)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (ReadFile)
+20 01 3f d6                                      ; blr x9 (ReadFile)
+e9 03 40 b9                                      ; ldr w9,[sp] (bytes read)
+ff 43 00 91                                      ; add sp,sp,#16
+1f 00 00 f1                                      ; cmp x0,#0
+@armbc:0:read_done                              ; b.cond read_done
+3f 01 00 f1                                      ; cmp x9,#0
+@armbc:0:read_done                              ; b.cond read_done
+94 02 09 8b                                      ; add x20,x20,x9
+@armb:host_read_loop                             ; b host_read_loop
+write_loop:
+95 03 40 f9                                      ; ldr x21,[x28] (bytes remaining)
+40 01 80 92                                      ; movn x0,#10 (STD_OUTPUT_HANDLE -11)
+09 0a 82 d2                                      ; movz x9,#0x1050,lsl #0 (IAT GetStdHandle)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (GetStdHandle)
+20 01 3f d6                                      ; blr x9 (GetStdHandle)
+fa 03 00 aa                                      ; mov x26,x0 (stdout handle)
+host_write_loop:
+bf 02 00 f1                                      ; cmp x21,#0
+@armbc:0:host_exit0                             ; b.cond host_exit0
+e0 03 1a aa                                      ; mov x0,x26 (handle)
+e1 03 14 aa                                      ; mov x1,x20 (output buffer)
+e2 03 15 aa                                      ; mov x2,x21 (remaining)
+ff 43 00 d1                                      ; sub sp,sp,#16
+e3 03 00 91                                      ; mov x3,sp (bytes written)
+e4 03 1f aa                                      ; mov x4,#0 (overlapped NULL)
+09 0c 82 d2                                      ; movz x9,#0x1060,lsl #0 (IAT WriteFile)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (WriteFile)
+20 01 3f d6                                      ; blr x9 (WriteFile)
+e9 03 40 b9                                      ; ldr w9,[sp] (bytes written)
+ff 43 00 91                                      ; add sp,sp,#16
+1f 00 00 f1                                      ; cmp x0,#0
+@armbc:0:error                                  ; b.cond error
+3f 01 00 f1                                      ; cmp x9,#0
+@armbc:0:error                                  ; b.cond error
+94 02 09 8b                                      ; add x20,x20,x9
+b5 02 09 cb                                      ; sub x21,x21,x9
+@armb:host_write_loop                            ; b host_write_loop
+host_exit0:
+e0 03 1f aa                                      ; mov x0,#0 (exit code)
+09 0d 82 d2                                      ; movz x9,#0x1068,lsl #0 (IAT ExitProcess)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (ExitProcess)
+20 01 3f d6                                      ; blr x9 (ExitProcess)
+error:
+1c 00 80 d2                                      ; movz x28,#0x0,lsl #0 (reset virtual stack)
+1c 0a a0 f2                                      ; movk x28,#0x50,lsl #16
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:format_error                              ; bl format_error
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+fa 03 13 aa                                      ; mov x26,x19 (message)
+fb 03 15 aa                                      ; mov x27,x21 (length)
+60 01 80 92                                      ; movn x0,#11 (STD_ERROR_HANDLE -12)
+09 0a 82 d2                                      ; movz x9,#0x1050,lsl #0 (IAT GetStdHandle)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (GetStdHandle)
+20 01 3f d6                                      ; blr x9 (GetStdHandle)
+e1 03 1a aa                                      ; mov x1,x26 (message)
+e2 03 1b aa                                      ; mov x2,x27 (length)
+ff 43 00 d1                                      ; sub sp,sp,#16
+e3 03 00 91                                      ; mov x3,sp (bytes written)
+e4 03 1f aa                                      ; mov x4,#0 (overlapped NULL)
+09 0c 82 d2                                      ; movz x9,#0x1060,lsl #0 (IAT WriteFile)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (WriteFile)
+20 01 3f d6                                      ; blr x9 (WriteFile)
+ff 43 00 91                                      ; add sp,sp,#16
+20 00 80 d2                                      ; mov x0,#1 (exit code)
+09 0d 82 d2                                      ; movz x9,#0x1068,lsl #0 (IAT ExitProcess)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (ExitProcess)
+20 01 3f d6                                      ; blr x9 (ExitProcess)

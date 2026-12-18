@@ -23,11 +23,11 @@ Two mechanical aids were used. Stating them plainly:
 Debugging was `strace`, `objdump` on the hand-encoded bytes, and
 shell test scripts. None of that produced compiler bytes.
 
-Same rule for the 0.2.0 variants below. Every new byte — PE and
-Mach-O headers, Windows shims and runtime, macOS syscall numbers,
-ARM64 templates and runtimes, the x86-64 emit helpers that produce
-ARM64 words — was hand-encoded in `src/fragments/`. Two more
-mechanical aids, same kind as the label resolver:
+Same rule for the variants below, with one addition stated plainly
+further down. The per-OS pieces — PE and Mach-O headers, host I/O
+shims, runtimes, macOS syscall numbers, ARM64 templates, the x86-64
+emit helpers that produce ARM64 words — were hand-encoded in
+`src/fragments/`. Mechanical aids, same kind as the label resolver:
 
 - `tools/make_variants.py` splices the hand-encoded fragments into
   the shared parser/codegen core, relocates absolute address
@@ -35,16 +35,26 @@ mechanical aids, same kind as the label resolver:
   scalar accesses to RIP-relative form (disp32 cannot reach
   `0x100000000`), rewrites imm32 address add/sub into an imm64
   sequence, patches template-length immediates, and for ARM64
-  targets swaps x86 emit sequences for calls to the hand-encoded
-  emit helpers. It encodes no instructions; the replacement byte
-  sequences it inserts are written out in the script and fragments
-  as hand-encoded hex.
+  swaps x86 emit sequences for calls to the hand-encoded emit
+  helpers.
+- `tools/arm64_host.py` is the addition. An ARM64 compiler cannot
+  run the x86-64 core bytes, so for the three ARM64 variants this
+  script translates the hand-encoded core listing instruction by
+  instruction into ARM64: a fixed register map (rax=x19, rbx=x20,
+  rcx=x21, rdx=x22, rsi=x23, rdi=x24, r8=x25, r12=x26, and a
+  virtual stack pointer in x28 so the real sp stays 16-byte
+  aligned), flag-setting arithmetic where x86 sets flags, and the
+  return address saved on the virtual stack around every call,
+  mirroring the x86 call push. That is a mechanical translation of
+  hand-encoded source, not a hand-encoded ARM64 core, and we label
+  it that way. The generated ARM64 listing is checked in under
+  `src/generated/listings/` so every word can be inspected. No C,
+  assembler, or compiler is involved at any point.
 - Verification used `file`, `llvm-readobj`/`llvm-otool`/
-  `llvm-objdump` disassembly and structure checks, Wine 9.0 for the
-  Windows binaries, and qemu-aarch64 8.2 for the Linux ARM64
-  programs. Those tools only inspected or ran the bytes. None of
-  them produced compiler bytes, and no assembler was used at any
-  point.
+  `llvm-objdump` disassembly and structure checks, Wine 9.0 for
+  Windows x86-64, qemu-aarch64 for Linux ARM64, and a qemu PE
+  harness with kernel32 stubbed by Linux syscalls for Windows
+  ARM64. Those tools only inspected or ran the bytes.
 
 ## Building the compiler
 
@@ -93,25 +103,31 @@ characters, because symbol entries store 16-byte zero-padded names.
 Source max 256 KiB. One pass, no optimization — generated code is
 correct, not clever.
 
-## Operating-system variants (0.2.0)
+## Operating-system variants
 
-One shared parser/codegen core; three things vary per host/target:
-the executable header, the host I/O shims, and the generated
-runtime/encoding. Per-target variants instead of a target flag,
-because the core has no argument parsing and no honest room to grow
-one in hand-encoded form. A variant is the same core with different
-hand-encoded pieces spliced in, which keeps the original Linux
-compiler byte-identical. Names are `zandp-<host>-to-<target>`, built
-by `tools/make_variants.py` into `dist/`, listings in
-`src/generated/listings/`. Hosts: Linux, Windows, macOS on x86-64.
-Targets add Linux ARM64 and macOS ARM64. 15 variants, 5,038 to 8,287
-bytes each.
+Six native variants, named `zandp-<os>-<arch>`: Linux, Windows, and
+macOS, each on x86-64 and ARM64. Each compiler runs on that system
+and builds programs for that same system — pick the file matching
+your computer, no host/target matrix to decode. Built by
+`tools/make_variants.py` into `dist/`, listings in
+`src/generated/listings/`. On the development branch they are 7,952
+to 18,854 bytes. The cross-compilation templates remain in the
+compiler internals; bringing cross-compiling back as a `--target`
+flag is a post-self-hosting item.
 
-Per target:
+One shared parser/codegen core. What varies is the executable
+header, the host I/O shim, and the generated runtime/encoding. The
+x86-64 variants splice hand-encoded fragments into the core. The
+ARM64 variants translate the core with `tools/arm64_host.py` (see
+the transparency note) and splice in hand-encoded ARM64 shims,
+headers, templates, and runtimes.
 
-- **Linux x86-64** is the original. The variant produced by the
-  generator passes the same 31/31 suite; `./zandp` itself is
-  untouched and still 4,886 bytes.
+Per variant:
+
+- **Linux x86-64** is the original. `./zandp` itself is untouched
+  and still 4,886 bytes; the development-branch variant is 7,952
+  bytes after the 0.3.0 control flow increments. Full suite native:
+  38/38 compile+run, 29/29 error.
 - **Windows x86-64** is a PE32+ console executable, image base
   `0x400000`, no ASLR (the code uses absolute addresses), one RWX
   `.text` section whose zero-filled tail holds the buffers and
@@ -119,45 +135,53 @@ Per target:
   the start of the section and imports `GetStdHandle`, `ReadFile`,
   `WriteFile`, and `ExitProcess` from kernel32. A failed `ReadFile`
   is treated as end of input, which covers the broken-pipe case
-  when source is piped in. Host and generated programs ran the full
-  suite under Wine 9.0. Real Windows has not run them yet.
+  when source is piped in. Compiler and generated programs ran the
+  full suite under Wine 9.0. Real Windows has not run them yet.
 - **macOS x86-64** is a static Mach-O with no dyld: `LC_UNIXTHREAD`
   entry, flags 0 (no PIE), `__TEXT` r-x and `__DATA` rw- as separate
   segments, BSD syscall numbers (`0x2000001/3/4`) with carry-flag
   error checks in the host shims. Generated files are padded to at
   least 4,096 bytes because XNU is reported to refuse smaller
-  Mach-O files. Structurally checked with `llvm-otool`; not run on
-  a Mac. Unverified.
+  Mach-O files. Structurally checked with `llvm-otool`;
+  compile-checked for the full suite; not run on a Mac. Unverified.
 - **Linux ARM64** is an AArch64 ELF, same layout as x86-64 with
   `p_align` `0x10000` so 64K-page kernels load it. The backend is
-  new: hand-encoded ARM64 templates plus x86-64 emit helpers that
-  write ARM64 instruction words for branches, calls, frame access,
-  global access, comparisons (`cset`), and 64-bit constants
-  (`movz`/`movk`). The full v0 language compiles, and all 25 test
-  programs produced the expected output under qemu-aarch64.
+  hand-encoded ARM64 templates plus emit helpers that write ARM64
+  instruction words for branches, calls, frame access, global
+  access, comparisons (`cset`), and 64-bit constants
+  (`movz`/`movk`). The compiler itself is the translated core with
+  a hand-encoded Linux ARM64 host shim. Full suite under
+  qemu-aarch64, compiler and generated programs: 38/38 and 29/29.
   Physical ARM hardware has not run them yet.
+- **Windows ARM64** is new: a PE32+ ARM64 console executable
+  (machine `0xaa64`), same image layout and kernel32 imports as
+  x86-64, AAPCS64 calling convention — arguments in x0-x4, no
+  shadow space, sp 16-byte aligned. The runtime calls kernel32 the
+  same way. Wine on x86-64 cannot run ARM64 PE files, so
+  verification was a qemu harness that maps the PE image, stubs
+  the four kernel32 imports with Linux syscalls, and jumps to the
+  entry point: compiler and generated programs passed 38/38 and
+  29/29 that way. That exercises our bytes, not the Windows
+  loader. Real Windows ARM64 has not run them. Unverified there.
 - **macOS ARM64** is an ARM64 Mach-O with `LC_MAIN`, dyld and
   libSystem load commands, `svc #0x80` with the syscall number in
   `x16`, and PC-relative global access (`adrp`) because the image
-  slides. It does not emit a code signature, and unsigned ARM64
-  code is killed by macOS, so generated programs need
-  `codesign --force --sign -` before they run. Emitting an ad-hoc
-  signature from the compiler would mean implementing SHA-256 page
-  hashing in hand-written machine code; we have not done that.
-  Structurally checked only. Unverified.
+  slides. The compiler's own `__DATA` segment is widened to hold
+  its buffers. It does not emit a code signature, and unsigned
+  ARM64 code is killed by macOS, so the compiler and generated
+  programs need `codesign --force --sign -` before they run.
+  Emitting an ad-hoc signature from the compiler would mean
+  implementing SHA-256 page hashing in the compiler; we have not
+  done that. Structurally checked and compile-checked only.
+  Unverified on a Mac.
 
 What's missing, and why:
 
-- **No native ARM64 host compiler.** The ARM64 backend emits ARM64
-  code from an x86-64 host. A compiler that itself runs on ARM64
-  means rewriting the whole core in hand-encoded AArch64. That is
-  the honest next step, and qemu-aarch64 now exists in our test
-  setup to check it against, but it is not in 0.2.0 and we do not
-  claim it.
 - **No Android or iOS.** Android wants PIE executables linked
   against its own loader conventions and iOS wants signed app
   bundles with entitlements. Neither is a header swap, and faking
   either would be worse than leaving them out.
+- **No 32-bit.** 64-bit only, x86-64 and ARM64, by decision.
 
 ## 0.3.0 control flow (development branch, not released)
 
@@ -181,10 +205,12 @@ source position, newlines before the cursor plus one, which lands
 on the offending line for the parse errors we have tests for.
 
 Verification on the branch: 67/67 tests native (38 language, 29
-error with exact line numbers), compile/error 67/67 on all five
-targets, programs 38/38 on Linux native, ARM64 under
-qemu-aarch64, and Windows under Wine, including the Windows host
-compiler itself. macOS is compile-checked only. Not released yet.
+error with exact line numbers). Across the six native variants:
+38/38 compile+run and 29/29 error on Linux x86-64 native, Linux
+ARM64 under qemu-aarch64, and Windows x86-64 under Wine; Windows
+ARM64 the same numbers through the qemu PE harness described
+above; macOS x86-64 and ARM64 compile-checked and structurally
+inspected only. Not released yet.
 
 ## Next step
 

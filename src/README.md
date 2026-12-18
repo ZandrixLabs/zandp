@@ -11,20 +11,20 @@ generated files clearly separated from them.
   not encode instructions.
 - `fragments/` — hand-encoded per-OS pieces, named
   `<kind>-<os>-<arch>.txt`: executable headers (`header-elf-x86_64`,
-  `header-pe-x86_64`, `header-macho-arm64`, ...), generated-program
-  runtimes, the Windows host I/O shim, and the ARM64 templates and
-  emit helpers.
-- `generated/` — output of `tools/make_variants.py`: the spliced
-  listing and hex for each of the 15 host/target compiler variants.
-  Checked in so anyone can read exactly what shipped, but never edited
-  by hand. Regenerate instead.
+  `header-pe-arm64`, `header-macho-arm64`, ...), generated-program
+  runtimes, host I/O shims for Windows and ARM64, and the ARM64
+  templates and emit helpers.
+- `generated/` — output of `tools/make_variants.py`: the listing and
+  hex for each of the six native compiler variants
+  (`zandp-<os>-<arch>`). Checked in so anyone can read exactly what
+  shipped, but never edited by hand. Regenerate instead.
 
 To rebuild everything:
 
     python3 tools/resolve_labels.py
     python3 tools/make_variants.py
 
-That writes the 15 compiler binaries to `dist/` (gitignored; they ship
+That writes the six compiler binaries to `dist/` (gitignored; they ship
 as release assets). The 0.2.0 core compiler is 4,886 bytes; on the
 0.3.0 development branch the core is 7,793 bytes after the control
 flow increments. It does not change unless the core listing changes

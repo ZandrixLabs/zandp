@@ -20,7 +20,7 @@ side of `and`/`or` is skipped when the left side decides it, so
 like comparisons. Precedence is comparisons, then `not`, then
 `and`, then `or`. The three words are reserved names now; names
 containing them (`android`, `nothing`) still work. Core compiler
-is 5,625 bytes. All 15 variants regenerated. Test suite is 44
+is 5,625 bytes. Test suite is 44
 programs now (33 language, 11 error).
 
 Then the rest of 0.3.0, one increment at a time, each tested before
@@ -36,13 +36,24 @@ And compile errors now report the source line:
 on every host including the Windows shim. The error tests assert
 the exact message, line number included.
 
-Core compiler is 7,793 bytes, still hand-encoded; the 15 variants
-are 7,952 to 11,206 bytes. Test suite is 67 programs (38 language,
-29 error): 67/67 compile/error on all five targets, 38/38 programs
-run on Linux x86-64 native, Linux ARM64 under qemu-aarch64, and
-Windows under Wine. macOS targets are compile-checked only, as
-before — still not run on a Mac. 0.3.0 is not released yet; this
-merges at the monthly release.
+Core compiler is 7,793 bytes, still hand-encoded. Test suite is 67
+programs (38 language, 29 error).
+
+Then the variant layout changed. Instead of a host/target matrix,
+there are six native variants — Linux, Windows, and macOS on x86-64
+and ARM64, named `zandp-<os>-<arch>` — each running on that system
+and building for that same system. Windows ARM64 is new. The ARM64
+compilers run the translated core (tools/arm64_host.py, a disclosed
+mechanical aid) with hand-encoded ARM64 host shims, headers,
+templates, and runtimes. Sizes are 7,952 to 18,854 bytes.
+Verification: 38/38 compile+run and 29/29 error on Linux x86-64
+native, Linux ARM64 under qemu-aarch64, and Windows x86-64 under
+Wine; Windows ARM64 38/38 and 29/29 through a qemu PE harness with
+kernel32 stubs, which is not real Windows; macOS x86-64 and ARM64
+compile-checked and structurally inspected only, still not run on
+a Mac. Cross-compiling returns as a `--target` flag after
+self-hosting. 0.3.0 is not released yet; this merges at the monthly
+release.
 
 ## 0.2.0
 
@@ -60,7 +71,9 @@ under qemu-aarch64, Windows host and programs through the full suite
 under Wine 9.0, macOS compile-checked and structurally inspected
 only — not run on a Mac yet. macOS ARM64 output needs an ad-hoc
 `codesign` before it'll start. No native ARM64 host compiler, no
-Android or iOS. Original `./zandp` untouched at 4,886 bytes.
+Android or iOS. Original `./zandp` untouched at 4,886 bytes. (The
+host/target variant layout in this release was replaced by the six
+native variants in Unreleased above.)
 
 ## 0.1.0
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run the ZandP test programs against a compiler.
-# Usage: run_tests.sh [compiler]   (default: ../dist/zandp-linux-x86_64-to-linux-x86_64)
+# Usage: run_tests.sh [compiler]   (default: ../dist/zandp-linux-x86_64)
 #
 # Each tests/language/*.zp must compile, exit 0, and print exactly its .expected
 # file. Each tests/error/*.zp must fail to compile with exit code 1,
@@ -8,7 +8,7 @@
 # file, line number included.
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-compiler=${1:-"$script_dir/../dist/zandp-linux-x86_64-to-linux-x86_64"}
+compiler=${1:-"$script_dir/../dist/zandp-linux-x86_64"}
 
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT INT TERM

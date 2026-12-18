@@ -1,0 +1,104 @@
+; Windows ARM64 generated-program runtime, hand-encoded.
+; print_int: x0=value. print_str: x1=ptr, x2=len. divzero: stderr
+; message, exit 1. kernel32 via the IAT at 0x401050; AAPCS64 args
+; x0-x4, no shadow space, sp 16-byte aligned at calls.
+tpl_exit:
+e0 03 1f aa                                      ; mov x0,#0 (exit code)
+09 0d 82 d2                                      ; movz x9,#0x1068,lsl #0 (IAT ExitProcess)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (ExitProcess)
+20 01 3f d6                                      ; blr x9 (ExitProcess)
+runtime_template:
+runtime_print_int:
+fd 7b bf a9                                      ; stp x29,x30,[sp,#-16]!
+fd 03 00 91                                      ; mov x29,sp
+ff c3 00 d1                                      ; sub sp,sp,#48
+e1 c3 00 91                                      ; add x1,sp,#48 (buffer end)
+21 04 00 d1                                      ; sub x1,x1,#1
+42 01 80 d2                                      ; mov x2,#10 (newline)
+22 00 00 39                                      ; strb w2,[x1]
+e3 03 1f aa                                      ; mov x3,#0 (sign flag)
+1f 00 00 f1                                      ; cmp x0,#0
+@armbc:10:rt_pos                                 ; b.cond rt_pos
+e0 03 00 cb                                      ; neg x0,x0 (magnitude)
+23 00 80 d2                                      ; mov x3,#1
+rt_pos:
+45 01 80 d2                                      ; mov x5,#10
+rt_digits:
+04 08 c5 9a                                      ; udiv x4,x0,x5
+86 80 05 9b                                     ; msub x6,x4,x5,x0 (remainder)
+c6 c0 00 91                                      ; add x6,x6,#48 ('0')
+21 04 00 d1                                      ; sub x1,x1,#1
+26 00 00 39                                      ; strb w6,[x1]
+e0 03 04 aa                                      ; mov x0,x4
+1f 00 00 f1                                      ; cmp x0,#0
+@armbc:1:rt_digits                              ; b.cond rt_digits
+7f 00 00 f1                                      ; cmp x3,#0
+@armbc:0:rt_write_int                           ; b.cond rt_write_int
+21 04 00 d1                                      ; sub x1,x1,#1
+a2 05 80 d2                                      ; mov x2,#45 ('-')
+22 00 00 39                                      ; strb w2,[x1]
+rt_write_int:
+e3 c3 00 91                                      ; add x3,sp,#48
+62 00 01 cb                                      ; sub x2,x3,x1 (length)
+@armbl:rt_write_stdout                           ; bl rt_write_stdout
+ff c3 00 91                                      ; add sp,sp,#48
+fd 7b c1 a8                                      ; ldp x29,x30,[sp],#16
+c0 03 5f d6                                      ; ret
+runtime_print_str:
+fd 7b bf a9                                      ; stp x29,x30,[sp,#-16]!
+fd 03 00 91                                      ; mov x29,sp
+@armbl:rt_write_stdout                           ; bl rt_write_stdout
+fd 7b c1 a8                                      ; ldp x29,x30,[sp],#16
+c0 03 5f d6                                      ; ret
+rt_write_stdout:
+fd 7b be a9                                      ; stp x29,x30,[sp,#-32]!
+fd 03 00 91                                      ; mov x29,sp
+f3 0b 00 f9                                      ; str x19,[sp,#16]
+f4 0f 00 f9                                      ; str x20,[sp,#24]
+f3 03 01 aa                                      ; mov x19,x1 (buffer)
+f4 03 02 aa                                      ; mov x20,x2 (length)
+40 01 80 92                                      ; movn x0,#10 (STD_OUTPUT_HANDLE -11)
+09 0a 82 d2                                      ; movz x9,#0x1050,lsl #0 (IAT GetStdHandle)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (GetStdHandle)
+20 01 3f d6                                      ; blr x9 (GetStdHandle)
+e1 03 13 aa                                      ; mov x1,x19 (buffer)
+e2 03 14 aa                                      ; mov x2,x20 (length)
+ff 43 00 d1                                      ; sub sp,sp,#16
+e3 03 00 91                                      ; mov x3,sp (bytes written)
+e4 03 1f aa                                      ; mov x4,#0 (overlapped NULL)
+09 0c 82 d2                                      ; movz x9,#0x1060,lsl #0 (IAT WriteFile)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (WriteFile)
+20 01 3f d6                                      ; blr x9 (WriteFile)
+ff 43 00 91                                      ; add sp,sp,#16
+f3 0b 40 f9                                      ; ldr x19,[sp,#16]
+f4 0f 40 f9                                      ; ldr x20,[sp,#24]
+fd 7b c2 a8                                      ; ldp x29,x30,[sp],#32
+c0 03 5f d6                                      ; ret
+runtime_divzero:
+60 01 80 92                                      ; movn x0,#11 (STD_ERROR_HANDLE -12)
+09 0a 82 d2                                      ; movz x9,#0x1050,lsl #0 (IAT GetStdHandle)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (GetStdHandle)
+20 01 3f d6                                      ; blr x9 (GetStdHandle)
+e1 01 00 10                                      ; adr x1,rt_divmsg (+60)
+02 03 80 d2                                      ; mov x2,#24 (length)
+ff 43 00 d1                                      ; sub sp,sp,#16
+e3 03 00 91                                      ; mov x3,sp (bytes written)
+e4 03 1f aa                                      ; mov x4,#0 (overlapped NULL)
+09 0c 82 d2                                      ; movz x9,#0x1060,lsl #0 (IAT WriteFile)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (WriteFile)
+20 01 3f d6                                      ; blr x9 (WriteFile)
+ff 43 00 91                                      ; add sp,sp,#16
+20 00 80 d2                                      ; mov x0,#1 (exit code)
+09 0d 82 d2                                      ; movz x9,#0x1068,lsl #0 (IAT ExitProcess)
+09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
+29 01 40 f9                                      ; ldr x9,[x9] (ExitProcess)
+20 01 3f d6                                      ; blr x9 (ExitProcess)
+rt_divmsg:
+7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
+62 79 20 7a 65 72 6f 0a                         ; "by zero\n"
+runtime_end:
