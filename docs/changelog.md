@@ -55,6 +55,27 @@ a Mac. Cross-compiling returns as a `--target` flag after
 self-hosting. 0.3.0 is not released yet; this merges at the monthly
 release.
 
+First 0.4.0 increment, also unreleased: text values. A text literal
+is now an expression, so it can be stored in a variable, passed to
+and returned from functions, and printed with `print(s)`. `len(s)`
+gives the byte length, `s + t` concatenates, `s[i]` gives a
+one-character text (0-based, negative indexes count from the end,
+out of bounds is a runtime error), and `ord(s)` gives the first
+byte as a number. Comparisons work on text by content; comparing
+text with an integer gives 0 for `==` and 1 for `!=`, and ordering
+across types is a runtime type error. Empty text is false in a
+condition. Underneath, values are now a tag-and-word pair (tag 0
+int, 1 text) and generated programs get a 16 MiB bump arena for
+concatenation and indexing results; there is still no garbage
+collector, and running out of arena is a runtime error, not a
+crash. Lists, dicts, and `input()` are the next 0.4.0 increments,
+not in yet. Core compiler is 9,090 bytes. Test suite is 75 programs
+(43 language, 29 compile-error, 3 runtime-error), 75/75 on Linux
+x86-64 native; the other five variants build and are structurally
+checked here, but qemu and Wine were not available for this
+increment, so ARM64 and Windows runtime behaviour for text is not
+verified yet and macOS remains unverified on real hardware.
+
 ## 0.2.0
 
 More operating systems. Hosts: Linux, Windows, macOS on x86-64.

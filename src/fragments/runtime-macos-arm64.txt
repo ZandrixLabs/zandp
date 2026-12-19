@@ -54,6 +54,292 @@ e1 00 00 10                                     ; adr x1,msg (+28)
 20 00 80 d2                                     ; mov x0,#1
 30 00 80 d2                                     ; mov x16,#1 (exit)
 01 10 00 d4                                     ; svc #0x80
+runtime_print_value:
+fd 7b bf a9                                      ; stp x29,x30,[sp,#-16]!
+ff 04 00 f1                                      ; cmp x7,#1 (text?)
+@armbc:1:rt_pv_int                               ; b.ne int
+e1 03 00 aa                                      ; mov x1,x0 (object)
+02 00 40 f9                                      ; ldr x2,[x0] (length)
+21 20 00 91                                      ; add x1,x1,#8 (bytes)
+@armbl:runtime_print_str                         ; bl print_str
+ff 43 00 d1                                      ; sub sp,sp,#16
+49 01 80 d2                                      ; mov x9,#10 (newline)
+e9 03 00 39                                      ; strb w9,[sp]
+e1 03 1f aa                                      ; mov x1,sp
+22 00 80 d2                                      ; mov x2,#1
+@armbl:runtime_print_str                         ; bl print_str (newline)
+ff 43 00 91                                      ; add sp,sp,#16
+fd 7b c1 a8                                      ; ldp x29,x30,[sp],#16
+c0 03 5f d6                                      ; ret
+rt_pv_int:
+fd 7b c1 a8                                      ; ldp x29,x30,[sp],#16
+@armb:runtime_print_int                          ; b print_int
+runtime_type_error:
+a1 1b 00 10                                      ; adr x1,rt_type_msg
+22 04 80 d2                                      ; mov x2,#33
+@armb:rt_error_write                             ; b error write
+runtime_index_error:
+41 1c 00 30                                      ; adr x1,rt_index_msg
+42 05 80 d2                                      ; mov x2,#42
+@armb:rt_error_write                             ; b error write
+runtime_oom:
+21 1d 00 70                                      ; adr x1,rt_oom_msg
+82 04 80 d2                                      ; mov x2,#36
+@armb:rt_error_write                             ; b error write
+rt_error_write:
+40 00 80 d2                                      ; mov x0,#2 (stderr)
+90 00 80 d2                                      ; mov x16,#4 (write)
+01 10 00 d4                                      ; svc #0x80
+20 00 80 d2                                      ; mov x0,#1
+30 00 80 d2                                      ; mov x16,#1 (exit)
+01 10 00 d4                                      ; svc #0x80
+runtime_check_int1:
+ff 00 00 f1                                      ; cmp x7,#0
+@armbc:1:runtime_type_error                      ; b.ne type error
+c0 03 5f d6                                      ; ret
+runtime_check_int2:
+ff 00 00 f1                                      ; cmp x7,#0
+@armbc:1:runtime_type_error                      ; b.ne type error
+1f 01 00 f1                                      ; cmp x8,#0
+@armbc:1:runtime_type_error                      ; b.ne type error
+c0 03 5f d6                                      ; ret
+runtime_alloc:
+89 00 00 90                                      ; adrp x9,__DATA page (alloc in first text page)
+29 01 40 91                                      ; add x9,x9,#0x1000 (heap top slot)
+20 01 40 f9                                      ; ldr x0,[x9] (heap top)
+1f 00 00 f1                                      ; cmp x0,#0
+@armbc:1:rt_alloc_have                           ; b.ne have top
+20 01 40 91                                      ; add x0,x9,#0x1000 (heap start)
+rt_alloc_have:
+0b 00 0a 8b                                      ; add x11,x0,x10 (size)
+6b 3d 00 91                                      ; add x11,x11,#15
+6b fd 44 d3                                      ; lsr x11,x11,#4
+6b ed 40 d3                                      ; lsl x11,x11,#4 (align 16)
+2c 01 40 91                                      ; add x12,x9,#0x1000 (heap start)
+2d 00 a0 d2                                      ; mov x13,#0x1000000 (16 MiB)
+8c 01 0d 8b                                      ; add x12,x12,x13 (cap)
+7f 01 0c eb                                      ; cmp x11,x12
+@armbc:8:runtime_oom                             ; b.hi out of memory
+2b 01 00 f9                                      ; str x11,[x9] (new top)
+c0 03 5f d6                                      ; ret
+runtime_add:
+ff 00 00 f1                                      ; cmp x7,#0 (left int?)
+@armbc:1:rt_add_text                             ; b.ne text path
+1f 01 00 f1                                      ; cmp x8,#0 (right int?)
+@armbc:1:runtime_type_error                      ; b.ne type error
+00 00 01 8b                                      ; add x0,x0,x1
+07 00 80 d2                                      ; mov x7,#0
+c0 03 5f d6                                      ; ret
+rt_add_text:
+ff 04 00 f1                                      ; cmp x7,#1
+@armbc:1:runtime_type_error                      ; b.ne type error
+1f 05 00 f1                                      ; cmp x8,#1
+@armbc:1:runtime_type_error                      ; b.ne type error
+ff c3 00 d1                                      ; sub sp,sp,#48
+fe 17 00 f9                                      ; str x30,[sp,#40]
+f3 13 00 f9                                      ; str x19,[sp,#32]
+f4 0f 00 f9                                      ; str x20,[sp,#24]
+f5 0b 00 f9                                      ; str x21,[sp,#16]
+f3 03 00 aa                                      ; mov x19,x0 (left)
+f4 03 01 aa                                      ; mov x20,x1 (right)
+6a 02 40 f9                                      ; ldr x10,[x19] (left length)
+89 02 40 f9                                      ; ldr x9,[x20]
+4a 01 09 8b                                      ; add x10,x10,x9
+4a 25 00 91                                      ; add x10,x10,#9
+@armbl:runtime_alloc                             ; bl alloc
+f5 03 00 aa                                      ; mov x21,x0 (new object)
+69 02 40 f9                                      ; ldr x9,[x19]
+8b 02 40 f9                                      ; ldr x11,[x20]
+29 01 0b 8b                                      ; add x9,x9,x11
+a9 02 00 f9                                      ; str x9,[x21] (total length)
+61 22 00 91                                      ; add x1,x19,#8 (src)
+a2 22 00 91                                      ; add x2,x21,#8 (dst)
+63 02 40 f9                                      ; ldr x3,[x19] (count)
+@armbl:rt_copy                                   ; bl copy
+81 22 00 91                                      ; add x1,x20,#8 (src)
+83 02 40 f9                                      ; ldr x3,[x20] (count)
+@armbl:rt_copy                                   ; bl copy
+5f 00 00 39                                      ; strb wzr,[x2] (terminator)
+e0 03 15 aa                                      ; mov x0,x21
+27 00 80 d2                                      ; mov x7,#1 (text tag)
+f5 0b 40 f9                                      ; ldr x21,[sp,#16]
+f4 0f 40 f9                                      ; ldr x20,[sp,#24]
+f3 13 40 f9                                      ; ldr x19,[sp,#32]
+fe 17 40 f9                                      ; ldr x30,[sp,#40]
+ff c3 00 91                                      ; add sp,sp,#48
+c0 03 5f d6                                      ; ret
+rt_copy:
+7f 00 00 f1                                      ; cmp x3,#0
+@armbc:0:rt_copy_done                            ; b.eq done
+29 00 40 39                                      ; ldrb w9,[x1]
+49 00 00 39                                      ; strb w9,[x2]
+21 04 00 91                                      ; add x1,x1,#1
+42 04 00 91                                      ; add x2,x2,#1
+63 04 00 d1                                      ; sub x3,x3,#1
+@armb:rt_copy                                    ; b copy
+rt_copy_done:
+c0 03 5f d6                                      ; ret
+runtime_len:
+ff 04 00 f1                                      ; cmp x7,#1
+@armbc:1:runtime_type_error                      ; b.ne type error
+00 00 40 f9                                      ; ldr x0,[x0] (length)
+07 00 80 d2                                      ; mov x7,#0
+c0 03 5f d6                                      ; ret
+runtime_ord:
+ff 04 00 f1                                      ; cmp x7,#1
+@armbc:1:runtime_type_error                      ; b.ne type error
+09 00 40 f9                                      ; ldr x9,[x0] (length)
+3f 01 00 f1                                      ; cmp x9,#0
+@armbc:0:runtime_index_error                     ; b.eq empty text
+00 20 40 39                                      ; ldrb w0,[x0,#8]
+07 00 80 d2                                      ; mov x7,#0
+c0 03 5f d6                                      ; ret
+runtime_index:
+ff 04 00 f1                                      ; cmp x7,#1 (text?)
+@armbc:1:runtime_type_error                      ; b.ne type error
+1f 01 00 f1                                      ; cmp x8,#0 (index int?)
+@armbc:1:runtime_type_error                      ; b.ne type error
+02 00 40 f9                                      ; ldr x2,[x0] (length)
+3f 00 00 f1                                      ; cmp x1,#0
+@armbc:10:rt_index_pos                           ; b.ge positive
+21 00 02 8b                                      ; add x1,x1,x2 (negative from end)
+rt_index_pos:
+3f 00 02 eb                                      ; cmp x1,x2
+@armbc:2:runtime_index_error                     ; b.hs index error
+ff c3 00 d1                                      ; sub sp,sp,#48
+fe 17 00 f9                                      ; str x30,[sp,#40]
+f3 13 00 f9                                      ; str x19,[sp,#32]
+f4 0f 00 f9                                      ; str x20,[sp,#24]
+f5 0b 00 f9                                      ; str x21,[sp,#16]
+f3 03 00 aa                                      ; mov x19,x0 (object)
+f4 03 01 aa                                      ; mov x20,x1 (index)
+0a 02 80 d2                                      ; mov x10,#16
+@armbl:runtime_alloc                             ; bl alloc
+f5 03 00 aa                                      ; mov x21,x0 (new object)
+29 00 80 d2                                      ; mov x9,#1
+a9 02 00 f9                                      ; str x9,[x21] (length)
+69 02 14 8b                                      ; add x9,x19,x20
+29 21 40 39                                      ; ldrb w9,[x9,#8]
+a9 22 00 39                                      ; strb w9,[x21,#8]
+bf 26 00 39                                      ; strb wzr,[x21,#9]
+e0 03 15 aa                                      ; mov x0,x21
+27 00 80 d2                                      ; mov x7,#1
+f5 0b 40 f9                                      ; ldr x21,[sp,#16]
+f4 0f 40 f9                                      ; ldr x20,[sp,#24]
+f3 13 40 f9                                      ; ldr x19,[sp,#32]
+fe 17 40 f9                                      ; ldr x30,[sp,#40]
+ff c3 00 91                                      ; add sp,sp,#48
+c0 03 5f d6                                      ; ret
+runtime_cmp:
+ff 43 00 d1                                      ; sub sp,sp,#16
+f3 03 00 f9                                      ; str x19,[sp] (sign slot)
+ff 00 08 eb                                      ; cmp x7,x8 (tags equal?)
+@armbc:1:rt_cmp_cross                            ; b.ne cross-type
+ff 00 00 f1                                      ; cmp x7,#0
+@armbc:0:rt_cmp_int                              ; b.eq int
+ff 04 00 f1                                      ; cmp x7,#1
+@armbc:0:rt_cmp_text                             ; b.eq text
+@armb:runtime_type_error                         ; b type error
+rt_cmp_cross:
+3f 01 00 f1                                      ; cmp x9,#0 (==)
+@armbc:0:rt_cmp_false                            ; b.eq false
+3f 05 00 f1                                      ; cmp x9,#1 (!=)
+@armbc:0:rt_cmp_true                             ; b.eq true
+@armb:runtime_type_error                         ; b type error
+rt_cmp_false:
+00 00 80 d2                                      ; mov x0,#0
+@armb:rt_cmp_finish                              ; b finish
+rt_cmp_true:
+20 00 80 d2                                      ; mov x0,#1
+@armb:rt_cmp_finish                              ; b finish
+rt_cmp_int:
+1f 00 01 eb                                      ; cmp x0,x1
+@armbc:11:rt_cmp_neg                             ; b.lt negative
+@armbc:12:rt_cmp_pos                             ; b.gt positive
+13 00 80 d2                                      ; mov x19,#0 (sign)
+@armb:rt_cmp_apply                               ; b apply
+rt_cmp_neg:
+13 00 80 92                                      ; movn x19,#0 (sign -1)
+@armb:rt_cmp_apply                               ; b apply
+rt_cmp_pos:
+33 00 80 d2                                      ; mov x19,#1 (sign)
+@armb:rt_cmp_apply                               ; b apply
+rt_cmp_text:
+02 00 80 d2                                      ; mov x2,#0 (index)
+rt_cmp_text_loop:
+03 00 40 f9                                      ; ldr x3,[x0] (left length)
+5f 00 03 eb                                      ; cmp x2,x3
+@armbc:2:rt_cmp_text_len                         ; b.hs length compare
+23 00 40 f9                                      ; ldr x3,[x1] (right length)
+5f 00 03 eb                                      ; cmp x2,x3
+@armbc:2:rt_cmp_text_len                         ; b.hs length compare
+03 00 02 8b                                      ; add x3,x0,x2
+63 20 40 39                                      ; ldrb w3,[x3,#8]
+24 00 02 8b                                      ; add x4,x1,x2
+84 20 40 39                                      ; ldrb w4,[x4,#8]
+7f 00 04 eb                                      ; cmp x3,x4
+@armbc:3:rt_cmp_neg                              ; b.lo negative
+@armbc:8:rt_cmp_pos                              ; b.hi positive
+42 04 00 91                                      ; add x2,x2,#1
+@armb:rt_cmp_text_loop                           ; b loop
+rt_cmp_text_len:
+03 00 40 f9                                      ; ldr x3,[x0]
+24 00 40 f9                                      ; ldr x4,[x1]
+7f 00 04 eb                                      ; cmp x3,x4
+@armbc:3:rt_cmp_neg                              ; b.lo negative
+@armbc:8:rt_cmp_pos                              ; b.hi positive
+13 00 80 d2                                      ; mov x19,#0
+rt_cmp_apply:
+3f 01 00 f1                                      ; cmp x9,#0
+@armbc:0:rt_cmp_eq                               ; b.eq eq
+3f 05 00 f1                                      ; cmp x9,#1
+@armbc:0:rt_cmp_ne                               ; b.eq ne
+3f 09 00 f1                                      ; cmp x9,#2
+@armbc:0:rt_cmp_le                               ; b.eq le
+3f 0d 00 f1                                      ; cmp x9,#3
+@armbc:0:rt_cmp_ge                               ; b.eq ge
+3f 11 00 f1                                      ; cmp x9,#4
+@armbc:0:rt_cmp_lt                               ; b.eq lt
+7f 02 00 f1                                      ; cmp x19,#0 (>)
+e0 d7 9f 9a                                      ; cset x0,gt
+@armb:rt_cmp_finish                              ; b finish
+rt_cmp_eq:
+7f 02 00 f1                                      ; cmp x19,#0
+e0 17 9f 9a                                      ; cset x0,eq
+@armb:rt_cmp_finish                              ; b finish
+rt_cmp_ne:
+7f 02 00 f1                                      ; cmp x19,#0
+e0 07 9f 9a                                      ; cset x0,ne
+@armb:rt_cmp_finish                              ; b finish
+rt_cmp_le:
+7f 02 00 f1                                      ; cmp x19,#0
+e0 c7 9f 9a                                      ; cset x0,le
+@armb:rt_cmp_finish                              ; b finish
+rt_cmp_ge:
+7f 02 00 f1                                      ; cmp x19,#0
+e0 b7 9f 9a                                      ; cset x0,ge
+@armb:rt_cmp_finish                              ; b finish
+rt_cmp_lt:
+7f 02 00 f1                                      ; cmp x19,#0
+e0 a7 9f 9a                                      ; cset x0,lt
+@armb:rt_cmp_finish                              ; b finish
+rt_cmp_finish:
+07 00 80 d2                                      ; mov x7,#0 (int tag)
+f3 03 40 f9                                      ; ldr x19,[sp]
+ff 43 00 91                                      ; add sp,sp,#16
+c0 03 5f d6                                      ; ret
+rt_type_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; b'zandp: runtime error: type error\n'
+72 72 6f 72 3a 20 74 79 70 65 20 65 72 72 6f 72  ; b'zandp: runtime error: type error\n'
+0a                                               ; b'zandp: runtime error: type error\n'
+rt_index_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; b'zandp: runtime error: index out of bounds\n'
+72 72 6f 72 3a 20 69 6e 64 65 78 20 6f 75 74 20  ; b'zandp: runtime error: index out of bounds\n'
+6f 66 20 62 6f 75 6e 64 73 0a                    ; b'zandp: runtime error: index out of bounds\n'
+rt_oom_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; b'zandp: runtime error: out of memory\n'
+72 72 6f 72 3a 20 6f 75 74 20 6f 66 20 6d 65 6d  ; b'zandp: runtime error: out of memory\n'
+6f 72 79 0a                                      ; b'zandp: runtime error: out of memory\n'
 rt_divmsg:
 7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
 62 79 20 7a 65 72 6f 0a                         ; "by zero\n"

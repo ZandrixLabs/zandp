@@ -72,7 +72,7 @@ print(double(21))
 ```
 
 More programs in `examples/`. Tests in `tests/` — `tests/run_tests.sh`,
-67 of them, all passing on the development branch. Full docs at
+75 of them, all passing on the development branch. Full docs at
 https://ZandrixLabs.github.io/zandp/ (same MkDocs setup as llmforge),
 source in `docs/`.
 
@@ -95,8 +95,11 @@ Plenty. It's an early language and the limits are real:
   iOS, and no 32-bit. Cross-compiling to another system from one
   machine isn't offered; that comes back as a `--target` flag after
   self-hosting.
-- Integers only. No floats, lists, dicts, classes, imports,
-  `elif`, or string variables. Text can be printed, not stored.
+- No floats, lists, dicts, classes, imports, or `elif` yet. Text
+  variables are on the development branch (first 0.4.0 increment,
+  unreleased): store text, `len()`, `+` to concatenate, `s[i]`
+  indexing, `ord()`, and text comparisons. Lists, dicts, and
+  `input()` come next in 0.4.0.
   (0.3.0 control flow is done on the development branch: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
@@ -133,8 +136,12 @@ the executable format and generated runtime change (ELF, PE with a
 kernel32 import table, or Mach-O). 0.2.0 is still the latest release;
 the six-variant layout ships with the next monthly release.
 
-What we've actually run on the development branch (67 tests: 38
-language, 29 error):
+What we've actually run on the development branch for the text
+increment (75 tests: 43 language, 29 compile-error, 3
+runtime-error): Linux x86-64 75/75 native. The other variants
+build; qemu and Wine were not available for this increment, so
+their text runtime is not run-verified yet. Earlier 0.3.0
+verification (67 tests) was:
 
 | Variant | Verified |
 | --- | --- |

@@ -27,7 +27,9 @@ Only what writing the compiler in ZandP needs, in order:
   `for i in range(...)`, augmented assignment, line numbers in errors.
   Done on the development branch, tested on every variant we can run;
   it ships with the next monthly release, not before.
-- 0.4.0, data: text variables with slicing and methods, integer lists,
+- 0.4.0, data: text variables (first increment done on the
+  development branch: literals as values, `len()`, concatenation,
+  indexing, `ord()`, comparisons), then lists,
   dictionaries, `input()` with `int()` conversion.
 - 0.5.0, files: `read_file`, `write_file`, `write_bytes`, command-line
   `args`, `exit(code)`. That completes the toolkit a compiler needs.

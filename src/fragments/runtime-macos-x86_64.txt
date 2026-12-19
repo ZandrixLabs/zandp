@@ -54,6 +54,291 @@ ba 18 00 00 00                                  ; mov edx,24
 b8 01 00 00 02                                  ; mov eax,0x2000001 (exit)
 bf 01 00 00 00                                  ; mov edi,1
 0f 05                                           ; syscall
+runtime_print_value:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+74 @rel8:rt_pv_text                             ; je text
+e9 @rel32:runtime_print_int                     ; jmp print_int
+rt_pv_text:
+48 89 c6                                        ; mov rsi,rax (object)
+48 8b 16                                        ; mov rdx,[rsi] (length)
+48 83 c6 08                                     ; add rsi,8 (bytes)
+e8 @rel32:runtime_print_str                     ; call print_str
+48 83 ec 08                                     ; sub rsp,8
+c6 04 24 0a                                     ; mov byte [rsp],10
+48 89 e6                                        ; mov rsi,rsp
+ba 01 00 00 00                                  ; mov edx,1
+e8 @rel32:runtime_print_str                     ; call print_str (newline)
+48 83 c4 08                                     ; add rsp,8
+c3                                              ; ret
+runtime_type_error:
+48 8d 35 @rel32:rt_type_msg                     ; lea rsi,[rip+msg]
+ba 21 00 00 00                                  ; mov edx,33
+eb @rel8:rt_error_write                         ; jmp write
+runtime_index_error:
+48 8d 35 @rel32:rt_index_msg                    ; lea rsi,[rip+msg]
+ba 2a 00 00 00                                  ; mov edx,42
+eb @rel8:rt_error_write                         ; jmp write
+runtime_oom:
+48 8d 35 @rel32:rt_oom_msg                      ; lea rsi,[rip+msg]
+ba 24 00 00 00                                  ; mov edx,36
+rt_error_write:
+b8 04 00 00 02                                  ; mov eax,0x2000004 (write)
+bf 02 00 00 00                                  ; mov edi,2 (stderr)
+0f 05                                           ; syscall
+b8 01 00 00 02                                  ; mov eax,0x2000001 (exit)
+bf 01 00 00 00                                  ; mov edi,1
+0f 05                                           ; syscall
+runtime_check_int1:
+4d 85 e4                                        ; test r12,r12
+74 @rel8:rt_check1_ok                           ; je ok
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_check1_ok:
+c3                                              ; ret
+runtime_check_int2:
+4d 85 e4                                        ; test r12,r12
+75 @rel8:rt_check2_err                          ; jne type error
+4d 85 ed                                        ; test r13,r13
+74 @rel8:rt_check2_ok                           ; je ok
+rt_check2_err:
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_check2_ok:
+c3                                              ; ret
+runtime_alloc:
+51                                              ; push rcx
+52                                              ; push rdx
+48 a1 00 11 00 10 01 00 00 00                   ; mov rax,[0x100011000] (heap top)
+48 85 c0                                        ; test rax,rax
+75 @rel8:rt_alloc_have                          ; jne have top
+48 b8 00 20 00 10 01 00 00 00                   ; mov rax,0x100012000 (heap start)
+rt_alloc_have:
+48 89 c1                                        ; mov rcx,rax
+4c 01 c1                                        ; add rcx,r8 (size)
+48 83 c1 0f                                     ; add rcx,15
+48 83 e1 f0                                     ; and rcx,-16 (align)
+49 b9 00 20 10 10 01 00 00 00                   ; mov r9,0x101012000 (heap cap)
+4c 39 c9                                        ; cmp rcx,r9
+77 @rel8:rt_alloc_oom                           ; ja out of memory
+49 b9 00 11 00 10 01 00 00 00                   ; mov r9,0x100011000 (heap top slot)
+49 89 09                                        ; mov [r9],rcx (new top)
+5a                                              ; pop rdx
+59                                              ; pop rcx
+c3                                              ; ret
+rt_alloc_oom:
+e9 @rel32:runtime_oom                           ; jmp out of memory
+runtime_add:
+49 83 fc 00                                     ; cmp r12,0 (left int?)
+75 @rel8:rt_add_text                            ; jne text path
+49 83 fd 00                                     ; cmp r13,0 (right int?)
+75 @rel8:rt_add_type                            ; jne type error
+48 01 c8                                        ; add rax,rcx
+45 31 e4                                        ; xor r12d,r12d
+c3                                              ; ret
+rt_add_type:
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_add_text:
+49 83 fc 01                                     ; cmp r12,1
+75 @rel8:rt_add_type                            ; jne type error
+49 83 fd 01                                     ; cmp r13,1
+75 @rel8:rt_add_type                            ; jne type error
+53                                              ; push rbx
+50                                              ; push rax (left)
+51                                              ; push rcx (right)
+4c 8b 00                                        ; mov r8,[rax] (left length)
+4c 03 01                                        ; add r8,[rcx] (right length)
+49 83 c0 09                                     ; add r8,9 (header+terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (new object)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (left)
+48 8b 08                                        ; mov rcx,[rax]
+48 89 0b                                        ; mov [rbx],rcx (length so far)
+48 8b 04 24                                     ; mov rax,[rsp] (right)
+48 8b 08                                        ; mov rcx,[rax]
+48 01 0b                                        ; add [rbx],rcx (total length)
+48 8d 7b 08                                     ; lea rdi,[rbx+8] (dest bytes)
+48 8b 74 24 08                                  ; mov rsi,[rsp+8] (left)
+48 83 c6 08                                     ; add rsi,8
+48 8b 4c 24 08                                  ; mov rcx,[rsp+8]
+48 8b 09                                        ; mov rcx,[rcx] (left length)
+e8 @rel32:rt_copy                               ; call copy
+48 8b 34 24                                     ; mov rsi,[rsp] (right)
+48 83 c6 08                                     ; add rsi,8
+48 8b 0c 24                                     ; mov rcx,[rsp]
+48 8b 09                                        ; mov rcx,[rcx] (right length)
+e8 @rel32:rt_copy                               ; call copy
+c6 07 00                                        ; mov byte [rdi],0
+48 89 d8                                        ; mov rax,rbx
+48 83 c4 10                                     ; add rsp,16
+5b                                              ; pop rbx
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+c3                                              ; ret
+rt_copy:
+48 85 c9                                        ; test rcx,rcx
+74 @rel8:rt_copy_done                           ; je done
+8a 06                                           ; mov al,[rsi]
+88 07                                           ; mov [rdi],al
+48 ff c6                                        ; inc rsi
+48 ff c7                                        ; inc rdi
+48 ff c9                                        ; dec rcx
+eb @rel8:rt_copy                                ; jmp copy
+rt_copy_done:
+c3                                              ; ret
+runtime_len:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+75 @rel8:rt_len_type                            ; jne type error
+48 8b 00                                        ; mov rax,[rax] (length)
+45 31 e4                                        ; xor r12d,r12d
+c3                                              ; ret
+rt_len_type:
+e9 @rel32:runtime_type_error                    ; jmp type error
+runtime_ord:
+49 83 fc 01                                     ; cmp r12,1
+75 @rel8:rt_len_type                            ; jne type error
+48 83 38 00                                     ; cmp qword [rax],0
+74 @rel8:rt_ord_index                           ; je empty text
+48 0f b6 40 08                                  ; movzx rax,byte [rax+8]
+45 31 e4                                        ; xor r12d,r12d
+c3                                              ; ret
+rt_ord_index:
+e9 @rel32:runtime_index_error                   ; jmp index error
+runtime_index:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+75 @rel8:rt_len_type                            ; jne type error
+49 83 fd 00                                     ; cmp r13,0 (index int?)
+75 @rel8:rt_len_type                            ; jne type error
+48 8b 10                                        ; mov rdx,[rax] (length)
+48 85 c9                                        ; test rcx,rcx
+79 @rel8:rt_index_pos                           ; jns positive
+48 01 d1                                        ; add rcx,rdx (negative from end)
+rt_index_pos:
+48 39 d1                                        ; cmp rcx,rdx
+73 @rel8:rt_ord_index                           ; jae index error
+53                                              ; push rbx
+50                                              ; push rax (object)
+51                                              ; push rcx (index)
+41 b8 10 00 00 00                               ; mov r8d,16
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (new object)
+48 c7 03 01 00 00 00                            ; mov qword [rbx],1 (length)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (object)
+48 03 04 24                                     ; add rax,[rsp] (index)
+8a 40 08                                        ; mov al,[rax+8]
+88 43 08                                        ; mov [rbx+8],al
+c6 43 09 00                                     ; mov byte [rbx+9],0
+48 89 d8                                        ; mov rax,rbx
+48 83 c4 10                                     ; add rsp,16
+5b                                              ; pop rbx
+41 bc 01 00 00 00                               ; mov r12d,1
+c3                                              ; ret
+runtime_cmp:
+53                                              ; push rbx
+56                                              ; push rsi
+57                                              ; push rdi
+4d 39 ec                                        ; cmp r12,r13 (tags equal?)
+75 @rel8:rt_cmp_cross                           ; jne cross-type
+49 83 fc 00                                     ; cmp r12,0
+74 @rel8:rt_cmp_int                             ; je int
+49 83 fc 01                                     ; cmp r12,1
+74 @rel8:rt_cmp_text                            ; je text
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_cmp_cross:
+41 83 f8 00                                     ; cmp r8,0 (==)
+74 @rel8:rt_cmp_false                           ; je false
+41 83 f8 01                                     ; cmp r8,1 (!=)
+74 @rel8:rt_cmp_true                            ; je true
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_cmp_false:
+31 c0                                           ; xor eax,eax
+e9 @rel32:rt_cmp_finish                          ; jmp finish
+rt_cmp_true:
+b8 01 00 00 00                                  ; mov eax,1
+e9 @rel32:rt_cmp_finish                          ; jmp finish
+rt_cmp_int:
+48 39 c8                                        ; cmp rax,rcx
+7c @rel8:rt_cmp_neg                             ; jl negative
+7f @rel8:rt_cmp_pos                             ; jg positive
+31 db                                           ; xor ebx,ebx (sign 0)
+eb @rel8:rt_cmp_apply                           ; jmp apply
+rt_cmp_neg:
+48 c7 c3 ff ff ff ff                            ; mov rbx,-1
+eb @rel8:rt_cmp_apply                           ; jmp apply
+rt_cmp_pos:
+bb 01 00 00 00                                  ; mov ebx,1
+eb @rel8:rt_cmp_apply                           ; jmp apply
+rt_cmp_text:
+48 89 c6                                        ; mov rsi,rax (left)
+48 89 cf                                        ; mov rdi,rcx (right)
+31 d2                                           ; xor edx,edx (index)
+rt_cmp_text_loop:
+48 3b 16                                        ; cmp rdx,[rsi]
+73 @rel8:rt_cmp_text_len                        ; jae length compare
+48 3b 17                                        ; cmp rdx,[rdi]
+73 @rel8:rt_cmp_text_len                        ; jae length compare
+48 0f b6 44 16 08                               ; movzx rax,byte [rsi+rdx+8]
+48 0f b6 4c 17 08                               ; movzx rcx,byte [rdi+rdx+8]
+48 39 c8                                        ; cmp rax,rcx
+72 @rel8:rt_cmp_neg                             ; jb negative
+77 @rel8:rt_cmp_pos                             ; ja positive
+48 ff c2                                        ; inc rdx
+eb @rel8:rt_cmp_text_loop                       ; jmp loop
+rt_cmp_text_len:
+48 8b 06                                        ; mov rax,[rsi]
+48 3b 07                                        ; cmp rax,[rdi]
+72 @rel8:rt_cmp_neg                             ; jb negative
+77 @rel8:rt_cmp_pos                             ; ja positive
+31 db                                           ; xor ebx,ebx
+rt_cmp_apply:
+41 83 f8 00                                     ; cmp r8,0
+74 @rel8:rt_cmp_eq                              ; je ==
+41 83 f8 01                                     ; cmp r8,1
+74 @rel8:rt_cmp_ne                              ; je !=
+41 83 f8 02                                     ; cmp r8,2
+74 @rel8:rt_cmp_le                              ; je <=
+41 83 f8 03                                     ; cmp r8,3
+74 @rel8:rt_cmp_ge                              ; je >=
+41 83 f8 04                                     ; cmp r8,4
+74 @rel8:rt_cmp_lt                              ; je <
+48 85 db                                        ; test rbx,rbx (>)
+0f 9f c0                                        ; setg al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_eq:
+48 85 db                                        ; test rbx,rbx
+0f 94 c0                                        ; sete al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_ne:
+48 85 db                                        ; test rbx,rbx
+0f 95 c0                                        ; setne al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_le:
+48 85 db                                        ; test rbx,rbx
+0f 9e c0                                        ; setle al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_ge:
+48 85 db                                        ; test rbx,rbx
+0f 9d c0                                        ; setge al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_lt:
+48 85 db                                        ; test rbx,rbx
+0f 9c c0                                        ; setl al
+rt_cmp_done:
+48 0f b6 c0                                     ; movzx rax,al
+rt_cmp_finish:
+45 31 e4                                        ; xor r12d,r12d
+5f                                              ; pop rdi
+5e                                              ; pop rsi
+5b                                              ; pop rbx
+c3                                              ; ret
+rt_type_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 74 79 70 65 20 65 72 72 6f 72  ; 'rror: type error'
+0a                                               ; '\n'
+rt_index_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 69 6e 64 65 78 20 6f 75 74 20  ; 'rror: index out '
+6f 66 20 62 6f 75 6e 64 73 0a                    ; 'of bounds\n'
+rt_oom_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 6f 75 74 20 6f 66 20 6d 65 6d  ; 'rror: out of mem'
+6f 72 79 0a                                      ; 'ory\n'
 rt_divmsg:
 7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
 62 79 20 7a 65 72 6f 0a                         ; "by zero\n"
