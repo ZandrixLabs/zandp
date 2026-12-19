@@ -44,7 +44,7 @@ d0 01 00 00                                     ; section offset 464
 19 00 00 00 48 00 00 00                         ; LC_SEGMENT_64, cmdsize 72 (__DATA)
 5f 5f 44 41 54 41 00 00 00 00 00 00 00 00 00 00 ; "__DATA"
 00 00 01 00 01 00 00 00                         ; vmaddr 0x100010000 (globals)
-00 00 01 00 00 00 00 00                         ; vmsize 0x10000
+00 20 02 01 00 00 00 00                         ; vmsize 0x1020000 (globals+heap)
 00 00 00 00 00 00 00 00                         ; fileoff 0
 00 00 00 00 00 00 00 00                         ; filesize 0 (zero-filled)
 03 00 00 00 03 00 00 00                         ; maxprot/initprot rw-

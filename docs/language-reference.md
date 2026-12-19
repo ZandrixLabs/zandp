@@ -39,9 +39,32 @@ print(x)
 
 ## Values
 
-Two kinds. Signed 64-bit integers, which go in variables and
-expressions. And text literals in double quotes, which for now can
-only be printed — you can't store one in a variable yet.
+Two kinds. Signed 64-bit integers, and text in double quotes.
+Text is a value like any other on the development branch (first
+0.4.0 increment, unreleased; 0.2.0 can only print text literals):
+store it in a variable, pass it to functions, return it.
+
+```
+s = "hello"
+print(s)
+print(len(s))      # 5
+print(s + " world")
+print(s[1])        # e
+print(s[-1])       # o
+print(ord(s))      # 104
+```
+
+`len(s)` is the byte length. `s + t` concatenates; adding text to
+an integer is a runtime type error. Indexing is 0-based, negative
+indexes count from the end, and an out-of-bounds index stops the
+program with `zandp: runtime error: index out of bounds` and exit
+code 1. Indexing gives a one-character text; `ord(s)` gives the
+first byte as a number. Comparisons on text compare by content,
+byte by byte. Text compared with an integer is never equal;
+ordering text against an integer is a runtime type error. Empty
+text is false in a condition, non-empty is true. There are no
+methods and no slicing yet; lists, dicts, and `input()` are later
+0.4.0 increments.
 
 `True` and `False` are integer literals, 1 and 0. There is no
 separate boolean type, so `print(True)` prints `1`, `True + True`
@@ -303,8 +326,8 @@ for now.
   x86-64 under Wine, Windows ARM64 through a qemu PE harness with
   kernel32 stubs, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
-- No floats, lists, dicts, classes, imports, `elif`, or string
-  variables. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
+- No floats, lists, dicts, classes, imports, or `elif` yet. Text
+  variables are on the development branch, unreleased. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
   assignment, error line numbers — is done on the development
   branch, not in 0.2.0.)

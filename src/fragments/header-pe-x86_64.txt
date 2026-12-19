@@ -46,7 +46,7 @@ f0 00 22 00                                     ; optional header 240 bytes, exe
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; remaining directories (none)
 2e 74 65 78 74 00 00 00                         ; section name ".text"
-00 00 10 00                                     ; VirtualSize 0x100000
+00 00 02 01                                     ; VirtualSize 0x1020000 (globals+heap)
 00 10 00 00                                     ; VirtualAddress RVA 0x1000
 @rawsize32                                      ; SizeOfRawData
 00 04 00 00                                     ; PointerToRawData 0x400

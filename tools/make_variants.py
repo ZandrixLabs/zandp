@@ -98,22 +98,24 @@ VARIANTS = ["linux-x86_64", "windows-x86_64", "macos-x86_64",
 
 # Template lengths per arch (bytes), for patching mov ecx,N immediates.
 TPL_LEN_X86 = dict(tpl_exit=None, tpl_prologue=11, tpl_epilogue=5,
-                   tpl_ret0=7, tpl_test_rax=3, tpl_movrcx_pop=4,
+                   tpl_ret0=10, tpl_test_rax=15, tpl_movrcx_pop=9,
                    tpl_cmp_rax_rcx=3, tpl_movzx=4, tpl_add=3, tpl_sub=3,
                    tpl_imul=4, tpl_neg=3, tpl_mov_rax_rdx=3,
-                   tpl_div1=5, tpl_div2=5, tpl_normalize=10,
-                   tpl_not=10, tpl_mov_rax_0=2, tpl_mov_rax_1=5,
+                   tpl_div1=5, tpl_div2=5, tpl_normalize=28,
+                   tpl_not=28, tpl_mov_rax_0=5, tpl_mov_rax_1=8,
+                   tpl_push_pair=3, tpl_tag_int=3, tpl_tag_text=6,
                    tpl_pop_loop=4, tpl_for_setup1=19,
-                   tpl_for_cond=49, tpl_for_load_counter=5,
+                   tpl_for_cond=49, tpl_for_load_counter=8,
                    tpl_for_incr=14)
-TPL_LEN_ARM = dict(tpl_prologue=12, tpl_epilogue=12, tpl_ret0=16,
-                   tpl_test_rax=4, tpl_movrcx_pop=8, tpl_cmp_rax_rcx=4,
+TPL_LEN_ARM = dict(tpl_prologue=12, tpl_epilogue=12, tpl_ret0=20,
+                   tpl_test_rax=24, tpl_movrcx_pop=12, tpl_cmp_rax_rcx=4,
                    tpl_movzx=4, tpl_add=4, tpl_sub=4, tpl_imul=4,
                    tpl_neg=4, tpl_mov_rax_rdx=4, tpl_div1=12, tpl_div2=4,
-                   tpl_normalize=8, tpl_not=8, tpl_mov_rax_0=4,
-                   tpl_mov_rax_1=4, tpl_pop_loop=4,
-                   tpl_for_setup1=24, tpl_for_cond=60,
-                   tpl_for_load_counter=4, tpl_for_incr=16)
+                   tpl_normalize=36, tpl_not=36, tpl_mov_rax_0=8,
+                   tpl_mov_rax_1=8, tpl_push_pair=4, tpl_tag_int=4,
+                   tpl_tag_text=4, tpl_pop_loop=4, tpl_for_setup1=24,
+                   tpl_for_cond=60, tpl_for_load_counter=8,
+                   tpl_for_incr=16)
 
 
 def read_fragment(name):
@@ -263,6 +265,10 @@ def rewrite_imm32_addr(lines, host, target):
             ("48 05 00 00 41 00",
              [f"49 b8 {imm64_bytes(globals_va)} ; mov r8,globals",
               "4c 01 c0 ; add rax,r8"]))
+        rules.append(
+            ("48 05 08 00 41 00",
+             [f"49 b8 {imm64_bytes(globals_va + 8)} ; mov r8,globals tag slot",
+              "4c 01 c0 ; add rax,r8"]))
     out = []
     for line in lines:
         code = line.split(";")[0].strip()
@@ -371,7 +377,7 @@ def size_patch_lines(target_name, target):
                 "48 89 82 d8 00 00 00 ; mov [rdx+216],rax (section size)"]
     return [outbuf_mov(),
             "48 89 42 60 ; mov [rdx+96],rax (p_filesz)",
-            "48 c7 c0 00 00 02 00 ; mov rax,0x20000",
+            "48 c7 c0 00 20 01 01 ; mov rax,0x1020000 (globals+heap)",
             "48 89 42 68 ; mov [rdx+104],rax (p_memsz)"]
 
 
@@ -461,7 +467,7 @@ def assemble_main(regions, host_name, target_name, target):
     # Patch size fields.
     main = replace_block(main,
         ["48 ba 00 00 45 00 00 00 00 00", "48 89 42 60",
-         "48 c7 c0 00 00 02 00", "48 89 42 68"],
+         "48 c7 c0 00 20 01 01", "48 89 42 68"],
         size_patch_lines(target_name, target))
     return main, error
 
@@ -494,105 +500,82 @@ def arm_transforms(core, target_name, target):
     core, n = replace_all_blocks(core,
         ["b0 50", "e8 @rel32:emit1"],
         ["e8 @rel32:emit_arm_push ; call emit_arm_push"])
-    assert n >= 4, n
+    assert n == 2, n  # for-loop single pushes only
     # mov rax,imm64 (number literal)
     core = replace_block(core,
         ["b0 48", "e8 @rel32:emit1", "b0 b8", "e8 @rel32:emit1",
-         "48 89 d8", "e9 @rel32:emit_imm64"],
+         "48 89 d8", "e8 @rel32:emit_imm64",
+         "48 be @addr64:tpl_tag_int", "b9 03 00 00 00",
+         "e8 @rel32:emit_template", "c3"],
         ["48 89 d8 ; mov rax,rbx (value)",
-         "e9 @rel32:emit_arm_imm64_x0 ; jmp emit_arm_imm64_x0"])
+         "e8 @rel32:emit_arm_imm64_x0 ; call emit_arm_imm64_x0",
+         "48 be @addr64:tpl_tag_int ; mov rsi,tpl_tag_int",
+         "b9 03 00 00 00 ; mov ecx,3",
+         "e8 @rel32:emit_template ; call emit_template",
+         "c3 ; ret"])
     # global load: index already in rax
     kind = target_name.split("-")[0]
     load = "emit_arm_global_load_" + kind
     store = "emit_arm_global_store_" + kind
-    core, n = replace_all_blocks(core,
-        ["50", "b0 48", "e8 @rel32:emit1", "b0 a1", "e8 @rel32:emit1",
-         "58", "48 c1 e0 03", "48 05 00 00 41 00",
-         "e9 @rel32:emit_imm64"],
-        [f"e9 @rel32:{load} ; jmp {load} (index in rax)"])
-    assert n == 2, n
-    # param/local load (two sites, identical shape)
-    core, n = replace_all_blocks(core,
-        ["51", "b0 48", "e8 @rel32:emit1", "b0 8b", "e8 @rel32:emit1",
-         "b0 45", "e8 @rel32:emit1", "58", "e9 @rel32:emit1"],
-        ["48 89 c8 ; mov rax,rcx (param disp)",
-         "e9 @rel32:emit_arm_frame_load ; jmp emit_arm_frame_load"])
-    if n == 0:
-        # local site pushes rax, not rcx
-        core, n = replace_all_blocks(core,
-            ["50", "b0 48", "e8 @rel32:emit1", "b0 8b",
-             "e8 @rel32:emit1", "b0 45", "e8 @rel32:emit1", "58",
-             "e9 @rel32:emit1"],
-            ["e9 @rel32:emit_arm_frame_load ; jmp emit_arm_frame_load (disp in rax)"])
-    # The two sites differ in the pushed register; handle leftovers.
-    core, n2 = replace_all_blocks(core,
-        ["50", "b0 48", "e8 @rel32:emit1", "b0 8b", "e8 @rel32:emit1",
-         "b0 45", "e8 @rel32:emit1", "58", "e9 @rel32:emit1"],
-        ["e9 @rel32:emit_arm_frame_load ; jmp emit_arm_frame_load (disp in rax)"])
-    assert n + n2 == 3, (n, n2)
-    # call-arg stack cleanup: add rsp,imm8
+    # global load pair (emit_load_var only; primary/assign go through it)
+    i = next(i for i, l in enumerate(core) if l.strip() == "emit_load_global:")
+    j = next(i for i, l in enumerate(core) if l.strip() == "emit_store_var:")
+    core = core[:i] + ["emit_load_global:",
+                       f"48 8b 44 24 08 ; mov rax,[rsp+8] (index)",
+                       f"e9 @rel32:{load} ; jmp {load} (index in rax)",
+                       ""] + core[j:]
+    # frame load/store pair and global store: replace emit_load_var /
+    # emit_store_var bodies (the only frame/global emit sites now)
+    i = next(i for i, l in enumerate(core) if l.strip() == "emit_load_var:")
+    j = next(i for i, l in enumerate(core) if l.strip() == "emit_load_global:")
+    core = core[:i] + [
+        "emit_load_var:",
+        "48 8b 44 24 08 ; mov rax,[rsp+8] (index or disp)",
+        "48 83 7c 24 10 00 ; cmp qword [rsp+16],0 (type)",
+        "74 @rel8:emit_load_global ; je global",
+        "e9 @rel32:emit_arm_frame_load ; jmp emit_arm_frame_load (disp in rax)",
+        ""] + core[j:]
+    i = next(i for i, l in enumerate(core) if l.strip() == "emit_store_var:")
+    j = next(i for i, l in enumerate(core) if l.strip() == "emit_store_global:")
+    core = core[:i] + [
+        "emit_store_var:",
+        "48 83 7c 24 10 00 ; cmp qword [rsp+16],0 (type)",
+        "74 @rel8:emit_store_global ; je global",
+        "48 8b 44 24 08 ; mov rax,[rsp+8] (disp)",
+        "e9 @rel32:emit_arm_frame_store ; jmp emit_arm_frame_store (disp in rax)",
+        ""] + core[j:]
+    i = next(i for i, l in enumerate(core) if l.strip() == "emit_store_global:")
+    j = next(i for i, l in enumerate(core) if "format_error:" in l and l.strip().startswith(";"))
+    core = core[:i] + [
+        "emit_store_global:",
+        "48 8b 44 24 08 ; mov rax,[rsp+8] (index)",
+        f"e9 @rel32:{store} ; jmp {store} (index in rax)",
+        ""] + core[j:]
+    # call-arg stack cleanup: add rsp,imm32 (argc*16 in rax)
     core = replace_block(core,
-        ["50", "b0 48", "e8 @rel32:emit1", "b0 83", "e8 @rel32:emit1",
-         "b0 c4", "e8 @rel32:emit1", "58", "e8 @rel32:emit1"],
-        ["e8 @rel32:emit_arm_add_sp ; call emit_arm_add_sp (argc*8 in rax)"])
-    # frame store
-    core, n = replace_all_blocks(core,
-        ["50", "b0 48", "e8 @rel32:emit1", "b0 89", "e8 @rel32:emit1",
-         "b0 45", "e8 @rel32:emit1", "58", "e8 @rel32:emit1"],
-        ["e8 @rel32:emit_arm_frame_store ; call emit_arm_frame_store (disp in rax)"])
-    assert n == 2, n
-    # global store
-    core, n = replace_all_blocks(core,
-        ["50", "b0 48", "e8 @rel32:emit1", "b0 a3", "e8 @rel32:emit1",
-         "58", "48 c1 e0 03", "48 05 00 00 41 00",
-         "e8 @rel32:emit_imm64"],
-        [f"e8 @rel32:{store} ; call {store} (index in rax)"])
-    assert n == 2, n
-    # comparison setcc sequence
+        ["48 c1 e0 04", "50", "b0 48", "e8 @rel32:emit1", "b0 81",
+         "e8 @rel32:emit1", "b0 c4", "e8 @rel32:emit1", "58",
+         "e8 @rel32:emit_imm32"],
+        ["48 c1 e0 04 ; shl rax,4 (argc pair slots)",
+         "e8 @rel32:emit_arm_add_sp ; call emit_arm_add_sp (argc*16 in rax)"])
+    # comparison opcode: mov r8d,opcode -> mov x9,opcode
     core = replace_block(core,
-        ["59", "b0 0f", "e8 @rel32:emit1",
-         "48 ba @addr64:setcc_table", "48 0f b6 04 0a",
-         "e8 @rel32:emit1", "b0 c0", "e8 @rel32:emit1"],
+        ["59", "51", "b0 41", "e8 @rel32:emit1", "b0 b8",
+         "e8 @rel32:emit1", "58", "e8 @rel32:emit_imm32"],
         ["59 ; pop rcx (opcode)",
-         "e8 @rel32:emit_arm_cset ; call emit_arm_cset"])
-    # print string: data address offset and alignment, then load
-    # address/length into x1/x2. Whole tail of stmt_print_string.
-    i = next(i for i, l in enumerate(core)
-             if l.strip() == "stmt_print_str_done:")
-    j = next(i for i, l in enumerate(core)
-             if l.strip() == "stmt_def:")
-    tail = [
-        "stmt_print_str_done:",
-        "48 ff c3 ; inc rbx (past closing quote)",
-        "48 89 d8 ; mov rax,rbx",
-        "48 a3 00 40 49 00 00 00 00 00 ; mov [CUR],rax",
-        "b0 0a ; mov al,10",
-        "e8 @rel32:emit1 ; call emit1 (newline)",
-        "e8 @rel32:get_out_addr ; call get_out_addr",
-        "48 2b 44 24 08 ; sub rax,[rsp+8] (length incl newline)",
-        "50 ; push rax (length)",
-        "e8 @rel32:emit_arm_align ; call emit_arm_align (pad to 4)",
-        "48 8b 44 24 08 ; mov rax,[rsp+8] (patch position)",
-        "e8 @rel32:patch_here ; call patch_here",
-        "48 8b 44 24 10 ; mov rax,[rsp+16] (data address)",
-        "e8 @rel32:emit_arm_imm64_x1 ; call emit_arm_imm64_x1",
-        "58 ; pop rax (length)",
-        "e8 @rel32:emit_arm_imm32_x2 ; call emit_arm_imm32_x2",
-        "58 ; pop rax (patch, discard)",
-        "58 ; pop rax (data address, discard)",
-        "48 b8 @genaddr64:runtime_print_str ; mov rax,print_str",
-        "e8 @rel32:emit_call_to ; call emit_call_to",
-        "b0 29 ; mov al,')'",
-        "e8 @rel32:expect_char ; call expect_char",
-        "e8 @rel32:end_of_line ; call end_of_line",
-        "e9 @rel32:stmt_done ; jmp done",
-        "",
-    ]
-    core = core[:i] + tail + core[j:]
-    # string data starts after a 4-byte branch, not a 5-byte jump
+         "48 89 c8 ; mov rax,rcx (opcode)",
+         "e8 @rel32:emit_arm_imm64_x9 ; call emit_arm_imm64_x9"])
+    # x86 align no-ops -> ARM padding helpers (defined in helpers fragment)
     core = replace_block(core,
-        ["48 83 c0 05"],
-        ["48 83 c0 04 ; add rax,4 (data after branch)"])
+        ["emit_align8:", "c3", "emit_align4:", "c3"],
+        ["; emit_align8/emit_align4 come from the ARM helpers fragment"])
+    # text literal object address: mov rax,imm64 -> mov x0,imm64
+    core = replace_block(core,
+        ["58", "48 83 c4 08", "50", "b0 48", "e8 @rel32:emit1",
+         "b0 b8", "e8 @rel32:emit1", "58", "e8 @rel32:emit_imm64"],
+        ["58 ; pop rax (object address)",
+         "48 83 c4 08 ; add rsp,8 (jmp patch, discard)",
+         "e8 @rel32:emit_arm_imm64_x0 ; call emit_arm_imm64_x0"])
     return core
 
 
@@ -749,7 +732,11 @@ def build_native_arm(variant, regions):
     genaddr = {label: gen_runtime + offsets[label] -
                offsets["runtime_template"]
                for label in ("runtime_print_int", "runtime_print_str",
-                             "runtime_divzero")}
+                             "runtime_divzero", "runtime_print_value",
+                             "runtime_add", "runtime_cmp",
+                             "runtime_check_int1", "runtime_check_int2",
+                             "runtime_len", "runtime_ord",
+                             "runtime_index")}
     len32 = {("runtime_template", "runtime_end"):
              offsets["runtime_end"] - offsets["runtime_template"]}
     translated = arm64_host.translate(

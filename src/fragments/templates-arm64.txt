@@ -12,14 +12,21 @@ fd 7b c1 a8                                     ; ldp x29,x30,[sp],#16
 c0 03 5f d6                                     ; ret
 tpl_ret0:
 00 00 80 d2                                     ; mov x0,#0
+07 00 80 d2                                     ; mov x7,#0 (int tag)
 bf 03 00 91                                     ; mov sp,x29
 fd 7b c1 a8                                     ; ldp x29,x30,[sp],#16
 c0 03 5f d6                                     ; ret
 tpl_test_rax:
-1f 00 00 f1                                     ; cmp x0,#0
+ff 04 00 f1                                     ; cmp x7,#1 (text?)
+81 00 00 54                                     ; b.ne int
+09 00 40 f9                                     ; ldr x9,[x0] (text length)
+3f 01 00 f1                                     ; cmp x9,#0
+02 00 00 14                                     ; b done
+1f 00 00 f1                                     ; int: cmp x0,#0
 tpl_movrcx_pop:
-e1 03 00 aa                                     ; mov x1,x0
-e0 07 41 f8                                     ; ldr x0,[sp],#16
+e1 03 00 aa                                     ; mov x1,x0 (right word)
+e8 03 07 aa                                     ; mov x8,x7 (right tag)
+e0 1f c1 a8                                     ; ldp x0,x7,[sp],#16 (left pair)
 tpl_cmp_rax_rcx:
 1f 00 01 eb                                     ; cmp x0,x1
 tpl_movzx:
@@ -41,15 +48,37 @@ e2 03 00 aa                                     ; mov x2,x0 (save dividend for %
 tpl_div2:
 00 0c c1 9a                                     ; sdiv x0,x0,x1
 tpl_normalize:
-1f 00 00 f1                                     ; cmp x0,#0
+ff 04 00 f1                                     ; cmp x7,#1 (text?)
+a1 00 00 54                                     ; b.ne int
+09 00 40 f9                                     ; ldr x9,[x0] (text length)
+3f 01 00 f1                                     ; cmp x9,#0
 e0 07 9f 9a                                     ; cset x0,ne
+03 00 00 14                                     ; b done
+1f 00 00 f1                                     ; int: cmp x0,#0
+e0 07 9f 9a                                     ; cset x0,ne
+07 00 80 d2                                     ; done: mov x7,#0 (int tag)
 tpl_not:
-1f 00 00 f1                                     ; cmp x0,#0
+ff 04 00 f1                                     ; cmp x7,#1 (text?)
+a1 00 00 54                                     ; b.ne int
+09 00 40 f9                                     ; ldr x9,[x0] (text length)
+3f 01 00 f1                                     ; cmp x9,#0
 e0 17 9f 9a                                     ; cset x0,eq
+03 00 00 14                                     ; b done
+1f 00 00 f1                                     ; int: cmp x0,#0
+e0 17 9f 9a                                     ; cset x0,eq
+07 00 80 d2                                     ; done: mov x7,#0 (int tag)
 tpl_mov_rax_0:
 00 00 80 d2                                     ; mov x0,#0
+07 00 80 d2                                     ; mov x7,#0 (int tag)
 tpl_mov_rax_1:
 20 00 80 d2                                     ; mov x0,#1
+07 00 80 d2                                     ; mov x7,#0 (int tag)
+tpl_push_pair:
+e0 1f bf a9                                     ; stp x0,x7,[sp,#-16]! (push pair)
+tpl_tag_int:
+07 00 80 d2                                     ; mov x7,#0 (int tag)
+tpl_tag_text:
+27 00 80 d2                                     ; mov x7,#1 (text tag)
 tpl_pop_loop:
 ff c3 00 91                                     ; add sp,sp,#48 (pop 3 slots)
 tpl_for_setup1:
@@ -77,6 +106,7 @@ e1 0b 40 f9                                     ; ldr x1,[sp,#16] (stop)
 e0 d7 9f 9a                                     ; cset x0,gt
 tpl_for_load_counter:
 e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
+07 00 80 d2                                     ; mov x7,#0 (int tag)
 tpl_for_incr:
 e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
 e1 03 40 f9                                     ; ldr x1,[sp] (step)

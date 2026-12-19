@@ -1,0 +1,8 @@
+def greet(name):
+    return "hi " + name
+print(greet("King"))
+print(len(greet("ab")))
+def shout(s):
+    local = s + "!"
+    return local
+print(shout("go"))

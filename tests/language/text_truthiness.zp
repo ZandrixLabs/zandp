@@ -1,0 +1,11 @@
+if "x":
+    print("nonempty")
+if "":
+    print("bad")
+else:
+    print("empty")
+print(not "")
+print(not "x")
+s = "a"
+s += "b"
+print(s)

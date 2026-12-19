@@ -1,0 +1,7 @@
+s = "hello"
+print(s)
+print(len(s))
+print(s + " world")
+t = s
+print(t)
+print(len(""))

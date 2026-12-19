@@ -49,7 +49,7 @@ a8 01 00 00                                     ; sizeofcmds = 424
 19 00 00 00 48 00 00 00                         ; LC_SEGMENT_64 __DATA, cmdsize 72
 5f 5f 44 41 54 41 00 00 00 00 00 00 00 00 00 00 ; "__DATA"
 00 00 01 00 01 00 00 00                         ; vmaddr 0x100010000
-00 00 0f 00 00 00 00 00                         ; vmsize 0xf0000
+00 20 02 01 00 00 00 00                         ; vmsize 0x1020000 (globals+heap)
 00 00 00 00 00 00 00 00                         ; fileoff 0 (filesize 0, all zero-fill)
 00 00 00 00 00 00 00 00                         ; filesize 0
 03 00 00 00                                     ; maxprot rw-
@@ -282,6 +282,10 @@ e8 @rel32:get_out_addr                          ; call get_out_addr
 c3                                              ; ret
 
 ; ---- source scanning helpers ----
+emit_align8:
+c3                                              ; ret (x86 needs no alignment pad)
+emit_align4:
+c3                                              ; ret
 cur_char:
 48 a1 00 40 09 00 01 00 00 00                   ; mov rax,[CUR]
 48 8b 0d @rip32:0x94008                          ; mov rcx,[ENDP]
@@ -701,14 +705,14 @@ resolve_var_param:
 48 8b 0d @rip32:0x94030                          ; mov rcx,[NPARAM]
 48 ff c9                                        ; dec rcx
 48 29 c1                                        ; sub rcx,rax
-48 c1 e1 03                                     ; shl rcx,3
+48 c1 e1 04                                     ; shl rcx,4 (16-byte pair slots)
 48 83 c1 10                                     ; add rcx,16 (disp)
 48 89 c8                                        ; mov rax,rcx
 b9 01 00 00 00                                  ; mov ecx,1 (type frame)
 c3                                              ; ret
 resolve_var_local:
 48 ff c0                                        ; inc rax
-48 c1 e0 03                                     ; shl rax,3
+48 c1 e0 04                                     ; shl rax,4 (16-byte pair slots)
 48 f7 d8                                        ; neg rax (disp)
 b9 01 00 00 00                                  ; mov ecx,1 (type frame)
 c3                                              ; ret
@@ -716,54 +720,101 @@ emit_load_var:
 48 8b 44 24 08                                  ; mov rax,[rsp+8] (index or disp)
 48 83 7c 24 10 00                               ; cmp qword [rsp+16],0 (type)
 74 @rel8:emit_load_global                       ; je global
-50                                              ; push rax
+50                                              ; push rax (disp)
 b0 48                                           ; mov al,0x48
 e8 @rel32:emit1                                 ; call emit1
 b0 8b                                           ; mov al,0x8b
 e8 @rel32:emit1                                 ; call emit1
-b0 45                                           ; mov al,0x45 (mov rax,[rbp+disp8])
+b0 85                                           ; mov al,0x85 (mov rax,[rbp+disp32])
+e8 @rel32:emit1                                 ; call emit1
+48 8b 04 24                                     ; mov rax,[rsp] (disp)
+e8 @rel32:emit_imm32                            ; call emit_imm32
+b0 4c                                           ; mov al,0x4c
+e8 @rel32:emit1                                 ; call emit1
+b0 8b                                           ; mov al,0x8b
+e8 @rel32:emit1                                 ; call emit1
+b0 a5                                           ; mov al,0xa5 (mov r12,[rbp+disp32])
 e8 @rel32:emit1                                 ; call emit1
 58                                              ; pop rax (disp)
-e9 @rel32:emit1                                 ; jmp emit1
+48 83 c0 08                                     ; add rax,8 (tag slot)
+e9 @rel32:emit_imm32                            ; jmp emit_imm32
 emit_load_global:
 50                                              ; push rax (index)
 b0 48                                           ; mov al,0x48
 e8 @rel32:emit1                                 ; call emit1
 b0 a1                                           ; mov al,0xa1 (mov rax,[addr64])
 e8 @rel32:emit1                                 ; call emit1
-58                                              ; pop rax
-48 c1 e0 03                                     ; shl rax,3
+48 8b 04 24                                     ; mov rax,[rsp] (index)
+48 c1 e0 04                                     ; shl rax,4 (16-byte pair slots)
 49 b8 00 00 01 00 01 00 00 00 ; mov r8,globals
 4c 01 c0 ; add rax,r8
-e9 @rel32:emit_imm64                            ; jmp emit_imm64
+e8 @rel32:emit_imm64                            ; call emit_imm64
+b0 49                                           ; mov al,0x49
+e8 @rel32:emit1                                 ; call emit1
+b0 ba                                           ; mov al,0xba (mov r10,imm64)
+e8 @rel32:emit1                                 ; call emit1
+58                                              ; pop rax (index)
+48 c1 e0 04                                     ; shl rax,4
+49 b8 08 00 01 00 01 00 00 00 ; mov r8,globals tag slot
+4c 01 c0 ; add rax,r8
+e8 @rel32:emit_imm64                            ; call emit_imm64
+b0 4d                                           ; mov al,0x4d
+e8 @rel32:emit1                                 ; call emit1
+b0 8b                                           ; mov al,0x8b
+e8 @rel32:emit1                                 ; call emit1
+b0 22                                           ; mov al,0x22 (mov r12,[r10])
+e9 @rel32:emit1                                 ; jmp emit1
 emit_store_var:
 48 83 7c 24 10 00                               ; cmp qword [rsp+16],0 (type)
 74 @rel8:emit_store_global                      ; je global
 48 8b 44 24 08                                  ; mov rax,[rsp+8] (disp)
-50                                              ; push rax
+50                                              ; push rax (disp)
 b0 48                                           ; mov al,0x48
 e8 @rel32:emit1                                 ; call emit1
 b0 89                                           ; mov al,0x89
 e8 @rel32:emit1                                 ; call emit1
-b0 45                                           ; mov al,0x45 (mov [rbp+disp8],rax)
+b0 85                                           ; mov al,0x85 (mov [rbp+disp32],rax)
+e8 @rel32:emit1                                 ; call emit1
+48 8b 04 24                                     ; mov rax,[rsp] (disp)
+e8 @rel32:emit_imm32                            ; call emit_imm32
+b0 4c                                           ; mov al,0x4c
+e8 @rel32:emit1                                 ; call emit1
+b0 89                                           ; mov al,0x89
+e8 @rel32:emit1                                 ; call emit1
+b0 a5                                           ; mov al,0xa5 (mov [rbp+disp32],r12)
 e8 @rel32:emit1                                 ; call emit1
 58                                              ; pop rax (disp)
-e8 @rel32:emit1                                 ; call emit1
+48 83 c0 08                                     ; add rax,8 (tag slot)
+e8 @rel32:emit_imm32                            ; call emit_imm32
 c3                                              ; ret
 emit_store_global:
 48 8b 44 24 08                                  ; mov rax,[rsp+8] (index)
-50                                              ; push rax
+50                                              ; push rax (index)
 b0 48                                           ; mov al,0x48
 e8 @rel32:emit1                                 ; call emit1
 b0 a3                                           ; mov al,0xa3 (mov [addr64],rax)
 e8 @rel32:emit1                                 ; call emit1
-58                                              ; pop rax
-48 c1 e0 03                                     ; shl rax,3
+48 8b 04 24                                     ; mov rax,[rsp] (index)
+48 c1 e0 04                                     ; shl rax,4 (16-byte pair slots)
 49 b8 00 00 01 00 01 00 00 00 ; mov r8,globals
 4c 01 c0 ; add rax,r8
 e8 @rel32:emit_imm64                            ; call emit_imm64
+b0 49                                           ; mov al,0x49
+e8 @rel32:emit1                                 ; call emit1
+b0 ba                                           ; mov al,0xba (mov r10,imm64)
+e8 @rel32:emit1                                 ; call emit1
+58                                              ; pop rax (index)
+48 c1 e0 04                                     ; shl rax,4
+49 b8 08 00 01 00 01 00 00 00 ; mov r8,globals tag slot
+4c 01 c0 ; add rax,r8
+e8 @rel32:emit_imm64                            ; call emit_imm64
+b0 4d                                           ; mov al,0x4d
+e8 @rel32:emit1                                 ; call emit1
+b0 89                                           ; mov al,0x89
+e8 @rel32:emit1                                 ; call emit1
+b0 22                                           ; mov al,0x22 (mov [r10],r12)
+e8 @rel32:emit1                                 ; call emit1
 c3                                              ; ret
-
 
 ; format_error: build "zandp: error: line N\n" in a buffer at
 ; 0x494100 and return rax=buffer, rcx=length. The line number is
@@ -935,25 +986,25 @@ e8 @rel32:try_keyword                           ; call try_keyword
 48 85 c0                                        ; test rax,rax
 74 @rel8:parse_or_done                          ; je done (no or)
 48 be @addr64:tpl_test_rax                      ; mov rsi,tpl_test_rax
-b9 03 00 00 00 ; mov ecx,3 (tpl_test_rax length)
+b9 0f 00 00 00 ; mov ecx,15 (tpl_test_rax length)
 e8 @rel32:emit_template                         ; call emit_template
 e8 @rel32:emit_jne_ph                           ; call emit_jne_ph (left true: skip right)
 50                                              ; push rax (true patch)
 e8 @rel32:parse_and                             ; call parse_and (right side)
 48 be @addr64:tpl_normalize                     ; mov rsi,tpl_normalize
-b9 0a 00 00 00 ; mov ecx,10 (tpl_normalize length)
+b9 1c 00 00 00 ; mov ecx,28 (tpl_normalize length)
 e8 @rel32:emit_template                         ; call emit_template (right to 1/0)
 e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph
 50                                              ; push rax (end patch)
 48 8b 44 24 08                                  ; mov rax,[rsp+8] (true patch)
 e8 @rel32:patch_here                            ; call patch_here (true lands here)
 48 be @addr64:tpl_mov_rax_1                     ; mov rsi,tpl_mov_rax_1
-b9 05 00 00 00 ; mov ecx,5 (tpl_mov_rax_1 length)
+b9 08 00 00 00 ; mov ecx,8 (tpl_mov_rax_1 length)
 e8 @rel32:emit_template                         ; call emit_template
 58                                              ; pop rax (end patch)
 e8 @rel32:patch_here                            ; call patch_here
 58                                              ; pop rax (true patch, discard)
-eb @rel8:parse_or_loop                          ; jmp loop
+e9 @rel32:parse_or_loop                          ; jmp loop
 parse_or_done:
 c3                                              ; ret
 parse_and:
@@ -965,25 +1016,25 @@ e8 @rel32:try_keyword                           ; call try_keyword
 48 85 c0                                        ; test rax,rax
 74 @rel8:parse_and_done                         ; je done (no and)
 48 be @addr64:tpl_test_rax                      ; mov rsi,tpl_test_rax
-b9 03 00 00 00 ; mov ecx,3 (tpl_test_rax length)
+b9 0f 00 00 00 ; mov ecx,15 (tpl_test_rax length)
 e8 @rel32:emit_template                         ; call emit_template
 e8 @rel32:emit_je_ph                            ; call emit_je_ph (left false: skip right)
 50                                              ; push rax (false patch)
 e8 @rel32:parse_not                             ; call parse_not (right side)
 48 be @addr64:tpl_normalize                     ; mov rsi,tpl_normalize
-b9 0a 00 00 00 ; mov ecx,10 (tpl_normalize length)
+b9 1c 00 00 00 ; mov ecx,28 (tpl_normalize length)
 e8 @rel32:emit_template                         ; call emit_template (right to 1/0)
 e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph
 50                                              ; push rax (end patch)
 48 8b 44 24 08                                  ; mov rax,[rsp+8] (false patch)
 e8 @rel32:patch_here                            ; call patch_here (false lands here)
 48 be @addr64:tpl_mov_rax_0                     ; mov rsi,tpl_mov_rax_0
-b9 02 00 00 00 ; mov ecx,2 (tpl_mov_rax_0 length)
+b9 05 00 00 00 ; mov ecx,5 (tpl_mov_rax_0 length)
 e8 @rel32:emit_template                         ; call emit_template
 58                                              ; pop rax (end patch)
 e8 @rel32:patch_here                            ; call patch_here
 58                                              ; pop rax (false patch, discard)
-eb @rel8:parse_and_loop                         ; jmp loop
+e9 @rel32:parse_and_loop                         ; jmp loop
 parse_and_done:
 c3                                              ; ret
 parse_not:
@@ -994,7 +1045,7 @@ e8 @rel32:try_keyword                           ; call try_keyword
 74 @rel8:parse_cmp                              ; je parse_cmp (no not)
 e8 @rel32:parse_not                             ; call parse_not (operand; comparisons inside)
 48 be @addr64:tpl_not                           ; mov rsi,tpl_not
-b9 0a 00 00 00 ; mov ecx,10 (tpl_not length)
+b9 1c 00 00 00 ; mov ecx,28 (tpl_not length)
 e9 @rel32:emit_template                         ; jmp emit_template
 parse_cmp:
 e8 @rel32:parse_add                             ; call parse_add
@@ -1048,27 +1099,24 @@ parse_cmp_one:
 52                                              ; push rdx
 e8 @rel32:advance                               ; call advance
 parse_cmp_rhs:
-b0 50                                           ; mov al,0x50 (push rax)
-e8 @rel32:emit1                                 ; call emit1
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push tag+word)
 e8 @rel32:parse_add                             ; call parse_add
 48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
-b9 04 00 00 00 ; mov ecx,4 (tpl_movrcx_pop length)
-e8 @rel32:emit_template                         ; call emit_template
-48 be @addr64:tpl_cmp_rax_rcx                   ; mov rsi,tpl_cmp_rax_rcx
-b9 03 00 00 00 ; mov ecx,3 (tpl_cmp_rax_rcx length)
+b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
 e8 @rel32:emit_template                         ; call emit_template
 59                                              ; pop rcx (opcode)
-b0 0f                                           ; mov al,0x0f
+51                                              ; push rcx (opcode)
+b0 41                                           ; mov al,0x41
 e8 @rel32:emit1                                 ; call emit1
-48 ba @addr64:setcc_table                       ; mov rdx,setcc_table
-48 0f b6 04 0a                                  ; movzx rax,byte [rdx+rcx]
+b0 b8                                           ; mov al,0xb8 (mov r8d,imm32)
 e8 @rel32:emit1                                 ; call emit1
-b0 c0                                           ; mov al,0xc0
-e8 @rel32:emit1                                 ; call emit1
-48 be @addr64:tpl_movzx                         ; mov rsi,tpl_movzx
-b9 04 00 00 00 ; mov ecx,4 (tpl_movzx length)
-e8 @rel32:emit_template                         ; call emit_template
-e9 @rel32:parse_cmp_loop                       ; jmp loop
+58                                              ; pop rax (opcode)
+e8 @rel32:emit_imm32                            ; call emit_imm32
+48 b8 @genaddr64:runtime_cmp                    ; mov rax,runtime_cmp in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to
+e9 @rel32:parse_cmp_loop                        ; jmp loop
 parse_add:
 e8 @rel32:parse_mul                             ; call parse_mul
 parse_add_loop:
@@ -1082,24 +1130,26 @@ c3                                              ; ret
 parse_add_op:
 50                                              ; push rax (operator)
 e8 @rel32:advance                               ; call advance
-b0 50                                           ; mov al,0x50
-e8 @rel32:emit1                                 ; call emit1
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push tag+word)
 e8 @rel32:parse_mul                             ; call parse_mul
 48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
-b9 04 00 00 00 ; mov ecx,4 (tpl_movrcx_pop length)
+b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
 e8 @rel32:emit_template                         ; call emit_template
 59                                              ; pop rcx (operator)
 80 f9 2b                                        ; cmp cl,'+'
 74 @rel8:parse_add_plus                         ; je plus
+48 b8 @genaddr64:runtime_check_int2             ; mov rax,check both tags int
+e8 @rel32:emit_call_to                          ; call emit_call_to
 48 be @addr64:tpl_sub                           ; mov rsi,tpl_sub
 b9 03 00 00 00 ; mov ecx,3 (tpl_sub length)
 e8 @rel32:emit_template                         ; call emit_template
-eb @rel8:parse_add_loop                         ; jmp loop
+e9 @rel32:parse_add_loop                         ; jmp loop
 parse_add_plus:
-48 be @addr64:tpl_add                           ; mov rsi,tpl_add
-b9 03 00 00 00 ; mov ecx,3 (tpl_add length)
-e8 @rel32:emit_template                         ; call emit_template
-eb @rel8:parse_add_loop                         ; jmp loop
+48 b8 @genaddr64:runtime_add                    ; mov rax,runtime_add in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to
+e9 @rel32:parse_add_loop                         ; jmp loop
 parse_mul:
 e8 @rel32:parse_unary                           ; call parse_unary
 parse_mul_loop:
@@ -1115,16 +1165,19 @@ c3                                              ; ret
 parse_mul_op:
 50                                              ; push rax (operator)
 e8 @rel32:advance                               ; call advance
-b0 50                                           ; mov al,0x50
-e8 @rel32:emit1                                 ; call emit1
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push tag+word)
 e8 @rel32:parse_unary                           ; call parse_unary
 48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
-b9 04 00 00 00 ; mov ecx,4 (tpl_movrcx_pop length)
+b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
 e8 @rel32:emit_template                         ; call emit_template
 59                                              ; pop rcx (operator)
 80 f9 2a                                        ; cmp cl,'*'
 74 @rel8:parse_mul_star                         ; je star
 51                                              ; push rcx (operator / or %)
+48 b8 @genaddr64:runtime_check_int2             ; mov rax,check both tags int
+e8 @rel32:emit_call_to                          ; call emit_call_to
 48 be @addr64:tpl_div1                          ; mov rsi,tpl_div1
 b9 05 00 00 00 ; mov ecx,5 (tpl_div1 length)
 e8 @rel32:emit_template                         ; call emit_template
@@ -1141,6 +1194,8 @@ b9 03 00 00 00 ; mov ecx,3 (tpl_mov_rax_rdx length)
 e8 @rel32:emit_template                         ; call emit_template
 e9 @rel32:parse_mul_loop                         ; jmp loop
 parse_mul_star:
+48 b8 @genaddr64:runtime_check_int2             ; mov rax,check both tags int
+e8 @rel32:emit_call_to                          ; call emit_call_to
 48 be @addr64:tpl_imul                          ; mov rsi,tpl_imul
 b9 04 00 00 00 ; mov ecx,4 (tpl_imul length)
 e8 @rel32:emit_template                         ; call emit_template
@@ -1156,6 +1211,8 @@ e9 @rel32:parse_primary                         ; jmp parse_primary
 parse_unary_neg:
 e8 @rel32:advance                               ; call advance
 e8 @rel32:parse_unary                           ; call parse_unary
+48 b8 @genaddr64:runtime_check_int1             ; mov rax,check tag int
+e8 @rel32:emit_call_to                          ; call emit_call_to
 48 be @addr64:tpl_neg                           ; mov rsi,tpl_neg
 b9 03 00 00 00 ; mov ecx,3 (tpl_neg length)
 e9 @rel32:emit_template                         ; jmp emit_template
@@ -1163,6 +1220,28 @@ parse_unary_plus:
 e8 @rel32:advance                               ; call advance
 e9 @rel32:parse_unary                           ; jmp parse_unary
 parse_primary:
+e8 @rel32:parse_primary_atom                    ; call parse_primary_atom
+parse_primary_index_loop:
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+3c 5b                                           ; cmp al,'['
+75 @rel8:parse_primary_done                     ; jne done (no index)
+e8 @rel32:advance                               ; call advance (past '[')
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push object pair)
+e8 @rel32:parse_expr                            ; call parse_expr (index)
+b0 5d                                           ; mov al,']'
+e8 @rel32:expect_char                           ; call expect_char
+48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
+b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
+e8 @rel32:emit_template                         ; call emit_template (rax=object, rcx=index)
+48 b8 @genaddr64:runtime_index                  ; mov rax,runtime_index in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to
+eb @rel8:parse_primary_index_loop               ; jmp loop (chained indexing)
+parse_primary_done:
+c3                                              ; ret
+parse_primary_atom:
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
 50                                              ; push rax (char)
@@ -1172,6 +1251,9 @@ e8 @rel32:is_digit                              ; call is_digit
 48 8b 04 24                                     ; mov rax,[rsp]
 3c 28                                           ; cmp al,'('
 74 @rel8:parse_primary_paren                    ; je paren
+48 8b 04 24                                     ; mov rax,[rsp]
+3c 22                                           ; cmp al,'"'
+0f 84 @rel32:parse_primary_string                   ; je text literal
 48 8b 04 24                                     ; mov rax,[rsp]
 e8 @rel32:is_alpha                              ; call is_alpha
 48 85 c0                                        ; test rax,rax
@@ -1200,7 +1282,11 @@ e8 @rel32:emit1                                 ; call emit1
 b0 b8                                           ; mov al,0xb8 (mov rax,imm64)
 e8 @rel32:emit1                                 ; call emit1
 48 89 d8                                        ; mov rax,rbx
-e9 @rel32:emit_imm64                            ; jmp emit_imm64
+e8 @rel32:emit_imm64                            ; call emit_imm64
+48 be @addr64:tpl_tag_int                       ; mov rsi,tpl_tag_int
+b9 03 00 00 00 ; mov ecx,3 (tpl_tag_int length)
+e8 @rel32:emit_template                         ; call emit_template
+c3                                              ; ret
 parse_primary_paren:
 58                                              ; pop rax
 e8 @rel32:advance                               ; call advance
@@ -1221,58 +1307,129 @@ e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:parse_primary_false                ; jne False literal (value 0)
 e8 @rel32:check_reserved                        ; call check_reserved (and/or/not are not variables)
+48 be @addr64:kw_len                            ; mov rsi,kw_len
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+75 @rel8:parse_builtin_len                      ; jne maybe len(
+48 be @addr64:kw_ord                            ; mov rsi,kw_ord
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+75 @rel8:parse_builtin_ord                      ; jne maybe ord(
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
 3c 28                                           ; cmp al,'('
 0f 84 @rel32:parse_call                         ; je parse_call
-48 83 3d @rip32:0x94037 00                       ; cmp qword [INFUNC],0
-74 @rel8:parse_primary_global                   ; je global
-e8 @rel32:search_params                         ; call search_params
-48 83 f8 ff                                     ; cmp rax,-1
-75 @rel8:parse_primary_param                    ; jne param
-e8 @rel32:search_locals                         ; call search_locals
-48 83 f8 ff                                     ; cmp rax,-1
-75 @rel8:parse_primary_local                    ; jne local
-parse_primary_global:
-e8 @rel32:find_or_add_global                    ; call find_or_add_global
-50                                              ; push rax (index)
+e8 @rel32:resolve_read_var                      ; call resolve_read_var
+51                                              ; push rcx (type)
+50                                              ; push rax (index or disp)
+e8 @rel32:emit_load_var                         ; call emit_load_var (pair)
+48 83 c4 10                                     ; add rsp,16
+c3                                              ; ret
+parse_builtin_len:
+48 b8 @genaddr64:runtime_len                    ; mov rax,runtime_len in generated
+eb @rel8:parse_builtin_common                   ; jmp common
+parse_builtin_ord:
+48 b8 @genaddr64:runtime_ord                    ; mov rax,runtime_ord in generated
+parse_builtin_common:
+50                                              ; push rax (runtime address)
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+3c 28                                           ; cmp al,'('
+75 @rel8:parse_builtin_var                      ; jne variable named len/ord
+e8 @rel32:advance                               ; call advance (past '(')
+e8 @rel32:parse_expr                            ; call parse_expr (argument)
+b0 29                                           ; mov al,')'
+e8 @rel32:expect_char                           ; call expect_char
+58                                              ; pop rax (runtime address)
+e9 @rel32:emit_call_to                          ; jmp emit_call_to
+parse_builtin_var:
+58                                              ; pop rax (runtime address, discard)
+e8 @rel32:resolve_read_var                      ; call resolve_read_var
+51                                              ; push rcx (type)
+50                                              ; push rax (index or disp)
+e8 @rel32:emit_load_var                         ; call emit_load_var (pair)
+48 83 c4 10                                     ; add rsp,16
+c3                                              ; ret
+parse_primary_string:
+58                                              ; pop rax (opening quote char)
+e8 @rel32:advance                               ; call advance (past quote)
+e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph (skip object)
+50                                              ; push rax (jmp patch)
+e8 @rel32:emit_align8                          ; call emit_align8 (object alignment)
+e8 @rel32:get_out_addr                          ; call get_out_addr
+50                                              ; push rax (object address)
+48 a1 10 40 09 00 01 00 00 00                   ; mov rax,[OUTP]
+50                                              ; push rax (length field position)
+31 c0                                           ; xor eax,eax
+e8 @rel32:emit_imm64                            ; call emit_imm64 (length placeholder)
+48 a1 00 40 09 00 01 00 00 00                   ; mov rax,[CUR]
+48 89 c3                                        ; mov rbx,rax
+parse_string_loop:
+48 3b 1d @rip32:0x94008                          ; cmp rbx,[ENDP]
+0f 83 @rel32:error                              ; jae error (unterminated)
+48 0f b6 03                                     ; movzx rax,byte [rbx]
+3c 22                                           ; cmp al,'"'
+74 @rel8:parse_string_done                      ; je done
+3c 0a                                           ; cmp al,10
+0f 84 @rel32:error                              ; je error
+3c 5c                                           ; cmp al,92 (backslash)
+74 @rel8:parse_string_escape                    ; je escape
+e8 @rel32:emit1                                 ; call emit1
+48 ff c3                                        ; inc rbx
+eb @rel8:parse_string_loop                      ; jmp loop
+parse_string_escape:
+48 ff c3                                        ; inc rbx
+48 3b 1d @rip32:0x94008                          ; cmp rbx,[ENDP]
+0f 83 @rel32:error                              ; jae error
+48 0f b6 03                                     ; movzx rax,byte [rbx]
+3c 6e                                           ; cmp al,'n'
+74 @rel8:parse_string_esc_n                     ; je newline
+3c 74                                           ; cmp al,'t'
+74 @rel8:parse_string_esc_t                     ; je tab
+3c 5c                                           ; cmp al,92
+74 @rel8:parse_string_esc_emit                  ; je emit as-is
+3c 22                                           ; cmp al,'"'
+74 @rel8:parse_string_esc_emit                  ; je emit as-is
+e9 @rel32:error                                 ; jmp error (bad escape)
+parse_string_esc_n:
+b0 0a                                           ; mov al,10
+eb @rel8:parse_string_esc_emit                  ; jmp emit
+parse_string_esc_t:
+b0 09                                           ; mov al,9
+parse_string_esc_emit:
+e8 @rel32:emit1                                 ; call emit1
+48 ff c3                                        ; inc rbx
+eb @rel8:parse_string_loop                      ; jmp loop
+parse_string_done:
+48 ff c3                                        ; inc rbx (past closing quote)
+48 89 d8                                        ; mov rax,rbx
+48 a3 00 40 09 00 01 00 00 00                   ; mov [CUR],rax
+31 c0                                           ; xor eax,eax
+e8 @rel32:emit1                                 ; call emit1 (zero terminator)
+e8 @rel32:get_out_addr                          ; call get_out_addr
+48 2b 44 24 08                                  ; sub rax,[rsp+8] (object size)
+48 83 e8 09                                     ; sub rax,9 (length field + terminator)
+48 8b 0c 24                                     ; mov rcx,[rsp] (length field position)
+48 89 01                                        ; mov [rcx],rax (patch length)
+58                                              ; pop rax (length field, discard)
+e8 @rel32:emit_align4                          ; call emit_align4 (code alignment)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (jmp patch)
+e8 @rel32:patch_here                            ; call patch_here
+58                                              ; pop rax (object address)
+48 83 c4 08                                     ; add rsp,8 (jmp patch, discard)
+50                                              ; push rax (object address)
 b0 48                                           ; mov al,0x48
 e8 @rel32:emit1                                 ; call emit1
-b0 a1                                           ; mov al,0xa1 (mov rax,[addr64])
+b0 b8                                           ; mov al,0xb8 (mov rax,imm64)
 e8 @rel32:emit1                                 ; call emit1
-58                                              ; pop rax
-48 c1 e0 03                                     ; shl rax,3
-49 b8 00 00 01 00 01 00 00 00 ; mov r8,globals
-4c 01 c0 ; add rax,r8
-e9 @rel32:emit_imm64                            ; jmp emit_imm64
-parse_primary_param:
-48 8b 0d @rip32:0x94030                          ; mov rcx,[NPARAM]
-48 ff c9                                        ; dec rcx
-48 29 c1                                        ; sub rcx,rax
-48 c1 e1 03                                     ; shl rcx,3
-48 83 c1 10                                     ; add rcx,16 (disp)
-51                                              ; push rcx
-b0 48                                           ; mov al,0x48
-e8 @rel32:emit1                                 ; call emit1
-b0 8b                                           ; mov al,0x8b
-e8 @rel32:emit1                                 ; call emit1
-b0 45                                           ; mov al,0x45 (mov rax,[rbp+disp8])
-e8 @rel32:emit1                                 ; call emit1
-58                                              ; pop rax (disp)
-e9 @rel32:emit1                                 ; jmp emit1
-parse_primary_local:
-48 ff c0                                        ; inc rax
-48 c1 e0 03                                     ; shl rax,3
-48 f7 d8                                        ; neg rax (disp)
-50                                              ; push rax
-b0 48                                           ; mov al,0x48
-e8 @rel32:emit1                                 ; call emit1
-b0 8b                                           ; mov al,0x8b
-e8 @rel32:emit1                                 ; call emit1
-b0 45                                           ; mov al,0x45
-e8 @rel32:emit1                                 ; call emit1
-58                                              ; pop rax
-e9 @rel32:emit1                                 ; jmp emit1
+58                                              ; pop rax (object address)
+e8 @rel32:emit_imm64                            ; call emit_imm64
+48 be @addr64:tpl_tag_text                      ; mov rsi,tpl_tag_text
+b9 06 00 00 00 ; mov ecx,6 (tpl_tag_text length)
+e8 @rel32:emit_template                         ; call emit_template
+c3                                              ; ret
 parse_call:
 48 be 00 10 09 00 01 00 00 00                   ; mov rsi,0x491000 (FUNCS)
 48 8b 0d @rip32:0x94020                          ; mov rcx,[NFUNC]
@@ -1295,8 +1452,9 @@ e8 @rel32:cur_char                              ; call cur_char
 74 @rel8:parse_call_close                       ; je close
 parse_call_args:
 e8 @rel32:parse_expr                            ; call parse_expr
-b0 50                                           ; mov al,0x50 (push rax)
-e8 @rel32:emit1                                 ; call emit1
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push tag+word)
 48 ff 04 24                                     ; inc qword [rsp] (argc)
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
@@ -1321,16 +1479,16 @@ e8 @rel32:emit_call_to                          ; call emit_call_to
 48 8b 04 24                                     ; mov rax,[rsp]
 48 85 c0                                        ; test rax,rax
 74 @rel8:parse_call_done                        ; je done
-48 c1 e0 03                                     ; shl rax,3
+48 c1 e0 04                                     ; shl rax,4 (argc pair slots)
 50                                              ; push rax
 b0 48                                           ; mov al,0x48
 e8 @rel32:emit1                                 ; call emit1
-b0 83                                           ; mov al,0x83
+b0 81                                           ; mov al,0x81
 e8 @rel32:emit1                                 ; call emit1
-b0 c4                                           ; mov al,0xc4 (add rsp,imm8)
+b0 c4                                           ; mov al,0xc4 (add rsp,imm32)
 e8 @rel32:emit1                                 ; call emit1
 58                                              ; pop rax
-e8 @rel32:emit1                                 ; call emit1
+e8 @rel32:emit_imm32                            ; call emit_imm32
 parse_call_done:
 58                                              ; pop rax
 58                                              ; pop rax
@@ -1340,11 +1498,11 @@ c3                                              ; ret
 ; and they combine with comparisons and and/or/not like any integer.
 parse_primary_true:
 48 be @addr64:tpl_mov_rax_1                     ; mov rsi,tpl_mov_rax_1
-b9 05 00 00 00 ; mov ecx,5 (tpl_mov_rax_1 length)
+b9 08 00 00 00 ; mov ecx,8 (tpl_mov_rax_1 length)
 e9 @rel32:emit_template                         ; jmp emit_template
 parse_primary_false:
 48 be @addr64:tpl_mov_rax_0                     ; mov rsi,tpl_mov_rax_0
-b9 02 00 00 00 ; mov ecx,2 (tpl_mov_rax_0 length)
+b9 05 00 00 00 ; mov ecx,5 (tpl_mov_rax_0 length)
 e9 @rel32:emit_template                         ; jmp emit_template
 
 ; ---- blocks and statements ----
@@ -1538,14 +1696,15 @@ e8 @rel32:resolve_read_var                      ; call resolve_read_var
 51                                              ; push rcx (type)
 50                                              ; push rax (index or disp)
 e8 @rel32:emit_load_var                         ; call emit_load_var (old value)
-b0 50                                           ; mov al,0x50 (push rax)
-e8 @rel32:emit1                                 ; call emit1
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push tag+word)
 e8 @rel32:advance                               ; call advance (past operator)
 e8 @rel32:advance                               ; call advance (past '=')
 e8 @rel32:parse_expr                            ; call parse_expr (right side)
 e8 @rel32:end_of_line                           ; call end_of_line
 48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
-b9 04 00 00 00 ; mov ecx,4 (tpl_movrcx_pop length)
+b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
 e8 @rel32:emit_template                         ; call emit_template (rax=old, rcx=right)
 48 8b 44 24 10                                  ; mov rax,[rsp+16] (operator)
 3c 2b                                           ; cmp al,'+'
@@ -1554,6 +1713,8 @@ e8 @rel32:emit_template                         ; call emit_template (rax=old, r
 0f 84 @rel32:stmt_aug_minus                         ; je -=
 3c 2a                                           ; cmp al,'*'
 0f 84 @rel32:stmt_aug_star                          ; je *=
+48 b8 @genaddr64:runtime_check_int2             ; mov rax,check both tags int
+e8 @rel32:emit_call_to                          ; call emit_call_to
 48 be @addr64:tpl_div1                          ; mov rsi,tpl_div1
 b9 05 00 00 00 ; mov ecx,5 (tpl_div1 length)
 e8 @rel32:emit_template                         ; call emit_template
@@ -1570,16 +1731,19 @@ b9 03 00 00 00 ; mov ecx,3 (tpl_mov_rax_rdx length)
 e8 @rel32:emit_template                         ; call emit_template (remainder)
 e9 @rel32:stmt_aug_store                         ; jmp store
 stmt_aug_plus:
-48 be @addr64:tpl_add                           ; mov rsi,tpl_add
-b9 03 00 00 00 ; mov ecx,3 (tpl_add length)
-e8 @rel32:emit_template                         ; call emit_template
+48 b8 @genaddr64:runtime_add                    ; mov rax,runtime_add in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to
 e9 @rel32:stmt_aug_store                         ; jmp store
 stmt_aug_minus:
+48 b8 @genaddr64:runtime_check_int2             ; mov rax,check both tags int
+e8 @rel32:emit_call_to                          ; call emit_call_to
 48 be @addr64:tpl_sub                           ; mov rsi,tpl_sub
 b9 03 00 00 00 ; mov ecx,3 (tpl_sub length)
 e8 @rel32:emit_template                         ; call emit_template
 e9 @rel32:stmt_aug_store                         ; jmp store
 stmt_aug_star:
+48 b8 @genaddr64:runtime_check_int2             ; mov rax,check both tags int
+e8 @rel32:emit_call_to                          ; call emit_call_to
 48 be @addr64:tpl_imul                          ; mov rsi,tpl_imul
 b9 04 00 00 00 ; mov ecx,4 (tpl_imul length)
 e8 @rel32:emit_template                         ; call emit_template
@@ -1606,7 +1770,7 @@ e8 @rel32:search_locals                         ; call search_locals
 e8 @rel32:add_local                             ; call add_local
 stmt_assign_local:
 48 ff c0                                        ; inc rax
-48 c1 e0 03                                     ; shl rax,3
+48 c1 e0 04                                     ; shl rax,4
 48 f7 d8                                        ; neg rax (disp)
 6a 01                                           ; push 1 (type local/param)
 50                                              ; push rax (disp)
@@ -1615,7 +1779,7 @@ stmt_assign_param:
 48 8b 0d @rip32:0x94030                          ; mov rcx,[NPARAM]
 48 ff c9                                        ; dec rcx
 48 29 c1                                        ; sub rcx,rax
-48 c1 e1 03                                     ; shl rcx,3
+48 c1 e1 04                                     ; shl rcx,4
 48 83 c1 10                                     ; add rcx,16 (disp)
 6a 01                                           ; push 1
 51                                              ; push rcx
@@ -1628,31 +1792,9 @@ stmt_assign_rhs:
 e8 @rel32:advance                               ; call advance (past '=')
 e8 @rel32:parse_expr                            ; call parse_expr
 e8 @rel32:end_of_line                           ; call end_of_line
-58                                              ; pop rax (disp or index)
-59                                              ; pop rcx (type)
-48 85 c9                                        ; test rcx,rcx
-74 @rel8:stmt_store_global                      ; je global store
-50                                              ; push rax
-b0 48                                           ; mov al,0x48
-e8 @rel32:emit1                                 ; call emit1
-b0 89                                           ; mov al,0x89
-e8 @rel32:emit1                                 ; call emit1
-b0 45                                           ; mov al,0x45 (mov [rbp+disp8],rax)
-e8 @rel32:emit1                                 ; call emit1
-58                                              ; pop rax (disp)
-e8 @rel32:emit1                                 ; call emit1
-e9 @rel32:stmt_done                              ; jmp done
-stmt_store_global:
-50                                              ; push rax
-b0 48                                           ; mov al,0x48
-e8 @rel32:emit1                                 ; call emit1
-b0 a3                                           ; mov al,0xa3 (mov [addr64],rax)
-e8 @rel32:emit1                                 ; call emit1
-58                                              ; pop rax
-48 c1 e0 03                                     ; shl rax,3
-49 b8 00 00 01 00 01 00 00 00 ; mov r8,globals
-4c 01 c0 ; add rax,r8
-e8 @rel32:emit_imm64                            ; call emit_imm64
+e8 @rel32:emit_store_var                        ; call emit_store_var (pair)
+48 83 c4 10                                     ; add rsp,16 (disp, type)
+e9 @rel32:stmt_done                             ; jmp done
 stmt_done:
 58                                              ; pop rax (indent)
 c3                                              ; ret
@@ -1667,7 +1809,7 @@ b0 3a                                           ; mov al,':'
 e8 @rel32:expect_char                           ; call expect_char
 e8 @rel32:end_of_line                           ; call end_of_line
 48 be @addr64:tpl_test_rax                      ; mov rsi,tpl_test_rax
-b9 03 00 00 00 ; mov ecx,3 (tpl_test_rax length)
+b9 0f 00 00 00 ; mov ecx,15 (tpl_test_rax length)
 e8 @rel32:emit_template                         ; call emit_template
 e8 @rel32:emit_je_ph                            ; call emit_je_ph
 50                                              ; push rax (patch)
@@ -1714,7 +1856,7 @@ b0 3a                                           ; mov al,':'
 e8 @rel32:expect_char                           ; call expect_char
 e8 @rel32:end_of_line                           ; call end_of_line
 48 be @addr64:tpl_test_rax                      ; mov rsi,tpl_test_rax
-b9 03 00 00 00 ; mov ecx,3 (tpl_test_rax length)
+b9 0f 00 00 00 ; mov ecx,15 (tpl_test_rax length)
 e8 @rel32:emit_template                         ; call emit_template
 e8 @rel32:emit_je_ph                            ; call emit_je_ph
 50                                              ; push rax (end patch)
@@ -1825,7 +1967,7 @@ stmt_for_setup2:
 48 83 3c 24 02                                  ; cmp qword [rsp],2
 75 @rel8:stmt_for_top                           ; jne three arguments, stack ready
 48 be @addr64:tpl_mov_rax_1                     ; mov rsi,tpl_mov_rax_1
-b9 05 00 00 00 ; mov ecx,5 (tpl_mov_rax_1 length)
+b9 08 00 00 00 ; mov ecx,8 (tpl_mov_rax_1 length)
 e8 @rel32:emit_template                         ; call emit_template (step 1)
 b0 50                                           ; mov al,0x50 (push rax)
 e8 @rel32:emit1                                 ; call emit1
@@ -1836,12 +1978,12 @@ e8 @rel32:get_out_addr                          ; call get_out_addr
 b9 31 00 00 00 ; mov ecx,49 (tpl_for_cond length)
 e8 @rel32:emit_template                         ; call emit_template (counter vs stop)
 48 be @addr64:tpl_test_rax                      ; mov rsi,tpl_test_rax
-b9 03 00 00 00 ; mov ecx,3 (tpl_test_rax length)
+b9 0f 00 00 00 ; mov ecx,15 (tpl_test_rax length)
 e8 @rel32:emit_template                         ; call emit_template
 e8 @rel32:emit_je_ph                            ; call emit_je_ph (range exhausted)
 50                                              ; push rax (end patch)
 48 be @addr64:tpl_for_load_counter              ; mov rsi,tpl_for_load_counter
-b9 05 00 00 00 ; mov ecx,5 (tpl_for_load_counter length)
+b9 08 00 00 00 ; mov ecx,8 (tpl_for_load_counter length)
 e8 @rel32:emit_template                         ; call emit_template (rax = counter)
 48 8b 44 24 20                                  ; mov rax,[rsp+32] (type)
 50                                              ; push rax
@@ -1880,90 +2022,13 @@ e9 @rel32:stmt_done                              ; jmp done
 stmt_print:
 b0 28                                           ; mov al,'('
 e8 @rel32:expect_char                           ; call expect_char
-e8 @rel32:skip_spaces                           ; call skip_spaces
-e8 @rel32:cur_char                              ; call cur_char
-3c 22                                           ; cmp al,'"'
-74 @rel8:stmt_print_string                      ; je string
 e8 @rel32:parse_expr                            ; call parse_expr
 b0 29                                           ; mov al,')'
 e8 @rel32:expect_char                           ; call expect_char
 e8 @rel32:end_of_line                           ; call end_of_line
-48 b8 @genaddr64:runtime_print_int              ; mov rax,print_int in generated
+48 b8 @genaddr64:runtime_print_value            ; mov rax,print_value in generated
 e8 @rel32:emit_call_to                          ; call emit_call_to
-e9 @rel32:stmt_done                              ; jmp done
-stmt_print_string:
-e8 @rel32:advance                               ; call advance (past quote)
-e8 @rel32:get_out_addr                          ; call get_out_addr
-48 83 c0 05                                     ; add rax,5 (data after jmp)
-50                                              ; push rax (data address)
-e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph
-50                                              ; push rax (patch)
-48 a1 00 40 09 00 01 00 00 00                   ; mov rax,[CUR]
-48 89 c3                                        ; mov rbx,rax
-stmt_print_str_loop:
-48 3b 1d @rip32:0x94008                          ; cmp rbx,[ENDP]
-0f 83 @rel32:error                              ; jae error (unterminated)
-48 0f b6 03                                     ; movzx rax,byte [rbx]
-3c 22                                           ; cmp al,'"'
-74 @rel8:stmt_print_str_done                    ; je done
-3c 0a                                           ; cmp al,10
-0f 84 @rel32:error                              ; je error
-3c 5c                                           ; cmp al,92 (backslash)
-74 @rel8:stmt_print_escape                      ; je escape
-e8 @rel32:emit1                                 ; call emit1
-48 ff c3                                        ; inc rbx
-eb @rel8:stmt_print_str_loop                    ; jmp loop
-stmt_print_escape:
-48 ff c3                                        ; inc rbx
-48 3b 1d @rip32:0x94008                          ; cmp rbx,[ENDP]
-0f 83 @rel32:error                              ; jae error
-48 0f b6 03                                     ; movzx rax,byte [rbx]
-3c 6e                                           ; cmp al,'n'
-74 @rel8:stmt_print_esc_n                       ; je newline
-3c 74                                           ; cmp al,'t'
-74 @rel8:stmt_print_esc_t                       ; je tab
-3c 5c                                           ; cmp al,92
-74 @rel8:stmt_print_esc_emit                    ; je emit as-is
-3c 22                                           ; cmp al,'"'
-74 @rel8:stmt_print_esc_emit                    ; je emit as-is
-e9 @rel32:error                                 ; jmp error (bad escape)
-stmt_print_esc_n:
-b0 0a                                           ; mov al,10
-eb @rel8:stmt_print_esc_emit                    ; jmp emit
-stmt_print_esc_t:
-b0 09                                           ; mov al,9
-stmt_print_esc_emit:
-e8 @rel32:emit1                                 ; call emit1
-48 ff c3                                        ; inc rbx
-eb @rel8:stmt_print_str_loop                    ; jmp loop
-stmt_print_str_done:
-48 ff c3                                        ; inc rbx (past closing quote)
-48 89 d8                                        ; mov rax,rbx
-48 a3 00 40 09 00 01 00 00 00                   ; mov [CUR],rax
-b0 0a                                           ; mov al,10
-e8 @rel32:emit1                                 ; call emit1
-58                                              ; pop rax (patch)
-e8 @rel32:patch_here                            ; call patch_here
-e8 @rel32:get_out_addr                          ; call get_out_addr
-48 2b 04 24                                     ; sub rax,[rsp] (length incl newline)
-50                                              ; push rax (length)
-b0 48                                           ; mov al,0x48
-e8 @rel32:emit1                                 ; call emit1
-b0 be                                           ; mov al,0xbe (mov rsi,imm64)
-e8 @rel32:emit1                                 ; call emit1
-48 8b 44 24 08                                  ; mov rax,[rsp+8] (data address)
-e8 @rel32:emit_imm64                            ; call emit_imm64
-b0 ba                                           ; mov al,0xba (mov edx,imm32)
-e8 @rel32:emit1                                 ; call emit1
-58                                              ; pop rax (length)
-e8 @rel32:emit_imm32                            ; call emit_imm32
-58                                              ; pop rax (data address, discard)
-48 b8 @genaddr64:runtime_print_str              ; mov rax,print_str in generated
-e8 @rel32:emit_call_to                          ; call emit_call_to
-b0 29                                           ; mov al,')'
-e8 @rel32:expect_char                           ; call expect_char
-e8 @rel32:end_of_line                           ; call end_of_line
-e9 @rel32:stmt_done                              ; jmp done
+e9 @rel32:stmt_done                             ; jmp done
 stmt_def:
 48 83 3d @rip32:0x94037 00                       ; cmp qword [INFUNC],0
 0f 85 @rel32:error                              ; jne error (nested def)
@@ -2048,7 +2113,7 @@ e8 @rel32:emit_template                         ; call emit_template
 b8 04 00 00 00                                  ; mov eax,4
 e8 @rel32:parse_block                           ; call parse_block
 48 be @addr64:tpl_ret0                          ; mov rsi,tpl_ret0
-b9 07 00 00 00 ; mov ecx,7 (tpl_ret0 length)
+b9 0a 00 00 00 ; mov ecx,10 (tpl_ret0 length)
 e8 @rel32:emit_template                         ; call emit_template
 31 c0                                           ; xor eax,eax
 48 a3 38 40 09 00 01 00 00 00                   ; mov [INFUNC],rax
@@ -2090,6 +2155,10 @@ kw_in:
 69 6e                                           ; "in"
 kw_range:
 72 61 6e 67 65                                  ; "range"
+kw_len:
+6c 65 6e                                        ; "len"
+kw_ord:
+6f 72 64                                        ; "ord"
 msg_error:
 7a 61 6e 64 70 3a 20 65 72 72 6f 72 3a 20 6c 69 ; "zandp: error: li"
 6e 65 20                                        ; "ne "
@@ -2102,11 +2171,11 @@ tpl_prologue:
 tpl_epilogue:
 48 89 ec 5d c3                                  ; mov rsp,rbp; pop rbp; ret
 tpl_ret0:
-31 c0 48 89 ec 5d c3                            ; xor eax,eax; epilogue
+31 c0 45 31 e4 48 89 ec 5d c3                   ; xor eax,eax; xor r12d,r12d; epilogue
 tpl_test_rax:
-48 85 c0                                        ; test rax,rax
+49 83 fc 01 75 06 48 83 38 00 eb 03 48 85 c0    ; cmp r12,1; jne int; cmp qword [rax],0; jmp done; test rax,rax
 tpl_movrcx_pop:
-48 89 c1 58                                     ; mov rcx,rax; pop rax
+48 89 c1 4d 89 e5 58 41 5c                      ; mov rcx,rax; mov r13,r12; pop rax; pop r12
 tpl_cmp_rax_rcx:
 48 39 c8                                        ; cmp rax,rcx
 tpl_movzx:
@@ -2126,13 +2195,21 @@ tpl_div1:
 tpl_div2:
 48 99 48 f7 f9                                  ; cqo; idiv rcx
 tpl_normalize:
-48 85 c0 0f 95 c0 48 0f b6 c0                   ; test rax,rax; setne al; movzx rax,al
+49 83 fc 01 75 09 48 83 38 00 0f 95 c0 eb 06    ; cmp r12,1; jne int; cmp qword [rax],0; setne al; jmp done
+48 85 c0 0f 95 c0 48 0f b6 c0 45 31 e4          ; int: test rax,rax; setne al; movzx rax,al; xor r12d,r12d
 tpl_not:
-48 85 c0 0f 94 c0 48 0f b6 c0                   ; test rax,rax; sete al; movzx rax,al
+49 83 fc 01 75 09 48 83 38 00 0f 94 c0 eb 06    ; cmp r12,1; jne int; cmp qword [rax],0; sete al; jmp done
+48 85 c0 0f 94 c0 48 0f b6 c0 45 31 e4          ; int: test rax,rax; sete al; movzx rax,al; xor r12d,r12d
 tpl_mov_rax_0:
-31 c0                                           ; xor eax,eax
+31 c0 45 31 e4                                  ; xor eax,eax; xor r12d,r12d
 tpl_mov_rax_1:
-b8 01 00 00 00                                  ; mov eax,1
+b8 01 00 00 00 45 31 e4                         ; mov eax,1; xor r12d,r12d
+tpl_push_pair:
+41 54 50                                        ; push r12; push rax
+tpl_tag_int:
+45 31 e4                                        ; xor r12d,r12d
+tpl_tag_text:
+41 bc 01 00 00 00                               ; mov r12d,1
 tpl_pop_loop:
 48 83 c4 18                                     ; add rsp,24 (pop for counter/stop/step)
 tpl_for_setup1:
@@ -2154,7 +2231,7 @@ eb 11                                           ; jmp done
 0f 9f c0                                        ; setg al
 48 0f b6 c0                                     ; movzx rax,al
 tpl_for_load_counter:
-48 8b 44 24 10                                  ; mov rax,[rsp+16] (counter)
+48 8b 44 24 10 45 31 e4                         ; mov rax,[rsp+16] (counter); xor r12d,r12d
 tpl_for_incr:
 48 8b 44 24 10                                  ; mov rax,[rsp+16] (counter)
 48 03 04 24                                     ; add rax,[rsp] (step)
@@ -2212,6 +2289,291 @@ ba 18 00 00 00                                  ; mov edx,24
 b8 01 00 00 02                                  ; mov eax,0x2000001 (exit)
 bf 01 00 00 00                                  ; mov edi,1
 0f 05                                           ; syscall
+runtime_print_value:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+74 @rel8:rt_pv_text                             ; je text
+e9 @rel32:runtime_print_int                     ; jmp print_int
+rt_pv_text:
+48 89 c6                                        ; mov rsi,rax (object)
+48 8b 16                                        ; mov rdx,[rsi] (length)
+48 83 c6 08                                     ; add rsi,8 (bytes)
+e8 @rel32:runtime_print_str                     ; call print_str
+48 83 ec 08                                     ; sub rsp,8
+c6 04 24 0a                                     ; mov byte [rsp],10
+48 89 e6                                        ; mov rsi,rsp
+ba 01 00 00 00                                  ; mov edx,1
+e8 @rel32:runtime_print_str                     ; call print_str (newline)
+48 83 c4 08                                     ; add rsp,8
+c3                                              ; ret
+runtime_type_error:
+48 8d 35 @rel32:rt_type_msg                     ; lea rsi,[rip+msg]
+ba 21 00 00 00                                  ; mov edx,33
+eb @rel8:rt_error_write                         ; jmp write
+runtime_index_error:
+48 8d 35 @rel32:rt_index_msg                    ; lea rsi,[rip+msg]
+ba 2a 00 00 00                                  ; mov edx,42
+eb @rel8:rt_error_write                         ; jmp write
+runtime_oom:
+48 8d 35 @rel32:rt_oom_msg                      ; lea rsi,[rip+msg]
+ba 24 00 00 00                                  ; mov edx,36
+rt_error_write:
+b8 04 00 00 02                                  ; mov eax,0x2000004 (write)
+bf 02 00 00 00                                  ; mov edi,2 (stderr)
+0f 05                                           ; syscall
+b8 01 00 00 02                                  ; mov eax,0x2000001 (exit)
+bf 01 00 00 00                                  ; mov edi,1
+0f 05                                           ; syscall
+runtime_check_int1:
+4d 85 e4                                        ; test r12,r12
+74 @rel8:rt_check1_ok                           ; je ok
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_check1_ok:
+c3                                              ; ret
+runtime_check_int2:
+4d 85 e4                                        ; test r12,r12
+75 @rel8:rt_check2_err                          ; jne type error
+4d 85 ed                                        ; test r13,r13
+74 @rel8:rt_check2_ok                           ; je ok
+rt_check2_err:
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_check2_ok:
+c3                                              ; ret
+runtime_alloc:
+51                                              ; push rcx
+52                                              ; push rdx
+48 a1 00 11 00 10 01 00 00 00                   ; mov rax,[0x100011000] (heap top)
+48 85 c0                                        ; test rax,rax
+75 @rel8:rt_alloc_have                          ; jne have top
+48 b8 00 20 00 10 01 00 00 00                   ; mov rax,0x100012000 (heap start)
+rt_alloc_have:
+48 89 c1                                        ; mov rcx,rax
+4c 01 c1                                        ; add rcx,r8 (size)
+48 83 c1 0f                                     ; add rcx,15
+48 83 e1 f0                                     ; and rcx,-16 (align)
+49 b9 00 20 10 10 01 00 00 00                   ; mov r9,0x101012000 (heap cap)
+4c 39 c9                                        ; cmp rcx,r9
+77 @rel8:rt_alloc_oom                           ; ja out of memory
+49 b9 00 11 00 10 01 00 00 00                   ; mov r9,0x100011000 (heap top slot)
+49 89 09                                        ; mov [r9],rcx (new top)
+5a                                              ; pop rdx
+59                                              ; pop rcx
+c3                                              ; ret
+rt_alloc_oom:
+e9 @rel32:runtime_oom                           ; jmp out of memory
+runtime_add:
+49 83 fc 00                                     ; cmp r12,0 (left int?)
+75 @rel8:rt_add_text                            ; jne text path
+49 83 fd 00                                     ; cmp r13,0 (right int?)
+75 @rel8:rt_add_type                            ; jne type error
+48 01 c8                                        ; add rax,rcx
+45 31 e4                                        ; xor r12d,r12d
+c3                                              ; ret
+rt_add_type:
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_add_text:
+49 83 fc 01                                     ; cmp r12,1
+75 @rel8:rt_add_type                            ; jne type error
+49 83 fd 01                                     ; cmp r13,1
+75 @rel8:rt_add_type                            ; jne type error
+53                                              ; push rbx
+50                                              ; push rax (left)
+51                                              ; push rcx (right)
+4c 8b 00                                        ; mov r8,[rax] (left length)
+4c 03 01                                        ; add r8,[rcx] (right length)
+49 83 c0 09                                     ; add r8,9 (header+terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (new object)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (left)
+48 8b 08                                        ; mov rcx,[rax]
+48 89 0b                                        ; mov [rbx],rcx (length so far)
+48 8b 04 24                                     ; mov rax,[rsp] (right)
+48 8b 08                                        ; mov rcx,[rax]
+48 01 0b                                        ; add [rbx],rcx (total length)
+48 8d 7b 08                                     ; lea rdi,[rbx+8] (dest bytes)
+48 8b 74 24 08                                  ; mov rsi,[rsp+8] (left)
+48 83 c6 08                                     ; add rsi,8
+48 8b 4c 24 08                                  ; mov rcx,[rsp+8]
+48 8b 09                                        ; mov rcx,[rcx] (left length)
+e8 @rel32:rt_copy                               ; call copy
+48 8b 34 24                                     ; mov rsi,[rsp] (right)
+48 83 c6 08                                     ; add rsi,8
+48 8b 0c 24                                     ; mov rcx,[rsp]
+48 8b 09                                        ; mov rcx,[rcx] (right length)
+e8 @rel32:rt_copy                               ; call copy
+c6 07 00                                        ; mov byte [rdi],0
+48 89 d8                                        ; mov rax,rbx
+48 83 c4 10                                     ; add rsp,16
+5b                                              ; pop rbx
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+c3                                              ; ret
+rt_copy:
+48 85 c9                                        ; test rcx,rcx
+74 @rel8:rt_copy_done                           ; je done
+8a 06                                           ; mov al,[rsi]
+88 07                                           ; mov [rdi],al
+48 ff c6                                        ; inc rsi
+48 ff c7                                        ; inc rdi
+48 ff c9                                        ; dec rcx
+eb @rel8:rt_copy                                ; jmp copy
+rt_copy_done:
+c3                                              ; ret
+runtime_len:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+75 @rel8:rt_len_type                            ; jne type error
+48 8b 00                                        ; mov rax,[rax] (length)
+45 31 e4                                        ; xor r12d,r12d
+c3                                              ; ret
+rt_len_type:
+e9 @rel32:runtime_type_error                    ; jmp type error
+runtime_ord:
+49 83 fc 01                                     ; cmp r12,1
+75 @rel8:rt_len_type                            ; jne type error
+48 83 38 00                                     ; cmp qword [rax],0
+74 @rel8:rt_ord_index                           ; je empty text
+48 0f b6 40 08                                  ; movzx rax,byte [rax+8]
+45 31 e4                                        ; xor r12d,r12d
+c3                                              ; ret
+rt_ord_index:
+e9 @rel32:runtime_index_error                   ; jmp index error
+runtime_index:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+75 @rel8:rt_len_type                            ; jne type error
+49 83 fd 00                                     ; cmp r13,0 (index int?)
+75 @rel8:rt_len_type                            ; jne type error
+48 8b 10                                        ; mov rdx,[rax] (length)
+48 85 c9                                        ; test rcx,rcx
+79 @rel8:rt_index_pos                           ; jns positive
+48 01 d1                                        ; add rcx,rdx (negative from end)
+rt_index_pos:
+48 39 d1                                        ; cmp rcx,rdx
+73 @rel8:rt_ord_index                           ; jae index error
+53                                              ; push rbx
+50                                              ; push rax (object)
+51                                              ; push rcx (index)
+41 b8 10 00 00 00                               ; mov r8d,16
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (new object)
+48 c7 03 01 00 00 00                            ; mov qword [rbx],1 (length)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (object)
+48 03 04 24                                     ; add rax,[rsp] (index)
+8a 40 08                                        ; mov al,[rax+8]
+88 43 08                                        ; mov [rbx+8],al
+c6 43 09 00                                     ; mov byte [rbx+9],0
+48 89 d8                                        ; mov rax,rbx
+48 83 c4 10                                     ; add rsp,16
+5b                                              ; pop rbx
+41 bc 01 00 00 00                               ; mov r12d,1
+c3                                              ; ret
+runtime_cmp:
+53                                              ; push rbx
+56                                              ; push rsi
+57                                              ; push rdi
+4d 39 ec                                        ; cmp r12,r13 (tags equal?)
+75 @rel8:rt_cmp_cross                           ; jne cross-type
+49 83 fc 00                                     ; cmp r12,0
+74 @rel8:rt_cmp_int                             ; je int
+49 83 fc 01                                     ; cmp r12,1
+74 @rel8:rt_cmp_text                            ; je text
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_cmp_cross:
+41 83 f8 00                                     ; cmp r8,0 (==)
+74 @rel8:rt_cmp_false                           ; je false
+41 83 f8 01                                     ; cmp r8,1 (!=)
+74 @rel8:rt_cmp_true                            ; je true
+e9 @rel32:runtime_type_error                    ; jmp type error
+rt_cmp_false:
+31 c0                                           ; xor eax,eax
+e9 @rel32:rt_cmp_finish                          ; jmp finish
+rt_cmp_true:
+b8 01 00 00 00                                  ; mov eax,1
+e9 @rel32:rt_cmp_finish                          ; jmp finish
+rt_cmp_int:
+48 39 c8                                        ; cmp rax,rcx
+7c @rel8:rt_cmp_neg                             ; jl negative
+7f @rel8:rt_cmp_pos                             ; jg positive
+31 db                                           ; xor ebx,ebx (sign 0)
+eb @rel8:rt_cmp_apply                           ; jmp apply
+rt_cmp_neg:
+48 c7 c3 ff ff ff ff                            ; mov rbx,-1
+eb @rel8:rt_cmp_apply                           ; jmp apply
+rt_cmp_pos:
+bb 01 00 00 00                                  ; mov ebx,1
+eb @rel8:rt_cmp_apply                           ; jmp apply
+rt_cmp_text:
+48 89 c6                                        ; mov rsi,rax (left)
+48 89 cf                                        ; mov rdi,rcx (right)
+31 d2                                           ; xor edx,edx (index)
+rt_cmp_text_loop:
+48 3b 16                                        ; cmp rdx,[rsi]
+73 @rel8:rt_cmp_text_len                        ; jae length compare
+48 3b 17                                        ; cmp rdx,[rdi]
+73 @rel8:rt_cmp_text_len                        ; jae length compare
+48 0f b6 44 16 08                               ; movzx rax,byte [rsi+rdx+8]
+48 0f b6 4c 17 08                               ; movzx rcx,byte [rdi+rdx+8]
+48 39 c8                                        ; cmp rax,rcx
+72 @rel8:rt_cmp_neg                             ; jb negative
+77 @rel8:rt_cmp_pos                             ; ja positive
+48 ff c2                                        ; inc rdx
+eb @rel8:rt_cmp_text_loop                       ; jmp loop
+rt_cmp_text_len:
+48 8b 06                                        ; mov rax,[rsi]
+48 3b 07                                        ; cmp rax,[rdi]
+72 @rel8:rt_cmp_neg                             ; jb negative
+77 @rel8:rt_cmp_pos                             ; ja positive
+31 db                                           ; xor ebx,ebx
+rt_cmp_apply:
+41 83 f8 00                                     ; cmp r8,0
+74 @rel8:rt_cmp_eq                              ; je ==
+41 83 f8 01                                     ; cmp r8,1
+74 @rel8:rt_cmp_ne                              ; je !=
+41 83 f8 02                                     ; cmp r8,2
+74 @rel8:rt_cmp_le                              ; je <=
+41 83 f8 03                                     ; cmp r8,3
+74 @rel8:rt_cmp_ge                              ; je >=
+41 83 f8 04                                     ; cmp r8,4
+74 @rel8:rt_cmp_lt                              ; je <
+48 85 db                                        ; test rbx,rbx (>)
+0f 9f c0                                        ; setg al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_eq:
+48 85 db                                        ; test rbx,rbx
+0f 94 c0                                        ; sete al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_ne:
+48 85 db                                        ; test rbx,rbx
+0f 95 c0                                        ; setne al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_le:
+48 85 db                                        ; test rbx,rbx
+0f 9e c0                                        ; setle al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_ge:
+48 85 db                                        ; test rbx,rbx
+0f 9d c0                                        ; setge al
+eb @rel8:rt_cmp_done                            ; jmp done
+rt_cmp_lt:
+48 85 db                                        ; test rbx,rbx
+0f 9c c0                                        ; setl al
+rt_cmp_done:
+48 0f b6 c0                                     ; movzx rax,al
+rt_cmp_finish:
+45 31 e4                                        ; xor r12d,r12d
+5f                                              ; pop rdi
+5e                                              ; pop rsi
+5b                                              ; pop rbx
+c3                                              ; ret
+rt_type_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 74 79 70 65 20 65 72 72 6f 72  ; 'rror: type error'
+0a                                               ; '\n'
+rt_index_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 69 6e 64 65 78 20 6f 75 74 20  ; 'rror: index out '
+6f 66 20 62 6f 75 6e 64 73 0a                    ; 'of bounds\n'
+rt_oom_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 6f 75 74 20 6f 66 20 6d 65 6d  ; 'rror: out of mem'
+6f 72 79 0a                                      ; 'ory\n'
 rt_divmsg:
 7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
 62 79 20 7a 65 72 6f 0a                         ; "by zero\n"
@@ -2260,7 +2622,7 @@ a8 01 00 00                                     ; sizeofcmds = 424
 19 00 00 00 48 00 00 00                         ; LC_SEGMENT_64 __DATA, cmdsize 72
 5f 5f 44 41 54 01 00 01 00 00 00 00 00 00 00 00 ; "__DATA"
 00 00 01 00 01 00 00 00                         ; vmaddr 0x100010000
-00 00 0f 00 00 00 00 00                         ; vmsize 0xf0000
+00 20 02 01 00 00 00 00                         ; vmsize 0x1020000 (globals+heap)
 00 00 00 00 00 00 00 00                         ; fileoff 0 (filesize 0, all zero-fill)
 00 00 00 00 00 00 00 00                         ; filesize 0
 03 00 00 00                                     ; maxprot rw-

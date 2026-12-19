@@ -34,6 +34,12 @@ expectation in words. The error cases are:
 - `error_line_deep.zp` / `error_line_in_function.zp` — the reported line
   number counts comments, blank lines, and function bodies correctly
 
+The programs in `runtime/` compile fine and then must fail when
+run: exit code 1, stderr exactly matching the matching
+`.expected_error` file. Those cover the text runtime errors so
+far — index out of bounds, text plus integer, `len()` of an
+integer.
+
 Run everything with:
 
 ```
