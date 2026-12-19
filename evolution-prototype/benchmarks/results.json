@@ -1,0 +1,60 @@
+{
+  "meta": {
+    "machine": "x86_64",
+    "system": "Linux",
+    "python": "3.12.3",
+    "runs_median_of": 5,
+    "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "current_zandp_path": "/home/hatch/workspace/projects/zandp/dist/zandp-linux-x86_64-to-linux-x86_64"
+  },
+  "results": {
+    "proto/fib": {
+      "status": "ok",
+      "compile_s": 0.10234768999999488,
+      "run_s": 0.0027227689999946847,
+      "exe_bytes": 8936
+    },
+    "proto/sum": {
+      "status": "ok",
+      "compile_s": 0.10728934400000156,
+      "run_s": 0.02360887199999695,
+      "exe_bytes": 8904
+    },
+    "c/fib": {
+      "status": "ok",
+      "compile_s": 0.09688151000000289,
+      "run_s": 0.0015450810000032789,
+      "exe_bytes": 16000
+    },
+    "c/sum": {
+      "status": "ok",
+      "compile_s": 0.05350223300000323,
+      "run_s": 0.0009124699999958352,
+      "exe_bytes": 15968
+    },
+    "python/fib": {
+      "status": "ok",
+      "compile_s": 0.05133250299999759,
+      "run_s": 0.06399780799999633,
+      "exe_bytes": null
+    },
+    "python/sum": {
+      "status": "ok",
+      "compile_s": 0.04975843900000143,
+      "run_s": 2.313134396999999,
+      "exe_bytes": null
+    },
+    "zandp-current/fib": {
+      "status": "ok",
+      "compile_s": 0.0006621149999972431,
+      "run_s": 0.0029120340000048373,
+      "exe_bytes": 473
+    },
+    "zandp-current/sum": {
+      "status": "ok",
+      "compile_s": 0.0005382489999874451,
+      "run_s": 0.044515703999991274,
+      "exe_bytes": 481
+    }
+  }
+}

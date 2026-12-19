@@ -1,0 +1,12 @@
+shape fib takes (n: whole) yields whole {
+    when n < 2 {
+        hand n
+    }
+    hand fib(n - 1) + fib(n - 2)
+}
+
+entry {
+    sweep i from 0 through 10 {
+        show fib(i)
+    }
+}

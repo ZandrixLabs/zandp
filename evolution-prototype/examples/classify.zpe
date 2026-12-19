@@ -1,0 +1,19 @@
+entry {
+    hold total: whole be 0
+    sweep i from 1 through 10 {
+        when i % 2 == 0 {
+            show i
+            show "is even"
+        } otherwise {
+            show "odd number skipped"
+            skip
+        }
+        grow total by i
+    }
+    show total
+    hold left: whole be 3
+    repeat while left > 0 {
+        show left
+        shrink left by 1
+    }
+}
