@@ -31,14 +31,21 @@ expectation in words. The error cases are:
 - `range_as_variable.zp` — `range` is a reserved word
 - `aug_missing_operand.zp` / `aug_bad_operator.zp` / `aug_chained.zp` — malformed `+=`
 - `aug_true.zp` — augmented assignment to `True`
+- `list_missing_close.zp` — a list literal with no closing `]`
+- `append_one_arg.zp` / `append_three_args.zp` — `append` takes
+  exactly two arguments
+- `pop_two_args.zp` — `pop` takes exactly one
 - `error_line_deep.zp` / `error_line_in_function.zp` — the reported line
   number counts comments, blank lines, and function bodies correctly
 
 The programs in `runtime/` compile fine and then must fail when
 run: exit code 1, stderr exactly matching the matching
-`.expected_error` file. Those cover the text runtime errors so
-far — index out of bounds, text plus integer, `len()` of an
-integer.
+`.expected_error` file. Those cover the text and list runtime
+errors so far — index out of bounds (text and list, read and
+write, negative included), text plus integer, `len()` of an
+integer, popping an empty list, appending text to a list or
+anything to an integer, printing a list, list plus list, list
+equals list, and assigning text into a list.
 
 Run everything with:
 

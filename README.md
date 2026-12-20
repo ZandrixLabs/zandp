@@ -72,7 +72,7 @@ print(double(21))
 ```
 
 More programs in `examples/`. Tests in `tests/` — `tests/run_tests.sh`,
-75 of them, all passing on the development branch. Full docs at
+94 of them, all passing on the development branch. Full docs at
 https://ZandrixLabs.github.io/zandp/ (same MkDocs setup as llmforge),
 source in `docs/`.
 
@@ -95,11 +95,11 @@ Plenty. It's an early language and the limits are real:
   iOS, and no 32-bit. Cross-compiling to another system from one
   machine isn't offered; that comes back as a `--target` flag after
   self-hosting.
-- No floats, lists, dicts, classes, imports, or `elif` yet. Text
-  variables are on the development branch (first 0.4.0 increment,
+- No floats, dicts, classes, imports, or `elif` yet. Text variables
+  and integer lists are on the development branch (0.4.0 increments,
   unreleased): store text, `len()`, `+` to concatenate, `s[i]`
-  indexing, `ord()`, and text comparisons. Lists, dicts, and
-  `input()` come next in 0.4.0.
+  indexing, `ord()`, text comparisons, list literals, `append()`,
+  `pop()`, and `xs[i] = v`. Dicts and `input()` come next in 0.4.0.
   (0.3.0 control flow is done on the development branch: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
@@ -119,10 +119,10 @@ Plenty. It's an early language and the limits are real:
 
 0.1.0 was the stage-0 compiler on Linux: integers, print, if/else,
 while, functions. 0.2.0 took that same language to more operating
-systems without changing the syntax. 0.3.0 control flow is done on
-the development branch (see above). Next up is text, lists, and
-dictionaries, then file read/write — enough to write the compiler
-in ZandP itself and self-host.
+systems without changing the syntax. 0.3.0 control flow is done on the development branch (see above),
+and so are the first two 0.4.0 increments, text values and integer
+lists. Next up is dictionaries and `input()`, then file read/write —
+enough to write the compiler in ZandP itself and self-host.
 
 ## Operating systems
 
@@ -131,17 +131,26 @@ Six native variants, named `zandp-<os>-<arch>` (`.exe` on Windows):
 `zandp-macos-x86_64`, `zandp-linux-arm64`, `zandp-windows-arm64.exe`,
 `zandp-macos-arm64`. Pick the one matching your computer. Each runs
 there and builds programs for that same system. On the development
-branch they are 7,952 to 18,854 bytes. Same language everywhere; only
+branch they are 10,257 to 22,698 bytes. Same language everywhere; only
 the executable format and generated runtime change (ELF, PE with a
 kernel32 import table, or Mach-O). 0.2.0 is still the latest release;
 the six-variant layout ships with the next monthly release.
 
-What we've actually run on the development branch for the text
-increment (75 tests: 43 language, 29 compile-error, 3
-runtime-error): Linux x86-64 75/75 native. The other variants
-build; qemu and Wine were not available for this increment, so
-their text runtime is not run-verified yet. Earlier 0.3.0
-verification (67 tests) was:
+What we've actually run on the development branch for the integer
+lists increment (94 tests: 48 language, 33 compile-error, 13
+runtime-error): Linux x86-64 94/94 native and Linux ARM64 94/94
+under qemu-aarch64, compiler and generated programs both. Getting
+ARM64 running again turned up three bugs from the text increment
+that nothing had run yet — the generated runtime wasn't padded to
+a 4-byte boundary, so compiled code started misaligned; the arena
+allocator's align shift was encoded as a bitfield extract; and
+printing text loaded the newline address from the zero register
+instead of the stack. All three are fixed, and the division-by-zero
+message address in the ARM64 runtimes was stale as well. Wine
+could not start in this environment (its 32-bit half is missing),
+so Windows x86-64 is not run-verified for this increment, and
+macOS and Windows ARM64 are structural checks only, as before.
+Earlier 0.3.0 verification (67 tests) was:
 
 | Variant | Verified |
 | --- | --- |

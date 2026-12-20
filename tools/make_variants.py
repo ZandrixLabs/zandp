@@ -103,7 +103,7 @@ TPL_LEN_X86 = dict(tpl_exit=None, tpl_prologue=11, tpl_epilogue=5,
                    tpl_imul=4, tpl_neg=3, tpl_mov_rax_rdx=3,
                    tpl_div1=5, tpl_div2=5, tpl_normalize=28,
                    tpl_not=28, tpl_mov_rax_0=5, tpl_mov_rax_1=8,
-                   tpl_push_pair=3, tpl_tag_int=3, tpl_tag_text=6,
+                   tpl_push_pair=3, tpl_pop_rdx_pair=3, tpl_tag_int=3, tpl_tag_text=6,
                    tpl_pop_loop=4, tpl_for_setup1=19,
                    tpl_for_cond=49, tpl_for_load_counter=8,
                    tpl_for_incr=14)
@@ -112,7 +112,7 @@ TPL_LEN_ARM = dict(tpl_prologue=12, tpl_epilogue=12, tpl_ret0=20,
                    tpl_movzx=4, tpl_add=4, tpl_sub=4, tpl_imul=4,
                    tpl_neg=4, tpl_mov_rax_rdx=4, tpl_div1=12, tpl_div2=4,
                    tpl_normalize=36, tpl_not=36, tpl_mov_rax_0=8,
-                   tpl_mov_rax_1=8, tpl_push_pair=4, tpl_tag_int=4,
+                   tpl_mov_rax_1=8, tpl_push_pair=4, tpl_pop_rdx_pair=4, tpl_tag_int=4,
                    tpl_tag_text=4, tpl_pop_loop=4, tpl_for_setup1=24,
                    tpl_for_cond=60, tpl_for_load_counter=8,
                    tpl_for_incr=16)
@@ -736,7 +736,9 @@ def build_native_arm(variant, regions):
                              "runtime_add", "runtime_cmp",
                              "runtime_check_int1", "runtime_check_int2",
                              "runtime_len", "runtime_ord",
-                             "runtime_index")}
+                             "runtime_index", "runtime_list_new",
+                             "runtime_append", "runtime_pop",
+                             "runtime_list_set")}
     len32 = {("runtime_template", "runtime_end"):
              offsets["runtime_end"] - offsets["runtime_template"]}
     translated = arm64_host.translate(

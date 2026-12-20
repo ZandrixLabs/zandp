@@ -76,6 +76,34 @@ checked here, but qemu and Wine were not available for this
 increment, so ARM64 and Windows runtime behaviour for text is not
 verified yet and macOS remains unverified on real hardware.
 
+Second 0.4.0 increment, also unreleased: integer lists. Literals
+(`[1, 2, 3]`, `[]`, trailing comma allowed), `len(xs)`, indexing
+with the same rules as text (0-based, negative from the end, out
+of bounds is a runtime error), index assignment `xs[i] = v`,
+`append(xs, v)` in place returning the list, and `pop(xs)`.
+Assignment aliases, so two names or a function parameter can share
+one list and see each other's changes. Empty lists are false in a
+condition. Elements are integers only for now; `print(xs)`,
+`xs + ys`, and `xs == ys` are runtime type errors, and a list
+compared with an integer or text is never equal. Underneath a
+list is tag 2 in the tag-and-word pair, a 24-byte arena header
+(length, capacity, array pointer) over a separate element array
+that doubles when it fills; updating the header in place is what
+makes aliasing work across growth. Core compiler is 10,096 bytes.
+Test suite is 94 programs (48 language, 33 compile-error, 13
+runtime-error): 94/94 on Linux x86-64 native and 94/94 on Linux
+ARM64 under qemu-aarch64. Running the ARM64 variant again found
+bugs the text increment had left unverified — generated code
+started misaligned because the runtime messages weren't padded to
+a 4-byte boundary, the arena allocator's align shift was encoded
+as a bitfield extract instead of a shift, printing text took the
+newline address from the zero register instead of the stack, and
+the ARM64 division-by-zero message address was stale. All fixed
+here. Wine could not start in this environment (its 32-bit half
+is missing), so Windows x86-64 wasn't run for this increment;
+macOS and Windows ARM64 build and are structurally checked only.
+Dicts and `input()` are what's left of 0.4.0.
+
 ## 0.2.0
 
 More operating systems. Hosts: Linux, Windows, macOS on x86-64.

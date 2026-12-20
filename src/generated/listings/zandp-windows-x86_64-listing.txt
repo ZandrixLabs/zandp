@@ -1353,6 +1353,9 @@ e8 @rel32:is_digit                              ; call is_digit
 3c 22                                           ; cmp al,'"'
 0f 84 @rel32:parse_primary_string                   ; je text literal
 48 8b 04 24                                     ; mov rax,[rsp]
+3c 5b                                           ; cmp al,'['
+0f 84 @rel32:parse_list_literal                     ; je list literal
+48 8b 04 24                                     ; mov rax,[rsp]
 e8 @rel32:is_alpha                              ; call is_alpha
 48 85 c0                                        ; test rax,rax
 75 @rel8:parse_primary_name                     ; jne name
@@ -1405,16 +1408,26 @@ e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:parse_primary_false                ; jne False literal (value 0)
 e8 @rel32:check_reserved                        ; call check_reserved (and/or/not are not variables)
+48 be @addr64:kw_append                         ; mov rsi,kw_append
+b9 06 00 00 00                                  ; mov ecx,6
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_append                   ; jne maybe append(
+48 be @addr64:kw_pop                            ; mov rsi,kw_pop
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_pop                      ; jne maybe pop(
 48 be @addr64:kw_len                            ; mov rsi,kw_len
 b9 03 00 00 00                                  ; mov ecx,3
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
-75 @rel8:parse_builtin_len                      ; jne maybe len(
+0f 85 @rel32:parse_builtin_len                      ; jne maybe len(
 48 be @addr64:kw_ord                            ; mov rsi,kw_ord
 b9 03 00 00 00                                  ; mov ecx,3
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
-75 @rel8:parse_builtin_ord                      ; jne maybe ord(
+0f 85 @rel32:parse_builtin_ord                      ; jne maybe ord(
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
 3c 28                                           ; cmp al,'('
@@ -1425,6 +1438,29 @@ e8 @rel32:resolve_read_var                      ; call resolve_read_var
 e8 @rel32:emit_load_var                         ; call emit_load_var (pair)
 48 83 c4 10                                     ; add rsp,16
 c3                                              ; ret
+parse_builtin_pop:
+48 b8 @genaddr64:runtime_pop                    ; mov rax,runtime_pop in generated
+e9 @rel32:parse_builtin_common                  ; jmp common (one argument)
+parse_builtin_append:
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+3c 28                                           ; cmp al,'('
+0f 85 @rel32:parse_builtin_var                      ; jne variable named append
+e8 @rel32:advance                               ; call advance (past '(')
+e8 @rel32:parse_expr                            ; call parse_expr (list)
+b0 2c                                           ; mov al,','
+e8 @rel32:expect_char                           ; call expect_char (append takes two arguments)
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push list pair)
+e8 @rel32:parse_expr                            ; call parse_expr (value)
+b0 29                                           ; mov al,')'
+e8 @rel32:expect_char                           ; call expect_char
+48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
+b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
+e8 @rel32:emit_template                         ; call emit_template (rax=list, rcx=value)
+48 b8 @genaddr64:runtime_append                 ; mov rax,runtime_append in generated
+e9 @rel32:emit_call_to                          ; jmp emit_call_to
 parse_builtin_len:
 48 b8 @genaddr64:runtime_len                    ; mov rax,runtime_len in generated
 eb @rel8:parse_builtin_common                   ; jmp common
@@ -1528,6 +1564,41 @@ e8 @rel32:emit_imm64                            ; call emit_imm64
 b9 06 00 00 00 ; mov ecx,6 (tpl_tag_text length)
 e8 @rel32:emit_template                         ; call emit_template
 c3                                              ; ret
+; List literal: [expr, expr, ...], trailing comma allowed, [] is
+; the empty list. Code creates an empty list, then appends each
+; element left to right, so element expressions run in order and
+; a non-integer element is the runtime type error append raises.
+parse_list_literal:
+58                                              ; pop rax (opening bracket char)
+e8 @rel32:advance                               ; call advance (past '[')
+48 b8 @genaddr64:runtime_list_new               ; mov rax,runtime_list_new in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to (empty list)
+parse_list_loop:
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+3c 5d                                           ; cmp al,']'
+74 @rel8:parse_list_done                        ; je done (empty or trailing comma)
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push list pair)
+e8 @rel32:parse_expr                            ; call parse_expr (element)
+48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
+b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
+e8 @rel32:emit_template                         ; call emit_template (rax=list, rcx=element)
+48 b8 @genaddr64:runtime_append                 ; mov rax,runtime_append in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+3c 2c                                           ; cmp al,','
+75 @rel8:parse_list_expect_close                ; jne expect close
+e8 @rel32:advance                               ; call advance (past ',')
+eb @rel8:parse_list_loop                        ; jmp loop
+parse_list_expect_close:
+b0 5d                                           ; mov al,']'
+e8 @rel32:expect_char                           ; call expect_char
+c3                                              ; ret
+parse_list_done:
+e9 @rel32:advance                               ; jmp advance (past ']')
 parse_call:
 48 be 00 10 49 00 00 00 00 00                   ; mov rsi,0x491000 (FUNCS)
 48 8b 0d @rip32:0x93420                          ; mov rcx,[NFUNC]
@@ -1747,6 +1818,8 @@ e8 @rel32:name_eq                               ; call name_eq
 0f 85 @rel32:stmt_for                           ; jne stmt_for
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
+3c 5b                                           ; cmp al,'['
+0f 84 @rel32:stmt_index_assign                      ; je maybe index assignment
 3c 3d                                           ; cmp al,'='
 0f 84 @rel32:stmt_maybe_assign                      ; je maybe assignment
 3c 28                                           ; cmp al,'('
@@ -1768,6 +1841,26 @@ e8 @rel32:parse_expr                            ; call parse_expr
 e8 @rel32:end_of_line                           ; call end_of_line
 e9 @rel32:stmt_done                              ; jmp done
 stmt_call:
+48 be @addr64:kw_append                         ; mov rsi,kw_append
+b9 06 00 00 00                                  ; mov ecx,6
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                      ; jne builtin statement append(
+48 be @addr64:kw_pop                            ; mov rsi,kw_pop
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                      ; jne builtin statement pop(
+48 be @addr64:kw_len                            ; mov rsi,kw_len
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                      ; jne builtin statement len(
+48 be @addr64:kw_ord                            ; mov rsi,kw_ord
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                      ; jne builtin statement ord(
 e8 @rel32:check_reserved                        ; call check_reserved (no calling and/or/not)
 e8 @rel32:parse_call                            ; call parse_call
 e8 @rel32:end_of_line                           ; call end_of_line
@@ -1893,6 +1986,56 @@ e8 @rel32:end_of_line                           ; call end_of_line
 e8 @rel32:emit_store_var                        ; call emit_store_var (pair)
 48 83 c4 10                                     ; add rsp,16 (disp, type)
 e9 @rel32:stmt_done                             ; jmp done
+; Index assignment: NAME[index] = expr. The load and the index are
+; parsed speculatively: if what follows the ']' is not a single '='
+; (a comparison, an operator, end of line), the emitted code is
+; discarded by restoring OUTP and the statement is reparsed as an
+; ordinary expression, so xs[0] == 1 keeps working as a statement.
+; Globals created while speculating stay created; the reparse finds
+; the same ones. Only a named variable can be index-assigned.
+stmt_index_assign:
+e8 @rel32:check_reserved                        ; call check_reserved
+48 a1 10 40 49 00 00 00 00 00                   ; mov rax,[OUTP]
+50                                              ; push rax (saved OUTP)
+e8 @rel32:resolve_read_var                      ; call resolve_read_var
+51                                              ; push rcx (type)
+50                                              ; push rax (index or disp)
+e8 @rel32:emit_load_var                         ; call emit_load_var (container pair)
+48 83 c4 10                                     ; add rsp,16
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push container pair)
+e8 @rel32:advance                               ; call advance (past '[')
+e8 @rel32:parse_expr                            ; call parse_expr (index)
+b0 5d                                           ; mov al,']'
+e8 @rel32:expect_char                           ; call expect_char
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+3c 3d                                           ; cmp al,'='
+0f 85 @rel32:stmt_index_restore                     ; jne not assignment, reparse
+e8 @rel32:peek_next_char                        ; call peek_next_char
+3c 3d                                           ; cmp al,'='
+0f 84 @rel32:stmt_index_restore                     ; je ==, reparse as expression
+e8 @rel32:advance                               ; call advance (past '=')
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push index pair)
+e8 @rel32:parse_expr                            ; call parse_expr (value)
+e8 @rel32:end_of_line                           ; call end_of_line
+48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
+b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
+e8 @rel32:emit_template                         ; call emit_template (rax=index, rcx=value)
+48 be @addr64:tpl_pop_rdx_pair                  ; mov rsi,tpl_pop_rdx_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_pop_rdx_pair length)
+e8 @rel32:emit_template                         ; call emit_template (container pair)
+48 b8 @genaddr64:runtime_list_set               ; mov rax,runtime_list_set in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to
+58                                              ; pop rax (saved OUTP, discard)
+e9 @rel32:stmt_done                             ; jmp done
+stmt_index_restore:
+58                                              ; pop rax (saved OUTP)
+48 a3 10 40 49 00 00 00 00 00                   ; mov [OUTP],rax (discard speculative code)
+e9 @rel32:stmt_restore_expr                     ; jmp restore and parse expr
 stmt_done:
 58                                              ; pop rax (indent)
 c3                                              ; ret
@@ -2257,6 +2400,10 @@ kw_len:
 6c 65 6e                                        ; "len"
 kw_ord:
 6f 72 64                                        ; "ord"
+kw_append:
+61 70 70 65 6e 64                               ; "append"
+kw_pop:
+70 6f 70                                        ; "pop"
 msg_error:
 7a 61 6e 64 70 3a 20 65 72 72 6f 72 3a 20 6c 69 ; "zandp: error: li"
 6e 65 20                                        ; "ne "
@@ -2276,7 +2423,7 @@ tpl_epilogue:
 tpl_ret0:
 31 c0 45 31 e4 48 89 ec 5d c3                   ; xor eax,eax; xor r12d,r12d; epilogue
 tpl_test_rax:
-49 83 fc 01 75 06 48 83 38 00 eb 03 48 85 c0    ; cmp r12,1; jne int; cmp qword [rax],0; jmp done; test rax,rax
+49 83 fc 00 74 06 48 83 38 00 eb 03 48 85 c0    ; cmp r12,0; je int; cmp qword [rax],0; jmp done; test rax,rax
 tpl_movrcx_pop:
 48 89 c1 4d 89 e5 58 41 5c                      ; mov rcx,rax; mov r13,r12; pop rax; pop r12
 tpl_cmp_rax_rcx:
@@ -2298,10 +2445,10 @@ tpl_div1:
 tpl_div2:
 48 99 48 f7 f9                                  ; cqo; idiv rcx
 tpl_normalize:
-49 83 fc 01 75 09 48 83 38 00 0f 95 c0 eb 06    ; cmp r12,1; jne int; cmp qword [rax],0; setne al; jmp done
+49 83 fc 00 74 09 48 83 38 00 0f 95 c0 eb 06    ; cmp r12,0; je int; cmp qword [rax],0; setne al; jmp done
 48 85 c0 0f 95 c0 48 0f b6 c0 45 31 e4          ; int: test rax,rax; setne al; movzx rax,al; xor r12d,r12d
 tpl_not:
-49 83 fc 01 75 09 48 83 38 00 0f 94 c0 eb 06    ; cmp r12,1; jne int; cmp qword [rax],0; sete al; jmp done
+49 83 fc 00 74 09 48 83 38 00 0f 94 c0 eb 06    ; cmp r12,0; je int; cmp qword [rax],0; sete al; jmp done
 48 85 c0 0f 94 c0 48 0f b6 c0 45 31 e4          ; int: test rax,rax; sete al; movzx rax,al; xor r12d,r12d
 tpl_mov_rax_0:
 31 c0 45 31 e4                                  ; xor eax,eax; xor r12d,r12d
@@ -2309,6 +2456,8 @@ tpl_mov_rax_1:
 b8 01 00 00 00 45 31 e4                         ; mov eax,1; xor r12d,r12d
 tpl_push_pair:
 41 54 50                                        ; push r12; push rax
+tpl_pop_rdx_pair:
+5a 41 58                                        ; pop rdx; pop r8 (container pair)
 tpl_tag_int:
 45 31 e4                                        ; xor r12d,r12d
 tpl_tag_text:
@@ -2437,6 +2586,10 @@ ff d0                                           ; call rax
 runtime_print_value:
 49 83 fc 01                                     ; cmp r12,1 (text?)
 74 @rel8:rt_pv_text                             ; je text
+49 83 fc 00                                     ; cmp r12,0 (int?)
+74 @rel8:rt_pv_int                              ; je int
+e9 @rel32:runtime_type_error                    ; jmp type error (list)
+rt_pv_int:
 e9 @rel32:runtime_print_int                     ; jmp print_int
 rt_pv_text:
 48 89 c6                                        ; mov rsi,rax (object)
@@ -2575,8 +2728,10 @@ eb @rel8:rt_copy                                ; jmp copy
 rt_copy_done:
 c3                                              ; ret
 runtime_len:
-49 83 fc 01                                     ; cmp r12,1 (text?)
-75 @rel8:rt_len_type                            ; jne type error
+49 83 fc 00                                     ; cmp r12,0 (int?)
+74 @rel8:rt_len_type                            ; je type error
+49 83 fc 02                                     ; cmp r12,2 (text or list?)
+77 @rel8:rt_len_type                            ; ja type error
 48 8b 00                                        ; mov rax,[rax] (length)
 45 31 e4                                        ; xor r12d,r12d
 c3                                              ; ret
@@ -2593,10 +2748,24 @@ c3                                              ; ret
 rt_ord_index:
 e9 @rel32:runtime_index_error                   ; jmp index error
 runtime_index:
-49 83 fc 01                                     ; cmp r12,1 (text?)
-75 @rel8:rt_len_type                            ; jne type error
 49 83 fd 00                                     ; cmp r13,0 (index int?)
 75 @rel8:rt_len_type                            ; jne type error
+49 83 fc 01                                     ; cmp r12,1 (text?)
+74 @rel8:rt_index_text                          ; je text
+49 83 fc 02                                     ; cmp r12,2 (list?)
+75 @rel8:rt_len_type                            ; jne type error
+48 8b 10                                        ; mov rdx,[rax] (length)
+48 85 c9                                        ; test rcx,rcx (index)
+79 @rel8:rt_list_index_pos                      ; jns positive
+48 01 d1                                        ; add rcx,rdx (negative from end)
+rt_list_index_pos:
+48 39 d1                                        ; cmp rcx,rdx (length)
+0f 83 @rel32:runtime_index_error                ; jae index error
+48 8b 40 10                                     ; mov rax,[rax+16] (array)
+48 8b 04 c8                                     ; mov rax,[rax+rcx*8] (element)
+45 31 e4                                        ; xor r12d,r12d (int tag)
+c3                                              ; ret
+rt_index_text:
 48 8b 10                                        ; mov rdx,[rax] (length)
 48 85 c9                                        ; test rcx,rcx
 79 @rel8:rt_index_pos                           ; jns positive
@@ -2620,6 +2789,97 @@ c6 43 09 00                                     ; mov byte [rbx+9],0
 48 83 c4 10                                     ; add rsp,16
 5b                                              ; pop rbx
 41 bc 01 00 00 00                               ; mov r12d,1
+c3                                              ; ret
+; Integer lists (tag 2): a 24-byte header in the arena holds
+; length, capacity, and a pointer to a separate element array of
+; capacity signed 64-bit integers. Growth doubles the array and
+; updates the header in place, so every alias of the list sees
+; appends and index assignment. Elements are integers only for
+; now; anything else is a runtime type error.
+runtime_list_new:
+53                                              ; push rbx
+41 b8 18 00 00 00                               ; mov r8d,24 (header size)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (header)
+41 b8 20 00 00 00                               ; mov r8d,32 (4 elements)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 43 10                                     ; mov [rbx+16],rax (element array)
+48 c7 03 00 00 00 00                            ; mov qword [rbx],0 (length)
+48 c7 43 08 04 00 00 00                         ; mov qword [rbx+8],4 (capacity)
+48 89 d8                                        ; mov rax,rbx
+5b                                              ; pop rbx
+41 bc 02 00 00 00                               ; mov r12d,2 (list tag)
+c3                                              ; ret
+runtime_append:
+49 83 fc 02                                     ; cmp r12,2 (list?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 00                                     ; cmp r13,0 (value int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+53                                              ; push rbx
+51                                              ; push rcx (value)
+48 89 c3                                        ; mov rbx,rax (header)
+48 8b 03                                        ; mov rax,[rbx] (length)
+48 3b 43 08                                     ; cmp rax,[rbx+8] (capacity)
+72 @rel8:rt_append_store                        ; jb store (room left)
+48 8b 43 08                                     ; mov rax,[rbx+8] (capacity)
+48 01 c0                                        ; add rax,rax (double it)
+50                                              ; push rax (new capacity)
+48 89 c1                                        ; mov rcx,rax
+48 c1 e1 03                                     ; shl rcx,3 (bytes)
+49 89 c8                                        ; mov r8,rcx (alloc size)
+e8 @rel32:runtime_alloc                         ; call alloc
+50                                              ; push rax (new array)
+48 8b 73 10                                     ; mov rsi,[rbx+16] (old array)
+48 89 c7                                        ; mov rdi,rax (new array)
+48 8b 0b                                        ; mov rcx,[rbx] (length)
+48 c1 e1 03                                     ; shl rcx,3 (bytes to copy)
+e8 @rel32:rt_copy                               ; call copy
+58                                              ; pop rax (new array)
+48 89 43 10                                     ; mov [rbx+16],rax (array)
+58                                              ; pop rax (new capacity)
+48 89 43 08                                     ; mov [rbx+8],rax (capacity)
+rt_append_store:
+48 8b 03                                        ; mov rax,[rbx] (length)
+48 8b 53 10                                     ; mov rdx,[rbx+16] (array)
+48 8b 0c 24                                     ; mov rcx,[rsp] (value)
+48 89 0c c2                                     ; mov [rdx+rax*8],rcx (element)
+48 ff 03                                        ; inc qword [rbx] (length)
+48 89 d8                                        ; mov rax,rbx (the list)
+48 83 c4 08                                     ; add rsp,8
+5b                                              ; pop rbx
+41 bc 02 00 00 00                               ; mov r12d,2 (list tag)
+c3                                              ; ret
+runtime_pop:
+49 83 fc 02                                     ; cmp r12,2 (list?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 83 38 00                                     ; cmp qword [rax],0 (empty?)
+0f 84 @rel32:runtime_index_error                ; je index error
+48 ff 08                                        ; dec qword [rax] (length)
+48 8b 08                                        ; mov rcx,[rax] (new length)
+48 8b 40 10                                     ; mov rax,[rax+16] (array)
+48 8b 04 c8                                     ; mov rax,[rax+rcx*8] (last element)
+45 31 e4                                        ; xor r12d,r12d (int tag)
+c3                                              ; ret
+; runtime_list_set: rdx/r8 container pair, rax/r12 index pair,
+; rcx/r13 value pair. Returns the value.
+runtime_list_set:
+49 83 f8 02                                     ; cmp r8,2 (list?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fc 00                                     ; cmp r12,0 (index int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 00                                     ; cmp r13,0 (value int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 8b 3a                                        ; mov rdi,[rdx] (length)
+48 85 c0                                        ; test rax,rax (index)
+79 @rel8:rt_list_set_pos                        ; jns positive
+48 01 f8                                        ; add rax,rdi (negative from end)
+rt_list_set_pos:
+48 39 f8                                        ; cmp rax,rdi (length)
+0f 83 @rel32:runtime_index_error                ; jae index error
+48 8b 52 10                                     ; mov rdx,[rdx+16] (array)
+48 89 0c c2                                     ; mov [rdx+rax*8],rcx (element)
+48 89 c8                                        ; mov rax,rcx (the value)
+45 31 e4                                        ; xor r12d,r12d (int tag)
 c3                                              ; ret
 runtime_cmp:
 53                                              ; push rbx
