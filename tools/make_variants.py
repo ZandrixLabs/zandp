@@ -118,6 +118,13 @@ TPL_LEN_ARM = dict(tpl_prologue=12, tpl_epilogue=12, tpl_ret0=20,
                    tpl_for_incr=16)
 
 
+def require(condition, message):
+    """Fail closed. A bare assert would be stripped by python -O and
+    this script would silently ship a wrong compiler variant."""
+    if not condition:
+        raise SystemExit(f"make_variants: {message}")
+
+
 def read_fragment(name):
     return (FRAGMENTS / name).read_text().splitlines()
 
@@ -500,7 +507,8 @@ def arm_transforms(core, target_name, target):
     core, n = replace_all_blocks(core,
         ["b0 50", "e8 @rel32:emit1"],
         ["e8 @rel32:emit_arm_push ; call emit_arm_push"])
-    assert n == 2, n  # for-loop single pushes only
+    # for-loop single pushes only
+    require(n == 2, f"expected 2 push rax sites, rewrote {n}")
     # mov rax,imm64 (number literal)
     core = replace_block(core,
         ["b0 48", "e8 @rel32:emit1", "b0 b8", "e8 @rel32:emit1",
