@@ -39,10 +39,12 @@ print(x)
 
 ## Values
 
-Two kinds. Signed 64-bit integers, and text in double quotes.
-Text is a value like any other on the development branch (first
-0.4.0 increment, unreleased; 0.2.0 can only print text literals):
-store it in a variable, pass it to functions, return it.
+Three kinds on the development branch. Signed 64-bit integers,
+text in double quotes, and lists of integers. In 0.2.0 there are
+only integers and text literals you can print. Text and lists are
+values like any other on the development branch (0.4.0 increments,
+unreleased): store them in variables, pass them to functions,
+return them.
 
 ```
 s = "hello"
@@ -63,8 +65,49 @@ first byte as a number. Comparisons on text compare by content,
 byte by byte. Text compared with an integer is never equal;
 ordering text against an integer is a runtime type error. Empty
 text is false in a condition, non-empty is true. There are no
-methods and no slicing yet; lists, dicts, and `input()` are later
-0.4.0 increments.
+methods and no slicing yet.
+
+Lists hold integers for now — putting text or another list in one
+is a runtime type error. A literal is `[1, 2, 3]`, `[]` is empty,
+and a trailing comma is allowed. Elements are evaluated left to
+right.
+
+```
+xs = [10, 20, 30]
+print(len(xs))     # 3
+print(xs[0])       # 10
+print(xs[-1])      # 30
+xs[1] = 99
+append(xs, 40)
+print(pop(xs))     # 40
+```
+
+Indexing works the way text indexing does: 0-based, negative from
+the end, out of bounds is the same runtime error. `xs[i] = v`
+assigns through the index; only a named variable can be assigned
+that way, and `xs[i] += v` doesn't work yet. `append(xs, v)` adds
+to the end in place and returns the list, so it works as a
+statement or inside an expression. `pop(xs)` removes and returns
+the last element; popping an empty list is an index error.
+Assignment aliases: `ys = xs` makes both names point at the same
+list, so appending through `ys` or assigning `ys[0]` is visible
+through `xs`, and the same goes for a list passed to a function.
+An empty list is false in a condition, a non-empty one is true,
+even `[0]`.
+
+What lists don't do yet: `print(xs)` is a runtime type error
+(print elements, or `len(xs)`), `xs + ys` doesn't concatenate,
+and comparing two lists with `==` is a type error rather than a
+content comparison. A list compared with an integer or text is
+never equal, same as text against an integer. There's no slicing
+and no iterating over a list directly — `for` still only takes
+`range(...)`, so walk indexes with `while` for now. Dicts and
+`input()` are the remaining 0.4.0 increments.
+
+`len`, `ord`, `append`, and `pop` are builtin names when followed
+by `(`. Without the parenthesis they're ordinary variables, so
+`append = 5` works; a function with one of those names can't be
+called, the builtin wins.
 
 `True` and `False` are integer literals, 1 and 0. There is no
 separate boolean type, so `print(True)` prints `1`, `True + True`
@@ -326,8 +369,9 @@ for now.
   x86-64 under Wine, Windows ARM64 through a qemu PE harness with
   kernel32 stubs, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
-- No floats, lists, dicts, classes, imports, or `elif` yet. Text
-  variables are on the development branch, unreleased. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
+- No floats, dicts, classes, imports, or `elif` yet. Text
+  variables and integer lists are on the development branch,
+  unreleased. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
   assignment, error line numbers — is done on the development
   branch, not in 0.2.0.)

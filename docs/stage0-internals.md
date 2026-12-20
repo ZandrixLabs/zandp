@@ -110,8 +110,8 @@ macOS, each on x86-64 and ARM64. Each compiler runs on that system
 and builds programs for that same system — pick the file matching
 your computer, no host/target matrix to decode. Built by
 `tools/make_variants.py` into `dist/`, listings in
-`src/generated/listings/`. On the development branch they are 7,952
-to 18,854 bytes. The cross-compilation templates remain in the
+`src/generated/listings/`. On the development branch they are
+10,257 to 22,698 bytes. The cross-compilation templates remain in the
 compiler internals; bringing cross-compiling back as a `--target`
 flag is a post-self-hosting item.
 
@@ -125,9 +125,10 @@ headers, templates, and runtimes.
 Per variant:
 
 - **Linux x86-64** is the original. `./zandp` itself is untouched
-  and still 4,886 bytes; the development-branch variant is 7,952
-  bytes after the 0.3.0 control flow increments. Full suite native:
-  38/38 compile+run, 29/29 error.
+  and still 4,886 bytes; the development-branch variant is 10,257
+  bytes after the 0.3.0 control flow and 0.4.0 text and list
+  increments. Full suite native: 94/94 (48 language, 33 error,
+  13 runtime-error).
 - **Windows x86-64** is a PE32+ console executable, image base
   `0x400000`, no ASLR (the code uses absolute addresses), one RWX
   `.text` section whose zero-filled tail holds the buffers and
@@ -211,6 +212,29 @@ ARM64 under qemu-aarch64, and Windows x86-64 under Wine; Windows
 ARM64 the same numbers through the qemu PE harness described
 above; macOS x86-64 and ARM64 compile-checked and structurally
 inspected only. Not released yet.
+
+## 0.4.0 text and lists (development branch, not released)
+
+Values are a tag-and-word pair now: tag 0 integer, 1 text, 2 list.
+Text objects are a length followed by bytes. A list is a 24-byte
+header — length, capacity, element-array pointer — over a separate
+array of 64-bit integers that doubles when it fills. Both live in a
+16 MiB bump arena in the generated program; there is no garbage
+collector, and running out is a runtime error. Updating the list
+header in place on growth is what makes aliasing work: every name
+holding the list points at the same header.
+
+Verification for the lists increment: 94/94 native on Linux x86-64
+and 94/94 under qemu-aarch64 for Linux ARM64, compiler and
+generated programs. The ARM64 run is what caught the text
+increment's leftovers — runtime messages not padded to a 4-byte
+boundary (compiled code started misaligned and died with an
+illegal instruction), an allocator align shift encoded as a
+bitfield extract, text printing taking its newline address from
+the zero register, and a stale division-by-zero message address.
+Windows x86-64 wasn't run this time because Wine couldn't start
+in the environment; macOS and Windows ARM64 are structural checks
+only.
 
 ## Next step
 

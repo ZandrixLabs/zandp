@@ -1,0 +1,14 @@
+def addto(xs, v):
+    append(xs, v)
+    return xs
+def make(n):
+    ys = [n]
+    return ys
+xs = make(7)
+ys = xs
+ys[0] = 8
+print(xs[0])
+print(addto(xs, 9)[1])
+print(len(xs))
+xs[-1] = 10
+print(ys[1])

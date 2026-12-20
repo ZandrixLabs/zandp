@@ -135,7 +135,8 @@ end without a `return` and you get 0.
 
 ## What isn't there yet
 
-Floats, lists, dicts, classes, imports, string
-variables — all still to come. The
+Floats, dicts, classes, and imports are still to come. Text
+variables and integer lists exist on the development branch,
+unreleased. The
 [reference](../language-reference.md) lists the exact limits. Read
 them there rather than discovering them the hard way.

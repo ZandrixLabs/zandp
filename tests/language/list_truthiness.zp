@@ -1,0 +1,14 @@
+if []:
+    print(1)
+else:
+    print(0)
+if [0]:
+    print(1)
+print(not [])
+print(not [1])
+print([] or [2])
+print([1] and [])
+xs = [1, 2, 3]
+while xs:
+    print(pop(xs))
+print(len(xs))
