@@ -1,0 +1,8 @@
+print(int("42"))
+print(int("-7"))
+print(int("  +123  "))
+print(int("\t-0\t"))
+print(int(5))
+print(int("007"))
+print(int("9223372036854775807"))
+print(int("-9223372036854775808"))

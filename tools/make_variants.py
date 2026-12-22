@@ -751,7 +751,8 @@ def build_native_arm(variant, regions):
                              "runtime_append", "runtime_pop",
                              "runtime_index_set", "runtime_dict_new",
                              "runtime_dict_put", "runtime_has",
-                             "runtime_dict_snapshot")}
+                             "runtime_dict_snapshot", "runtime_input",
+                             "runtime_int")}
     len32 = {("runtime_template", "runtime_end"):
              offsets["runtime_end"] - offsets["runtime_template"]}
     translated = arm64_host.translate(

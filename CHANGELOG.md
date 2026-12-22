@@ -112,8 +112,8 @@ reserved). Lookup is a linear scan; the entry array doubles when it
 fills, starting at capacity 4, and the header updates in place so
 aliases survive growth.
 
-Three bugs fell out of testing this. Printing text inside a `for`
-loop crashed: the loop condition template produced an integer
+Three bugs fell out of testing dictionaries. Printing text inside a
+`for` loop crashed: the loop condition template produced an integer
 result but left the previous value's tag in the tag register, so
 the truthiness test dereferenced the condition as text. The ARM64
 template that pops the container pair after an index assignment
@@ -124,13 +124,33 @@ Windows PE header's `SizeOfImage` didn't cover the section's
 one was already on the development branch before dictionaries.
 All three are fixed, with regression tests.
 
-Core compiler is 11,188 bytes. Test suite is 116 programs (54
-language, 38 compile-error, 24 runtime-error): 116/116 on Linux
-x86-64 native, 116/116 on Linux ARM64 under qemu-aarch64, and
-116/116 on Windows x86-64 under Wine, compiler and generated
+Fourth 0.4.0 increment, also unreleased: `input()` and `int()`.
+`input()` takes no arguments — there is no prompt argument, print
+one yourself first if you want one — and reads one line from stdin,
+returning it as text without the newline. A CR before the newline
+(CRLF) is stripped as well. At end of input it returns empty text
+rather than stopping the program, and a last line with no newline
+comes back as-is, so `int(input())` at EOF is where the error
+surfaces. Reading is a byte at a time, which is slow and deliberate:
+nothing past the newline is ever consumed, so consecutive calls get
+consecutive lines. The line buffer starts at 64 bytes and doubles
+in the arena when it fills, so long lines work. `int(x)` converts
+an integer to itself and parses text strictly: optional spaces or
+tabs around it, an optional `+` or `-`, then digits and nothing
+else. Empty text, a bare sign, junk after the digits, and values
+outside the signed 64-bit range all stop the program with
+`zandp: runtime error: invalid integer` and exit code 1; a list or
+a dictionary is the usual type error. The test harness learned to
+feed a program stdin from a matching `.stdin` file (otherwise
+`/dev/null`).
+
+Core compiler is 11,924 bytes. Test suite is 139 programs (63
+language, 42 compile-error, 34 runtime-error): 139/139 on Linux
+x86-64 native, 139/139 on Linux ARM64 under qemu-aarch64, and
+139/139 on Windows x86-64 under Wine, compiler and generated
 programs in each case. macOS x86-64, macOS ARM64, and Windows
-ARM64 build and are structurally checked only — not run.
-`input()` with `int()` conversion is what's left of 0.4.0.
+ARM64 build and are structurally checked only — not run. That is
+the last of the 0.4.0 increments on the roadmap; files are 0.5.0.
 
 ## 0.2.0
 

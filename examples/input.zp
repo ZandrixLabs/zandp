@@ -1,0 +1,7 @@
+# Read a name and a number from stdin (development branch)
+print("name?")
+name = input()
+print("number?")
+n = int(input())
+print("hello " + name)
+print(n * 2)

@@ -4,7 +4,9 @@
 #
 # Each tests/language/*.zp must compile, exit 0, and print exactly its .expected
 # file. Each tests/runtime/*.zp must compile, then exit 1 when run
-# with stderr exactly matching its .expected_error file. Each
+# with stderr exactly matching its .expected_error file. A matching
+# .stdin file, when present, is fed to the program; otherwise the
+# program reads from /dev/null, so input() sees EOF. Each
 # tests/error/*.zp must fail to compile with exit code 1,
 # nothing on stdout, and stderr exactly matching its .expected_error
 # file, line number included.
@@ -33,7 +35,9 @@ for src in "$script_dir"/language/*.zp; do
         continue
     fi
     chmod +x "$exe"
-    if ! "$exe" > "$out" 2> "$err"; then
+    stdin_file="$script_dir/language/$name.stdin"
+    [ -e "$stdin_file" ] || stdin_file=/dev/null
+    if ! "$exe" < "$stdin_file" > "$out" 2> "$err"; then
         echo "FAIL $name (program exited non-zero)"
         cat "$err"
         fail=$((fail + 1))
@@ -90,7 +94,9 @@ for src in "$script_dir"/runtime/*.zp; do
         continue
     fi
     chmod +x "$exe"
-    "$exe" > "$out" 2> "$err"
+    stdin_file="$script_dir/runtime/$name.stdin"
+    [ -e "$stdin_file" ] || stdin_file=/dev/null
+    "$exe" < "$stdin_file" > "$out" 2> "$err"
     status=$?
     if [ "$status" -ne 1 ]; then
         echo "FAIL runtime/$name (exit code $status, expected 1)"

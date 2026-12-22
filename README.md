@@ -72,7 +72,7 @@ print(double(21))
 ```
 
 More programs in `examples/`. Tests in `tests/` — `tests/run_tests.sh`,
-116 of them, all passing on the development branch. Full docs at
+139 of them, all passing on the development branch. Full docs at
 https://ZandrixLabs.github.io/zandp/ (same MkDocs setup as llmforge),
 source in `docs/`.
 
@@ -96,13 +96,14 @@ Plenty. It's an early language and the limits are real:
   machine isn't offered; that comes back as a `--target` flag after
   self-hosting.
 - No floats, classes, imports, or `elif` yet. Text variables,
-  integer lists, and dictionaries are on the development branch
-  (0.4.0 increments, unreleased): store text, `len()`, `+` to
-  concatenate, `s[i]` indexing, `ord()`, text comparisons, list
-  literals, `append()`, `pop()`, `xs[i] = v`, dictionary literals
-  with text keys, `d[key]`, `d[key] = v`, `has(d, key)`, and
-  `for k in d:` over the keys in insertion order. `input()` comes
-  next in 0.4.0.
+  integer lists, dictionaries, and `input()`/`int()` are on the
+  development branch (0.4.0 increments, unreleased): store text,
+  `len()`, `+` to concatenate, `s[i]` indexing, `ord()`, text
+  comparisons, list literals, `append()`, `pop()`, `xs[i] = v`,
+  dictionary literals with text keys, `d[key]`, `d[key] = v`,
+  `has(d, key)`, `for k in d:` over the keys in insertion order,
+  `input()` (one line from stdin, no prompt argument, empty text
+  at EOF), and `int()` conversion.
   (0.3.0 control flow is done on the development branch: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
@@ -123,8 +124,9 @@ Plenty. It's an early language and the limits are real:
 0.1.0 was the stage-0 compiler on Linux: integers, print, if/else,
 while, functions. 0.2.0 took that same language to more operating
 systems without changing the syntax. 0.3.0 control flow is done on the development branch (see above),
-and so are the first two 0.4.0 increments, text values and integer
-lists, and dictionaries. Next up is `input()`, then file read/write —
+and so are the 0.4.0 increments: text values, integer lists,
+dictionaries, and `input()` with `int()` conversion. Next up is
+file read/write —
 enough to write the compiler in ZandP itself and self-host.
 
 ## Operating systems
@@ -134,21 +136,22 @@ Six native variants, named `zandp-<os>-<arch>` (`.exe` on Windows):
 `zandp-macos-x86_64`, `zandp-linux-arm64`, `zandp-windows-arm64.exe`,
 `zandp-macos-arm64`. Pick the one matching your computer. Each runs
 there and builds programs for that same system. On the development
-branch they are 11,349 to 24,502 bytes. Same language everywhere; only
+branch they are 12,085 to 25,442 bytes. Same language everywhere; only
 the executable format and generated runtime change (ELF, PE with a
 kernel32 import table, or Mach-O). 0.2.0 is still the latest release;
 the six-variant layout ships with the next monthly release.
 
 What we've actually run on the development branch for the
-dictionaries increment (116 tests: 54 language, 38 compile-error,
-24 runtime-error): Linux x86-64 116/116 native, Linux ARM64
-116/116 under qemu-aarch64, and Windows x86-64 116/116 under Wine,
-compiler and generated programs in each case. Testing it turned up
-three bugs: printing text inside a `for` loop crashed because the
-loop condition left a stale tag behind, an ARM64 stack template
-popped 24 bytes instead of 16 after index assignment, and the
-Windows PE header's `SizeOfImage` didn't cover the section, which
-Wine rejected outright. All fixed. macOS and Windows ARM64 are
+`input()`/`int()` increment, on top of dictionaries (139 tests:
+63 language, 42 compile-error, 34 runtime-error): Linux x86-64
+139/139 native, Linux ARM64 139/139 under qemu-aarch64, and
+Windows x86-64 139/139 under Wine, compiler and generated
+programs in each case. Testing dictionaries turned up three bugs:
+printing text inside a `for` loop crashed because the loop
+condition left a stale tag behind, an ARM64 stack template popped
+24 bytes instead of 16 after index assignment, and the Windows PE
+header's `SizeOfImage` didn't cover the section, which Wine
+rejected outright. All fixed. macOS and Windows ARM64 are
 structural checks only, as before — not run.
 Earlier 0.3.0 verification (67 tests) was:
 
