@@ -1267,6 +1267,16 @@ b9 03 00 00 00                                  ; mov ecx,3
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:parse_builtin_ord                      ; jne maybe ord(
+48 be @addr64:kw_int                            ; mov rsi,kw_int
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_int                  ; jne maybe int(
+48 be @addr64:kw_input                          ; mov rsi,kw_input
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_input                ; jne maybe input(
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
 3c 28                                           ; cmp al,'('
@@ -1305,6 +1315,22 @@ parse_builtin_len:
 eb @rel8:parse_builtin_common                   ; jmp common
 parse_builtin_ord:
 48 b8 @genaddr64:runtime_ord                    ; mov rax,runtime_ord in generated
+eb @rel8:parse_builtin_common                   ; jmp common
+parse_builtin_int:
+48 b8 @genaddr64:runtime_int                    ; mov rax,runtime_int in generated
+eb @rel8:parse_builtin_common                   ; jmp common
+parse_builtin_input:
+48 b8 @genaddr64:runtime_input                  ; mov rax,runtime_input in generated
+50                                              ; push rax (runtime address)
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+3c 28                                           ; cmp al,'('
+75 @rel8:parse_builtin_var                      ; jne variable named input
+e8 @rel32:advance                               ; call advance (past '(')
+b0 29                                           ; mov al,')'
+e8 @rel32:expect_char                           ; call expect_char (input takes no arguments)
+58                                              ; pop rax (runtime address)
+e9 @rel32:emit_call_to                          ; jmp emit_call_to
 parse_builtin_common:
 50                                              ; push rax (runtime address)
 e8 @rel32:skip_spaces                           ; call skip_spaces
@@ -1700,6 +1726,16 @@ b9 03 00 00 00                                  ; mov ecx,3
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:stmt_restore_expr                      ; jne builtin statement ord(
+48 be @addr64:kw_int                            ; mov rsi,kw_int
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement int(
+48 be @addr64:kw_input                          ; mov rsi,kw_input
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement input(
 e8 @rel32:check_reserved                        ; call check_reserved (no calling and/or/not)
 e8 @rel32:parse_call                            ; call parse_call
 e8 @rel32:end_of_line                           ; call end_of_line
@@ -2243,6 +2279,10 @@ kw_append:
 61 70 70 65 6e 64                               ; "append"
 kw_pop:
 70 6f 70                                        ; "pop"
+kw_int:
+69 6e 74                                        ; "int"
+kw_input:
+69 6e 70 75 74                                  ; "input"
 msg_error:
 7a 61 6e 64 70 3a 20 65 72 72 6f 72 3a 20 6c 69 ; "zandp: error: li"
 6e 65 20                                        ; "ne "
@@ -2758,6 +2798,160 @@ rt_cmp_finish:
 5e                                              ; pop rsi
 5b                                              ; pop rbx
 c3                                              ; ret
+; input(): read one line from stdin, byte at a time so nothing
+; past the newline is consumed. Returns text without the newline;
+; a CR before it (CRLF) is stripped too. EOF with no bytes -- or a
+; read error, which is treated as EOF -- returns empty text, and a
+; final line with no newline is returned as-is. The buffer starts
+; at 64 bytes of capacity and doubles in the arena when it fills.
+runtime_input:
+53                                              ; push rbx
+41 56                                           ; push r14
+41 57                                           ; push r15
+41 b8 49 00 00 00                               ; mov r8d,73 (64 capacity + header + terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (object)
+45 31 f6                                        ; xor r14d,r14d (length)
+41 bf 40 00 00 00                               ; mov r15d,64 (capacity)
+rt_input_loop:
+4d 39 fe                                        ; cmp r14,r15 (length vs capacity)
+0f 82 @rel32:rt_input_read                      ; jb read (room left)
+4d 01 ff                                        ; add r15,r15 (double capacity)
+4d 89 f8                                        ; mov r8,r15
+49 83 c0 09                                     ; add r8,9 (header + terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+50                                              ; push rax (new object)
+48 8d 73 08                                     ; lea rsi,[rbx+8] (old bytes)
+48 8d 78 08                                     ; lea rdi,[rax+8] (new bytes)
+4c 89 f1                                        ; mov rcx,r14 (length)
+e8 @rel32:rt_copy                               ; call copy
+5b                                              ; pop rbx (new object)
+e9 @rel32:rt_input_loop                         ; jmp loop
+rt_input_read:
+48 83 ec 08                                     ; sub rsp,8 (byte buffer)
+31 c0                                           ; xor eax,eax (read)
+31 ff                                           ; xor edi,edi (stdin)
+48 89 e6                                        ; mov rsi,rsp (buffer)
+ba 01 00 00 00                                  ; mov edx,1 (one byte)
+0f 05                                           ; syscall (read)
+48 83 f8 01                                     ; cmp rax,1 (bytes read)
+0f 85 @rel32:rt_input_eof                       ; jne eof (0 or error)
+48 0f b6 04 24                                  ; movzx rax,byte [rsp]
+48 83 c4 08                                     ; add rsp,8
+3c 0a                                           ; cmp al,10 (newline)
+0f 84 @rel32:rt_input_done                      ; je done
+42 88 44 33 08                                  ; mov [rbx+r14+8],al (store byte)
+49 ff c6                                        ; inc r14 (length)
+e9 @rel32:rt_input_loop                         ; jmp loop
+rt_input_eof:
+48 83 c4 08                                     ; add rsp,8
+e9 @rel32:rt_input_done                         ; jmp done
+rt_input_done:
+4d 85 f6                                        ; test r14,r14 (length)
+0f 84 @rel32:rt_input_finish                    ; je finish (empty)
+42 80 7c 33 07 0d                               ; cmp byte [rbx+r14+7],13 (trailing CR?)
+0f 85 @rel32:rt_input_finish                    ; jne finish
+49 ff ce                                        ; dec r14 (strip CR)
+rt_input_finish:
+4c 89 33                                        ; mov [rbx],r14 (length)
+42 c6 44 33 08 00                               ; mov byte [rbx+r14+8],0 (terminator)
+48 89 d8                                        ; mov rax,rbx (the text)
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+41 5f                                           ; pop r15
+41 5e                                           ; pop r14
+5b                                              ; pop rbx
+c3                                              ; ret
+; int(x): an integer converts to itself. Text is parsed strictly:
+; optional surrounding spaces/tabs, an optional + or -, then one or
+; more digits and nothing else. Anything else, including a value
+; outside the signed 64-bit range, is the invalid-integer runtime
+; error. A list (or any other kind) is a type error.
+runtime_int:
+49 83 fc 00                                     ; cmp r12,0 (int?)
+0f 84 @rel32:rt_int_ret                         ; je ret (already an integer)
+49 83 fc 01                                     ; cmp r12,1 (text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 8b 10                                        ; mov rdx,[rax] (length)
+48 8d 70 08                                     ; lea rsi,[rax+8] (bytes)
+31 c9                                           ; xor ecx,ecx (index)
+31 c0                                           ; xor eax,eax (magnitude)
+45 31 c0                                        ; xor r8d,r8d (sign flag)
+45 31 d2                                        ; xor r10d,r10d (digits seen)
+rt_int_lead:
+48 39 d1                                        ; cmp rcx,rdx (index vs length)
+0f 83 @rel32:runtime_value_error                ; jae invalid (empty or all spaces)
+4c 0f b6 0c 0e                                  ; movzx r9,byte [rsi+rcx]
+49 83 f9 20                                     ; cmp r9,32 (space)
+0f 84 @rel32:rt_int_lead_adv                    ; je skip
+49 83 f9 09                                     ; cmp r9,9 (tab)
+0f 84 @rel32:rt_int_lead_adv                    ; je skip
+e9 @rel32:rt_int_sign                           ; jmp sign
+rt_int_lead_adv:
+48 ff c1                                        ; inc rcx
+e9 @rel32:rt_int_lead                           ; jmp lead
+rt_int_sign:
+49 83 f9 2d                                     ; cmp r9,'-'
+0f 85 @rel32:rt_int_plus                        ; jne plus check
+41 b8 01 00 00 00                               ; mov r8d,1 (negative)
+48 ff c1                                        ; inc rcx
+e9 @rel32:rt_int_digits                         ; jmp digits
+rt_int_plus:
+49 83 f9 2b                                     ; cmp r9,'+'
+0f 85 @rel32:rt_int_digits                      ; jne digits
+48 ff c1                                        ; inc rcx
+rt_int_digits:
+48 39 d1                                        ; cmp rcx,rdx
+0f 83 @rel32:rt_int_finish                      ; jae finish
+4c 0f b6 0c 0e                                  ; movzx r9,byte [rsi+rcx]
+49 83 f9 20                                     ; cmp r9,32 (space)
+0f 84 @rel32:rt_int_trail                       ; je trailing spaces
+49 83 f9 09                                     ; cmp r9,9 (tab)
+0f 84 @rel32:rt_int_trail                       ; je trailing spaces
+49 83 f9 30                                     ; cmp r9,'0'
+0f 82 @rel32:runtime_value_error                ; jb invalid
+49 83 f9 39                                     ; cmp r9,'9'
+0f 87 @rel32:runtime_value_error                ; ja invalid
+49 83 e9 30                                     ; sub r9,'0' (digit)
+49 bb cc cc cc cc cc cc cc 0c                   ; mov r11,922337203685477580 (limit / 10)
+4c 39 d8                                        ; cmp rax,r11 (magnitude vs limit/10)
+0f 87 @rel32:runtime_value_error                ; ja invalid (overflow)
+0f 82 @rel32:rt_int_ok                          ; jb ok
+4d 89 c3                                        ; mov r11,r8 (sign flag)
+49 83 c3 07                                     ; add r11,7 (last digit allowed: 7 or 8)
+4d 39 d9                                        ; cmp r9,r11 (digit vs allowed)
+0f 87 @rel32:runtime_value_error                ; ja invalid (overflow)
+rt_int_ok:
+48 6b c0 0a                                     ; imul rax,rax,10
+4c 01 c8                                        ; add rax,r9 (digit)
+49 ff c2                                        ; inc r10 (digits seen)
+48 ff c1                                        ; inc rcx
+e9 @rel32:rt_int_digits                         ; jmp digits
+rt_int_trail:
+48 39 d1                                        ; cmp rcx,rdx
+0f 83 @rel32:rt_int_finish                      ; jae finish
+4c 0f b6 0c 0e                                  ; movzx r9,byte [rsi+rcx]
+49 83 f9 20                                     ; cmp r9,32 (space)
+0f 84 @rel32:rt_int_trail_adv                   ; je skip
+49 83 f9 09                                     ; cmp r9,9 (tab)
+0f 84 @rel32:rt_int_trail_adv                   ; je skip
+e9 @rel32:runtime_value_error                   ; jmp invalid (junk after digits)
+rt_int_trail_adv:
+48 ff c1                                        ; inc rcx
+e9 @rel32:rt_int_trail                          ; jmp trail
+rt_int_finish:
+4d 85 d2                                        ; test r10,r10 (digits seen)
+0f 84 @rel32:runtime_value_error                ; je invalid (no digits)
+4d 85 c0                                        ; test r8,r8 (sign flag)
+0f 84 @rel32:rt_int_pos                         ; je positive
+48 f7 d8                                        ; neg rax
+rt_int_pos:
+45 31 e4                                        ; xor r12d,r12d (int tag)
+rt_int_ret:
+c3                                              ; ret
+runtime_value_error:
+48 8d 35 @rel32:rt_value_msg                    ; lea rsi,[rip+msg]
+ba 26 00 00 00                                  ; mov edx,38
+e9 @rel32:rt_error_write                        ; jmp error write
 rt_type_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
 72 72 6f 72 3a 20 74 79 70 65 20 65 72 72 6f 72  ; 'rror: type error'
@@ -2773,6 +2967,10 @@ rt_oom_msg:
 rt_divmsg:
 7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
 62 79 20 7a 65 72 6f 0a                         ; "by zero\n"
+rt_value_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 69 6e 76 61 6c 69 64 20 69 6e  ; 'rror: invalid in'
+74 65 67 65 72 0a                               ; 'teger\n'
 runtime_end:
 gen_header_template:
 ; ---- header: Linux ELF64 x86-64 (120 bytes, code follows) ----

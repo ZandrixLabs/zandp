@@ -101,13 +101,52 @@ and comparing two lists with `==` is a type error rather than a
 content comparison. A list compared with an integer or text is
 never equal, same as text against an integer. There's no slicing
 and no iterating over a list directly — `for` still only takes
-`range(...)`, so walk indexes with `while` for now. Dicts and
-`input()` are the remaining 0.4.0 increments.
+`range(...)`, so walk indexes with `while` for now. Dicts are the
+remaining 0.4.0 increment.
 
-`len`, `ord`, `append`, and `pop` are builtin names when followed
-by `(`. Without the parenthesis they're ordinary variables, so
-`append = 5` works; a function with one of those names can't be
-called, the builtin wins.
+`len`, `ord`, `append`, `pop`, `int`, and `input` are builtin
+names when followed by `(`. Without the parenthesis they're
+ordinary variables, so `append = 5` works; a function with one of
+those names can't be called, the builtin wins.
+
+## Input and conversion
+
+On the development branch (0.4.0 increment, unreleased), `input()`
+reads one line from standard input and returns it as text, without
+the newline at the end. It takes no arguments — there is no prompt
+argument, so print a prompt yourself first if you want one, and
+`input("name")` is a compile error. A carriage return before the
+newline is stripped too, so CRLF input reads the same as LF. At
+end of input, `input()` returns empty text instead of stopping
+the program; it keeps returning empty text if you call it again. A
+final line with no newline is returned as-is. Lines can be long —
+the buffer doubles as it fills — and nothing past the newline is
+consumed, so consecutive calls read consecutive lines.
+
+```zandp
+name = input()
+print("hello " + name)
+```
+
+`int(x)` converts a value to an integer. An integer converts to
+itself. Text is parsed strictly: spaces or tabs may surround it,
+then an optional `+` or `-`, then one or more digits, and nothing
+else. So `int("42")` is 42, `int("  -7 ")` is -7, and
+`int("9223372036854775807")` and `int("-9223372036854775808")`
+are the ends of the range. Empty text, a bare sign, junk after the
+digits (`int("12a")`, `int("4 2")`), and values outside the signed
+64-bit range stop the program with
+`zandp: runtime error: invalid integer` and exit code 1. A list
+is a type error, the same as `len(5)`. That makes the usual
+read-a-number pattern:
+
+```zandp
+n = int(input())
+print(n * 2)
+```
+
+At end of input that is `int("")`, so it stops with the
+invalid-integer error rather than inventing a number.
 
 `True` and `False` are integer literals, 1 and 0. There is no
 separate boolean type, so `print(True)` prints `1`, `True + True`
@@ -370,8 +409,8 @@ for now.
   kernel32 stubs, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
 - No floats, dicts, classes, imports, or `elif` yet. Text
-  variables and integer lists are on the development branch,
-  unreleased. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
+  variables, integer lists, and `input()`/`int()` are on the
+  development branch, unreleased. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
   assignment, error line numbers — is done on the development
   branch, not in 0.2.0.)

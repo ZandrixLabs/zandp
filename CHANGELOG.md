@@ -88,6 +88,40 @@ is missing), so Windows x86-64 wasn't run for this increment;
 macOS and Windows ARM64 build and are structurally checked only.
 Dicts and `input()` are what's left of 0.4.0.
 
+Another 0.4.0 increment, also unreleased: `input()` and `int()`.
+`input()` takes no arguments — there is no prompt argument, print
+one yourself first if you want one — and reads one line from stdin,
+returning it as text without the newline. A CR before the newline
+(CRLF) is stripped as well. At end of input it returns empty text
+rather than stopping the program, and a last line with no newline
+comes back as-is, so `int(input())` at EOF is where the error
+surfaces. Reading is a byte at a time, which is slow and deliberate:
+nothing past the newline is ever consumed, so consecutive calls get
+consecutive lines. The line buffer starts at 64 bytes and doubles
+in the arena when it fills, so long lines work. `int(x)` converts
+an integer to itself and parses text strictly: optional spaces or
+tabs around it, an optional `+` or `-`, then digits and nothing
+else. Empty text, a bare sign, junk after the digits, and values
+outside the signed 64-bit range all stop the program with
+`zandp: runtime error: invalid integer` and exit code 1; a list is
+the usual type error. Core compiler is 10,832 bytes. The test
+harness learned to feed a program stdin from a matching `.stdin`
+file (otherwise `/dev/null`), and the suite is 115 programs (56
+language, 37 compile-error, 22 runtime-error): 115/115 on Linux
+x86-64 native, 115/115 on Linux ARM64 under qemu-aarch64, and
+113/115 on Windows x86-64 under Wine 9.0, compiler and generated
+programs both. The two Windows failures, `for_range` and
+`for_in_function`, crash printing inside a `for` loop; we
+reproduced that on the unmodified development branch, so it
+predates this increment and is not fixed here. Getting Wine running again took a header fix: the
+PE `SizeOfImage` (0x101000) did not cover the section
+`VirtualSize` (0x1020000), so Wine rejected the Windows compiler
+and its programs as a bad executable format; it is 0x1021000 now,
+in both PE headers. That was already broken before this increment.
+macOS x86-64, macOS ARM64, and Windows ARM64 are built and
+structurally checked only, not run. Dictionaries are what's left
+of 0.4.0.
+
 ## 0.2.0
 
 More operating systems. Hosts: Linux, Windows, macOS on x86-64.

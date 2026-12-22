@@ -111,7 +111,7 @@ and builds programs for that same system — pick the file matching
 your computer, no host/target matrix to decode. Built by
 `tools/make_variants.py` into `dist/`, listings in
 `src/generated/listings/`. On the development branch they are
-10,257 to 22,698 bytes. The cross-compilation templates remain in the
+10,993 to 23,638 bytes. The cross-compilation templates remain in the
 compiler internals; bringing cross-compiling back as a `--target`
 flag is a post-self-hosting item.
 
@@ -125,10 +125,10 @@ headers, templates, and runtimes.
 Per variant:
 
 - **Linux x86-64** is the original. `./zandp` itself is untouched
-  and still 4,886 bytes; the development-branch variant is 10,257
-  bytes after the 0.3.0 control flow and 0.4.0 text and list
-  increments. Full suite native: 94/94 (48 language, 33 error,
-  13 runtime-error).
+  and still 4,886 bytes; the development-branch variant is 10,993
+  bytes after the 0.3.0 control flow and the 0.4.0 text, list, and
+  input increments. Full suite native: 115/115 (56 language, 37
+  error, 22 runtime-error).
 - **Windows x86-64** is a PE32+ console executable, image base
   `0x400000`, no ASLR (the code uses absolute addresses), one RWX
   `.text` section whose zero-filled tail holds the buffers and
@@ -235,6 +235,52 @@ the zero register, and a stale division-by-zero message address.
 Windows x86-64 wasn't run this time because Wine couldn't start
 in the environment; macOS and Windows ARM64 are structural checks
 only.
+
+## 0.4.0 input and int conversion (development branch, not released)
+
+`input()` is a zero-argument builtin; `int(x)` reuses the
+one-argument builtin path `len`/`ord`/`pop` already had. The
+runtime work is per operating system, in each runtime fragment,
+because reading stdin is where the systems differ: a `read`
+syscall on Linux, the BSD-numbered one with its carry-flag error
+check on macOS, `ReadFile` on the standard input handle through
+the kernel32 import table on Windows. All of them read a byte at
+a time into an arena buffer that starts at 64 bytes of capacity
+and doubles when it fills, copying the line so far. Byte at a
+time is slow; it is also the simplest way to never consume past
+the newline, which is what makes consecutive `input()` calls read
+consecutive lines with no buffered state to keep between calls.
+EOF, and a failed read, both end the line: empty text if nothing
+was read yet. A trailing CR is stripped, so CRLF and LF input
+agree.
+
+`int()` parses in the runtime too. It accumulates the magnitude
+as an unsigned value and checks it against 922337203685477580
+(the limit divided by ten) before each multiply, with the last
+digit capped at 7, or 8 when a minus sign was seen. That is what
+lets `-9223372036854775808` parse while
+`9223372036854775808` is the invalid-integer runtime error
+instead of wrapping. The ARM64 copies of both functions sit
+after the runtime message data, so the hand-computed `adr`
+offsets in the older error paths did not move; the new error
+message is addressed with an `adr` whose offset is the three
+instructions in front of it.
+
+Verification for this increment: 115/115 native on Linux x86-64,
+115/115 under qemu-aarch64 for Linux ARM64, and 113/115 under
+Wine 9.0 for Windows x86-64, compiler and generated programs.
+The two Windows failures are `for_range` and `for_in_function`,
+which crash printing inside a `for` loop; reproduced on the
+unmodified development branch, so pre-existing and not fixed
+here.
+The Wine run needed the PE `SizeOfImage` corrected first (it did
+not cover the section `VirtualSize`, and Wine rejected the
+executables); both PE headers carry the fix. The new ARM64 and
+x86-64 runtime blocks were also checked by disassembly
+(llvm-objdump/objdump, inspection only), which caught two
+encoding mistakes before the suite did. macOS x86-64, macOS
+ARM64, and Windows ARM64 are built and structurally checked
+only, not run.
 
 ## Next step
 

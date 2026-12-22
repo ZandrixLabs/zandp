@@ -3,7 +3,9 @@
 Each `.zp` file in this directory is a test program, and the matching
 `.expected` file holds its exact expected standard output. A test passes
 when the program compiles, runs with exit code 0, and prints exactly what
-the `.expected` file contains.
+the `.expected` file contains. A matching `.stdin` file, when present,
+is fed to the program when it runs; without one the program reads from
+`/dev/null`, so `input()` sees end of input.
 
 The programs in `error/` are the opposite: each one is invalid, and
 compiling it must fail with exit code 1, nothing on stdout, and
@@ -35,6 +37,9 @@ expectation in words. The error cases are:
 - `append_one_arg.zp` / `append_three_args.zp` — `append` takes
   exactly two arguments
 - `pop_two_args.zp` — `pop` takes exactly one
+- `input_prompt_arg.zp` / `input_one_arg.zp` — `input` takes no
+  arguments; there is no prompt argument
+- `int_no_args.zp` / `int_two_args.zp` — `int` takes exactly one
 - `error_line_deep.zp` / `error_line_in_function.zp` — the reported line
   number counts comments, blank lines, and function bodies correctly
 
@@ -45,7 +50,10 @@ errors so far — index out of bounds (text and list, read and
 write, negative included), text plus integer, `len()` of an
 integer, popping an empty list, appending text to a list or
 anything to an integer, printing a list, list plus list, list
-equals list, and assigning text into a list.
+equals list, assigning text into a list, and `int()` of text that
+is not a number (empty, a bare sign, junk after the digits, out
+of the 64-bit range, and `int(input())` at end of input or on a
+non-numeric line, fed through `.stdin` files).
 
 Run everything with:
 
