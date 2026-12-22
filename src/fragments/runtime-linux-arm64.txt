@@ -46,7 +46,7 @@ runtime_print_str:
 c0 03 5f d6                                     ; ret
 runtime_divzero:
 40 00 80 d2                                     ; mov x0,#2 (stderr)
-41 2f 00 70                                     ; adr x1,rt_divmsg
+@armadr:1:rt_divmsg                             ; adr x1,rt_divmsg
 02 03 80 d2                                     ; mov x2,#24
 08 08 80 d2                                     ; mov x8,#64 (write)
 01 00 00 d4                                     ; svc #0
@@ -76,17 +76,21 @@ ff 43 00 91                                      ; add sp,sp,#16
 fd 7b c1 a8                                      ; ldp x29,x30,[sp],#16
 c0 03 5f d6                                      ; ret
 runtime_type_error:
-81 28 00 10                                      ; adr x1,rt_type_msg
+@armadr:1:rt_type_msg                           ; adr x1,rt_type_msg
 22 04 80 d2                                      ; mov x2,#33
 @armb:rt_error_write                             ; b error write
 runtime_index_error:
-21 29 00 30                                      ; adr x1,rt_index_msg
+@armadr:1:rt_index_msg                          ; adr x1,rt_index_msg
 42 05 80 d2                                      ; mov x2,#42
 @armb:rt_error_write                             ; b error write
 runtime_oom:
-01 2a 00 70                                      ; adr x1,rt_oom_msg
+@armadr:1:rt_oom_msg                            ; adr x1,rt_oom_msg
 82 04 80 d2                                      ; mov x2,#36
 @armb:rt_error_write                             ; b error write
+runtime_missing_key:
+@armadr:1:rt_missing_msg                        ; adr x1,rt_missing_msg
+42 04 80 d2                                     ; mov x2,#34
+@armb:rt_error_write                            ; b error write
 rt_error_write:
 40 00 80 d2                                      ; mov x0,#2 (stderr)
 08 08 80 d2                                      ; mov x8,#64 (write)
@@ -183,7 +187,7 @@ c0 03 5f d6                                      ; ret
 runtime_len:
 ff 00 00 f1                                      ; cmp x7,#0 (int?)
 @armbc:0:runtime_type_error                      ; b.eq type error
-ff 08 00 f1                                      ; cmp x7,#2 (text or list?)
+ff 0c 00 f1                                     ; cmp x7,#3 (text, list, or dict?)
 @armbc:8:runtime_type_error                      ; b.hi type error
 00 00 40 f9                                      ; ldr x0,[x0] (length)
 07 00 80 d2                                      ; mov x7,#0
@@ -198,23 +202,25 @@ ff 04 00 f1                                      ; cmp x7,#1
 07 00 80 d2                                      ; mov x7,#0
 c0 03 5f d6                                      ; ret
 runtime_index:
-1f 01 00 f1                                      ; cmp x8,#0 (index int?)
-@armbc:1:runtime_type_error                      ; b.ne type error
-ff 04 00 f1                                      ; cmp x7,#1 (text?)
-@armbc:0:rt_index_text                           ; b.eq text
-ff 08 00 f1                                      ; cmp x7,#2 (list?)
-@armbc:1:runtime_type_error                      ; b.ne type error
-02 00 40 f9                                      ; ldr x2,[x0] (length)
-3f 00 00 f1                                      ; cmp x1,#0 (index)
-@armbc:10:rt_list_index_pos                      ; b.ge positive
-21 00 02 8b                                      ; add x1,x1,x2 (negative from end)
+ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
+@armbc:0:rt_index_dict                          ; b.eq dict
+1f 01 00 f1                                     ; cmp x8,#0 (index int?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 04 00 f1                                     ; cmp x7,#1 (text?)
+@armbc:0:rt_index_text                          ; b.eq text
+ff 08 00 f1                                     ; cmp x7,#2 (list?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+02 00 40 f9                                     ; ldr x2,[x0] (length)
+3f 00 00 f1                                     ; cmp x1,#0 (index)
+@armbc:10:rt_list_index_pos                     ; b.ge positive
+21 00 02 8b                                     ; add x1,x1,x2 (negative from end)
 rt_list_index_pos:
-3f 00 02 eb                                      ; cmp x1,x2 (length)
-@armbc:2:runtime_index_error                     ; b.hs index error
-00 08 40 f9                                      ; ldr x0,[x0,#16] (array)
-00 78 61 f8                                      ; ldr x0,[x0,x1,lsl #3] (element)
-07 00 80 d2                                      ; mov x7,#0 (int tag)
-c0 03 5f d6                                      ; ret
+3f 00 02 eb                                     ; cmp x1,x2 (length)
+@armbc:2:runtime_index_error                    ; b.hs index error
+00 08 40 f9                                     ; ldr x0,[x0,#16] (array)
+00 78 61 f8                                     ; ldr x0,[x0,x1,lsl #3] (element)
+07 00 80 d2                                     ; mov x7,#0 (int tag)
+c0 03 5f d6                                     ; ret
 rt_index_text:
 02 00 40 f9                                      ; ldr x2,[x0] (length)
 3f 00 00 f1                                      ; cmp x1,#0
@@ -247,6 +253,17 @@ f3 13 40 f9                                      ; ldr x19,[sp,#32]
 fe 17 40 f9                                      ; ldr x30,[sp,#40]
 ff c3 00 91                                      ; add sp,sp,#48
 c0 03 5f d6                                      ; ret
+rt_index_dict:
+1f 05 00 f1                                     ; cmp x8,#1 (key text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+fd 7b bf a9                                     ; stp x29,x30,[sp,#-16]!
+@armbl:rt_dict_find                             ; bl find
+1f 00 00 f1                                     ; cmp x0,#0
+fd 7b c1 a8                                     ; ldp x29,x30,[sp],#16
+@armbc:0:runtime_missing_key                    ; b.eq missing key
+07 04 40 f9                                     ; ldr x7,[x0,#8] (value tag)
+00 08 40 f9                                     ; ldr x0,[x0,#16] (value word)
+c0 03 5f d6                                     ; ret
 ; Integer lists (tag 2): a 24-byte header in the arena holds
 ; length, capacity, and a pointer to a separate element array of
 ; capacity signed 64-bit integers. Growth doubles the array and
@@ -329,9 +346,12 @@ ff 08 00 f1                                      ; cmp x7,#2 (list?)
 00 78 69 f8                                      ; ldr x0,[x0,x9,lsl #3] (last element)
 07 00 80 d2                                      ; mov x7,#0 (int tag)
 c0 03 5f d6                                      ; ret
-; runtime_list_set: x2/x3 container pair, x0/x7 index pair,
-; x1/x8 value pair. Returns the value.
-runtime_list_set:
+; runtime_index_set: x2/x3 container pair, x0/x7 index or key
+; pair, x1/x8 value pair. Lists store integers only and return
+; the value; dicts store any value (runtime_dict_put).
+runtime_index_set:
+7f 0c 00 f1                                     ; cmp x3,#3 (dict?)
+@armbc:0:runtime_dict_put                       ; b.eq dict put
 7f 08 00 f1                                      ; cmp x3,#2 (list?)
 @armbc:1:runtime_type_error                      ; b.ne type error
 ff 00 00 f1                                      ; cmp x7,#0 (index int?)
@@ -350,6 +370,192 @@ rt_list_set_pos:
 e0 03 01 aa                                      ; mov x0,x1 (the value)
 07 00 80 d2                                      ; mov x7,#0 (int tag)
 c0 03 5f d6                                      ; ret
+; Dictionaries (tag 3): a 24-byte header in the arena holds
+; length, capacity, and a pointer to a separate entry array.
+; Each entry is 32 bytes: key text pointer, value tag, value
+; word, reserved zero. Keys are text, compared by content, and
+; entries stay in insertion order; overwriting a key keeps its
+; position. Lookup is a linear scan. Growth doubles the entry
+; array and updates the header in place, so aliases see writes.
+; Values are any tagged value, unlike integer-only list elements.
+runtime_dict_new:
+ff c3 00 d1                                     ; sub sp,sp,#48
+fe 17 00 f9                                     ; str x30,[sp,#40]
+f3 13 00 f9                                     ; str x19,[sp,#32]
+0a 03 80 d2                                     ; mov x10,#24 (header size)
+@armbl:runtime_alloc                            ; bl alloc
+f3 03 00 aa                                     ; mov x19,x0 (header)
+0a 10 80 d2                                     ; mov x10,#128 (4 entries)
+@armbl:runtime_alloc                            ; bl alloc
+60 0a 00 f9                                     ; str x0,[x19,#16] (entry array)
+7f 02 00 f9                                     ; str xzr,[x19] (length 0)
+89 00 80 d2                                     ; mov x9,#4 (capacity)
+69 06 00 f9                                     ; str x9,[x19,#8] (capacity)
+e0 03 13 aa                                     ; mov x0,x19
+67 00 80 d2                                     ; mov x7,#3 (dict tag)
+f3 13 40 f9                                     ; ldr x19,[sp,#32]
+fe 17 40 f9                                     ; ldr x30,[sp,#40]
+ff c3 00 91                                     ; add sp,sp,#48
+c0 03 5f d6                                     ; ret
+; runtime_dict_put: x2/x3 dict pair, x0/x7 key pair, x1/x8
+; value pair. Returns the dict. Used by dict literals and by
+; d[key] = value through runtime_index_set.
+runtime_dict_put:
+7f 0c 00 f1                                     ; cmp x3,#3 (dict?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 04 00 f1                                     ; cmp x7,#1 (key text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+f7 0b 00 f9                                     ; str x23,[sp,#16]
+f3 03 02 aa                                     ; mov x19,x2 (dict)
+f4 03 00 aa                                     ; mov x20,x0 (key)
+f5 03 01 aa                                     ; mov x21,x1 (value word)
+f6 03 08 aa                                     ; mov x22,x8 (value tag)
+e0 03 02 aa                                     ; mov x0,x2 (dict)
+e1 03 14 aa                                     ; mov x1,x20 (key)
+@armbl:rt_dict_find                             ; bl find
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:rt_dict_put_store                      ; b.ne store (existing entry)
+69 02 40 f9                                     ; ldr x9,[x19] (length)
+6b 06 40 f9                                     ; ldr x11,[x19,#8] (capacity)
+3f 01 0b eb                                     ; cmp x9,x11
+@armbc:3:rt_dict_put_append                     ; b.lo append (room left)
+77 01 0b 8b                                     ; add x23,x11,x11 (new capacity)
+ea 03 17 aa                                     ; mov x10,x23
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10 (bytes)
+@armbl:runtime_alloc                            ; bl alloc
+ed 03 00 aa                                     ; mov x13,x0 (new array)
+61 0a 40 f9                                     ; ldr x1,[x19,#16] (old array)
+e2 03 0d aa                                     ; mov x2,x13 (new array)
+63 02 40 f9                                     ; ldr x3,[x19] (length)
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3 (bytes to copy)
+@armbl:rt_copy                                  ; bl copy
+6d 0a 00 f9                                     ; str x13,[x19,#16] (array)
+77 06 00 f9                                     ; str x23,[x19,#8] (capacity)
+rt_dict_put_append:
+69 02 40 f9                                     ; ldr x9,[x19] (length)
+60 0a 40 f9                                     ; ldr x0,[x19,#16] (entries)
+00 14 09 8b                                     ; add x0,x0,x9,lsl #5 (entry)
+29 05 00 91                                     ; add x9,x9,#1 (length)
+69 02 00 f9                                     ; str x9,[x19] (length)
+rt_dict_put_store:
+14 00 00 f9                                     ; str x20,[x0] (key)
+16 04 00 f9                                     ; str x22,[x0,#8] (value tag)
+15 08 00 f9                                     ; str x21,[x0,#16] (value word)
+1f 0c 00 f9                                     ; str xzr,[x0,#24] (reserved)
+e0 03 13 aa                                     ; mov x0,x19 (the dict)
+67 00 80 d2                                     ; mov x7,#3 (dict tag)
+f7 0b 40 f9                                     ; ldr x23,[sp,#16]
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+c0 03 5f d6                                     ; ret
+; rt_dict_find: x0 = dict, x1 = key text. Returns x0 = entry
+; pointer, or 0 when the key is absent. Clobbers x2-x6, x9,
+; x11-x13; preserves x7, x8, x19-x23, x30.
+rt_dict_find:
+02 00 40 f9                                     ; ldr x2,[x0] (length)
+03 08 40 f9                                     ; ldr x3,[x0,#16] (entries)
+04 00 80 d2                                     ; mov x4,#0 (index)
+rt_dict_find_loop:
+9f 00 02 eb                                     ; cmp x4,x2 (length)
+@armbc:2:rt_dict_find_none                      ; b.hs not found
+65 14 04 8b                                     ; add x5,x3,x4,lsl #5 (entry)
+a6 00 40 f9                                     ; ldr x6,[x5] (entry key)
+29 00 40 f9                                     ; ldr x9,[x1] (key length)
+cb 00 40 f9                                     ; ldr x11,[x6] (entry key length)
+3f 01 0b eb                                     ; cmp x9,x11
+@armbc:1:rt_dict_find_next                      ; b.ne next (length differs)
+0b 00 80 d2                                     ; mov x11,#0 (byte index)
+rt_dict_find_bytes:
+7f 01 09 eb                                     ; cmp x11,x9 (key length)
+@armbc:2:rt_dict_find_found                     ; b.hs found (all bytes equal)
+2c 00 0b 8b                                     ; add x12,x1,x11
+8c 21 40 39                                     ; ldrb w12,[x12,#8] (key byte)
+cd 00 0b 8b                                     ; add x13,x6,x11
+ad 21 40 39                                     ; ldrb w13,[x13,#8] (entry byte)
+9f 01 0d eb                                     ; cmp x12,x13
+@armbc:1:rt_dict_find_next                      ; b.ne next (byte differs)
+6b 05 00 91                                     ; add x11,x11,#1
+@armb:rt_dict_find_bytes                        ; b bytes
+rt_dict_find_found:
+e0 03 05 aa                                     ; mov x0,x5 (entry)
+c0 03 5f d6                                     ; ret
+rt_dict_find_next:
+84 04 00 91                                     ; add x4,x4,#1
+@armb:rt_dict_find_loop                         ; b loop
+rt_dict_find_none:
+00 00 80 d2                                     ; mov x0,#0 (absent)
+c0 03 5f d6                                     ; ret
+; runtime_has: x0/x7 dict pair, x1/x8 key pair -> 1 or 0.
+runtime_has:
+ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+1f 05 00 f1                                     ; cmp x8,#1 (key text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+fd 7b bf a9                                     ; stp x29,x30,[sp,#-16]!
+@armbl:rt_dict_find                             ; bl find
+1f 00 00 f1                                     ; cmp x0,#0
+e0 07 9f 9a                                     ; cset x0,ne
+fd 7b c1 a8                                     ; ldp x29,x30,[sp],#16
+07 00 80 d2                                     ; mov x7,#0 (int tag)
+c0 03 5f d6                                     ; ret
+; runtime_dict_snapshot: x0/x7 dict pair -> x0 = arena array
+; of key pointers in insertion order, x1 = key count. The copy
+; is what for loops walk, so writes during iteration cannot
+; change the keys visited.
+runtime_dict_snapshot:
+ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff c3 00 d1                                     ; sub sp,sp,#48
+fe 17 00 f9                                     ; str x30,[sp,#40]
+f3 13 00 f9                                     ; str x19,[sp,#32]
+f4 0f 00 f9                                     ; str x20,[sp,#24]
+f5 0b 00 f9                                     ; str x21,[sp,#16]
+f3 03 00 aa                                     ; mov x19,x0 (dict)
+74 02 40 f9                                     ; ldr x20,[x19] (length)
+ea 03 14 aa                                     ; mov x10,x20
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10 (bytes)
+@armbl:runtime_alloc                            ; bl alloc
+f5 03 00 aa                                     ; mov x21,x0 (snapshot array)
+61 0a 40 f9                                     ; ldr x1,[x19,#16] (entries)
+02 00 80 d2                                     ; mov x2,#0 (index)
+rt_dict_snapshot_loop:
+5f 00 14 eb                                     ; cmp x2,x20 (count)
+@armbc:2:rt_dict_snapshot_done                  ; b.hs done
+23 14 02 8b                                     ; add x3,x1,x2,lsl #5 (entry)
+63 00 40 f9                                     ; ldr x3,[x3] (key)
+a3 7a 22 f8                                     ; str x3,[x21,x2,lsl #3] (snapshot key)
+42 04 00 91                                     ; add x2,x2,#1
+@armb:rt_dict_snapshot_loop                     ; b loop
+rt_dict_snapshot_done:
+e0 03 15 aa                                     ; mov x0,x21 (snapshot array)
+e1 03 14 aa                                     ; mov x1,x20 (count)
+07 00 80 d2                                     ; mov x7,#0
+f5 0b 40 f9                                     ; ldr x21,[sp,#16]
+f4 0f 40 f9                                     ; ldr x20,[sp,#24]
+f3 13 40 f9                                     ; ldr x19,[sp,#32]
+fe 17 40 f9                                     ; ldr x30,[sp,#40]
+ff c3 00 91                                     ; add sp,sp,#48
+c0 03 5f d6                                     ; ret
 runtime_cmp:
 ff 43 00 d1                                      ; sub sp,sp,#16
 f3 03 00 f9                                      ; str x19,[sp] (sign slot)
@@ -359,7 +565,7 @@ ff 00 00 f1                                      ; cmp x7,#0
 @armbc:0:rt_cmp_int                              ; b.eq int
 ff 04 00 f1                                      ; cmp x7,#1
 @armbc:0:rt_cmp_text                             ; b.eq text
-@armb:runtime_type_error                         ; b type error
+@armb:rt_cmp_identity                           ; b identity (list or dict)
 rt_cmp_cross:
 3f 01 00 f1                                      ; cmp x9,#0 (==)
 @armbc:0:rt_cmp_false                            ; b.eq false
@@ -448,6 +654,18 @@ rt_cmp_finish:
 f3 03 40 f9                                      ; ldr x19,[sp]
 ff 43 00 91                                      ; add sp,sp,#16
 c0 03 5f d6                                      ; ret
+; List and dict equality is identity: same object. Ordering
+; them is a type error; deep equality would chase cycles.
+rt_cmp_identity:
+3f 05 00 f1                                     ; cmp x9,#1 (== or !=?)
+@armbc:8:runtime_type_error                     ; b.hi type error (ordering)
+1f 00 01 eb                                     ; cmp x0,x1 (same object?)
+@armbc:0:rt_cmp_id_eq                           ; b.eq equal
+33 00 80 d2                                     ; mov x19,#1 (sign)
+@armb:rt_cmp_apply                              ; b apply
+rt_cmp_id_eq:
+13 00 80 d2                                     ; mov x19,#0 (sign)
+@armb:rt_cmp_apply                              ; b apply
 rt_type_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; b'zandp: runtime error: type error\n'
 72 72 6f 72 3a 20 74 79 70 65 20 65 72 72 6f 72  ; b'zandp: runtime error: type error\n'
@@ -460,8 +678,12 @@ rt_oom_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; b'zandp: runtime error: out of memory\n'
 72 72 6f 72 3a 20 6f 75 74 20 6f 66 20 6d 65 6d  ; b'zandp: runtime error: out of memory\n'
 6f 72 79 0a                                      ; b'zandp: runtime error: out of memory\n'
+rt_missing_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; b'zandp: runtime error: missing key\n'
+72 72 6f 72 3a 20 6d 69 73 73 69 6e 67 20 6b 65 ; b'zandp: runtime error: missing key\n'
+79 0a                                           ; b'zandp: runtime error: missing key\n'
 rt_divmsg:
 7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
 62 79 20 7a 65 72 6f 0a                         ; "by zero\n"
-00                                              ; pad: messages are 135 bytes, compiled code must start 4-aligned
+00 00 00                                        ; pad: messages are 169 bytes, compiled code must start 4-aligned
 runtime_end:

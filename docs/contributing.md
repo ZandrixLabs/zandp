@@ -21,7 +21,7 @@ Before sending changes, a few ground rules we actually enforce:
 - Branch off `dev` and open pull requests against `dev`. `main`
   holds the latest released compiler and only changes at a
   release; `dev` is the version in development.
-- Tests before and after: `tests/run_tests.sh ./zandp`, all 67
+- Tests before and after: `tests/run_tests.sh ./zandp`, all 116
   passing, plus `tests/run_variants_tests.sh` if you touched a variant.
   New behavior comes with a new test.
 - Be straight about verification. If you tested under Wine or qemu,

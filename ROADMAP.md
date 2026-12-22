@@ -32,8 +32,10 @@ Only what writing the compiler in ZandP needs, in order:
   development branch: literals as values, `len()`, concatenation,
   indexing, `ord()`, comparisons), integer lists (second increment
   done: literals, `len()`, indexing and index assignment,
-  `append()`, `pop()`, aliasing), then dictionaries, `input()`
-  with `int()` conversion.
+  `append()`, `pop()`, aliasing), dictionaries (third increment
+  done: text keys, `has()`, missing-key runtime error, insertion
+  order with snapshot iteration), then `input()` with `int()`
+  conversion.
 - 0.5.0, files: `read_file`, `write_file`, `write_bytes`, command-line
   `args`, `exit(code)`. That completes the toolkit a compiler needs.
 - 0.6.0, stage-1: the compiler rewritten in ZandP, compiled by

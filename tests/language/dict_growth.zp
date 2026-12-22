@@ -1,0 +1,25 @@
+d = {}
+key = "a"
+i = 0
+while i < 100:
+    d[key] = i
+    key = key + "a"
+    i += 1
+print(len(d))
+print(d["a"])
+print(d["aaa"])
+key = "a"
+i = 0
+while i < 100:
+    d[key] = d[key] + 1000
+    key = key + "a"
+    i += 1
+print(len(d))
+print(d["a"])
+total = 0
+count = 0
+for k in d:
+    total += d[k]
+    count += 1
+print(count)
+print(total)

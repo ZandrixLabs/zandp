@@ -36,6 +36,32 @@ class TestReplaceAllBlocks(unittest.TestCase):
                                "e8 @rel32:emit_arm_push"])
 
 
+class TestResolveLabelsArmadr(unittest.TestCase):
+    def test_armadr_word_points_at_label(self):
+        # Regression: ARM runtime message addresses were hand-computed
+        # adr offsets that went stale when the runtime grew. The
+        # @armadr token lets the resolver compute them from labels.
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            listing = Path(tmp) / "listing.txt"
+            out = Path(tmp) / "out.hex"
+            listing.write_text(
+                "---- header ----\n"
+                "@armadr:1:msg ; adr x1,msg\n"
+                "msg:\n"
+                "00 00 00 00 ; message\n")
+            subprocess.run(
+                [sys.executable,
+                 str(Path(__file__).resolve().parent.parent
+                     / "tools" / "resolve_labels.py"),
+                 "--listing", str(listing), "--out", str(out)],
+                check=True, capture_output=True, text=True)
+            data = bytes.fromhex(out.read_text())
+            # adr x1, +4 bytes: 0x10000000 | (1 << 5) | 1
+            self.assertEqual(data[:4], bytes([0x21, 0x00, 0x00, 0x10]))
+
+
 class TestResolveLabelsParse(unittest.TestCase):
     def _parse(self, text):
         import tempfile
