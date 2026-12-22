@@ -686,4 +686,180 @@ rt_divmsg:
 7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
 62 79 20 7a 65 72 6f 0a                         ; "by zero\n"
 00 00 00                                        ; pad: messages are 169 bytes, compiled code must start 4-aligned
+; input(): read one line from stdin, byte at a time so nothing
+; past the newline is consumed. Returns text without the newline;
+; a CR before it (CRLF) is stripped too. EOF with no bytes -- or a
+; read error, which is treated as EOF -- returns empty text, and a
+; final line with no newline is returned as-is. The buffer starts
+; at 64 bytes of capacity and doubles in the arena when it fills.
+; Placed after the message data so the hand-computed adr offsets
+; in the error paths above do not move.
+runtime_input:
+ff c3 00 d1                                     ; sub sp,sp,#48
+fe 17 00 f9                                     ; str x30,[sp,#40]
+f3 13 00 f9                                     ; str x19,[sp,#32]
+f4 0f 00 f9                                     ; str x20,[sp,#24]
+f5 0b 00 f9                                     ; str x21,[sp,#16]
+2a 09 80 d2                                     ; mov x10,#73 (64 capacity + header + terminator)
+@armbl:runtime_alloc                            ; bl alloc
+f3 03 00 aa                                     ; mov x19,x0 (object)
+14 00 80 d2                                     ; mov x20,#0 (length)
+15 08 80 d2                                     ; mov x21,#64 (capacity)
+rt_input_loop:
+9f 02 15 eb                                     ; cmp x20,x21 (length vs capacity)
+@armbc:3:rt_input_read                          ; b.lo read (room left)
+b5 02 15 8b                                     ; add x21,x21,x21 (double capacity)
+aa 26 00 91                                     ; add x10,x21,#9 (header + terminator)
+@armbl:runtime_alloc                            ; bl alloc
+e0 03 00 f9                                     ; str x0,[sp] (new object)
+61 22 00 91                                     ; add x1,x19,#8 (old bytes)
+e2 03 40 f9                                     ; ldr x2,[sp] (new object)
+42 20 00 91                                     ; add x2,x2,#8 (new bytes)
+e3 03 14 aa                                     ; mov x3,x20 (length)
+@armbl:rt_copy                                  ; bl copy
+f3 03 40 f9                                     ; ldr x19,[sp] (new object)
+@armb:rt_input_loop                             ; b loop
+rt_input_read:
+ff 43 00 d1                                     ; sub sp,sp,#16 (byte buffer)
+00 00 80 d2                                     ; mov x0,#0 (stdin)
+e1 03 00 91                                     ; add x1,sp,#0 (buffer)
+22 00 80 d2                                     ; mov x2,#1 (one byte)
+e8 07 80 d2                                     ; mov x8,#63 (read)
+01 00 00 d4                                     ; svc #0
+1f 04 00 f1                                     ; cmp x0,#1 (bytes read)
+@armbc:1:rt_input_eof                           ; b.ne eof (0 or error)
+e0 03 40 39                                     ; ldrb w0,[sp]
+ff 43 00 91                                     ; add sp,sp,#16
+1f 28 00 f1                                     ; cmp x0,#10 (newline)
+@armbc:0:rt_input_done                          ; b.eq done
+69 02 14 8b                                     ; add x9,x19,x20 (object + length)
+20 21 00 39                                     ; strb w0,[x9,#8] (store byte)
+94 06 00 91                                     ; add x20,x20,#1 (length)
+@armb:rt_input_loop                             ; b loop
+rt_input_eof:
+ff 43 00 91                                     ; add sp,sp,#16
+@armb:rt_input_done                             ; b done
+rt_input_done:
+9f 02 00 f1                                     ; cmp x20,#0 (length)
+@armbc:0:rt_input_finish                        ; b.eq finish (empty)
+69 02 14 8b                                     ; add x9,x19,x20
+29 1d 40 39                                     ; ldrb w9,[x9,#7] (last byte)
+3f 35 00 f1                                     ; cmp x9,#13 (trailing CR?)
+@armbc:1:rt_input_finish                        ; b.ne finish
+94 06 00 d1                                     ; sub x20,x20,#1 (strip CR)
+rt_input_finish:
+74 02 00 f9                                     ; str x20,[x19] (length)
+69 02 14 8b                                     ; add x9,x19,x20
+3f 21 00 39                                     ; strb wzr,[x9,#8] (terminator)
+e0 03 13 aa                                     ; mov x0,x19 (the text)
+27 00 80 d2                                     ; mov x7,#1 (text tag)
+f5 0b 40 f9                                     ; ldr x21,[sp,#16]
+f4 0f 40 f9                                     ; ldr x20,[sp,#24]
+f3 13 40 f9                                     ; ldr x19,[sp,#32]
+fe 17 40 f9                                     ; ldr x30,[sp,#40]
+ff c3 00 91                                     ; add sp,sp,#48
+c0 03 5f d6                                     ; ret
+; int(x): an integer converts to itself. Text is parsed strictly:
+; optional surrounding spaces/tabs, an optional + or -, then one or
+; more digits and nothing else. Anything else, including a value
+; outside the signed 64-bit range, is the invalid-integer runtime
+; error. A list (or any other kind) is a type error.
+runtime_int:
+ff 00 00 f1                                     ; cmp x7,#0 (int?)
+@armbc:0:rt_int_ret                             ; b.eq ret (already an integer)
+ff 04 00 f1                                     ; cmp x7,#1 (text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+02 00 40 f9                                     ; ldr x2,[x0] (length)
+01 20 00 91                                     ; add x1,x0,#8 (bytes)
+03 00 80 d2                                     ; mov x3,#0 (index)
+04 00 80 d2                                     ; mov x4,#0 (magnitude)
+05 00 80 d2                                     ; mov x5,#0 (sign flag)
+0b 00 80 d2                                     ; mov x11,#0 (digits seen)
+rt_int_lead:
+7f 00 02 eb                                     ; cmp x3,x2 (index vs length)
+@armbc:2:runtime_value_error                    ; b.hs invalid (empty or all spaces)
+29 00 03 8b                                     ; add x9,x1,x3
+26 01 40 39                                     ; ldrb w6,[x9]
+df 80 00 f1                                     ; cmp x6,#32 (space)
+@armbc:0:rt_int_lead_adv                        ; b.eq skip
+df 24 00 f1                                     ; cmp x6,#9 (tab)
+@armbc:0:rt_int_lead_adv                        ; b.eq skip
+@armb:rt_int_sign                               ; b sign
+rt_int_lead_adv:
+63 04 00 91                                     ; add x3,x3,#1
+@armb:rt_int_lead                               ; b lead
+rt_int_sign:
+df b4 00 f1                                     ; cmp x6,#45 ('-')
+@armbc:1:rt_int_plus                            ; b.ne plus check
+25 00 80 d2                                     ; mov x5,#1 (negative)
+63 04 00 91                                     ; add x3,x3,#1
+@armb:rt_int_digits                             ; b digits
+rt_int_plus:
+df ac 00 f1                                     ; cmp x6,#43 ('+')
+@armbc:1:rt_int_digits                          ; b.ne digits
+63 04 00 91                                     ; add x3,x3,#1
+rt_int_digits:
+7f 00 02 eb                                     ; cmp x3,x2
+@armbc:2:rt_int_finish                          ; b.hs finish
+29 00 03 8b                                     ; add x9,x1,x3
+26 01 40 39                                     ; ldrb w6,[x9]
+df 80 00 f1                                     ; cmp x6,#32 (space)
+@armbc:0:rt_int_trail                           ; b.eq trailing spaces
+df 24 00 f1                                     ; cmp x6,#9 (tab)
+@armbc:0:rt_int_trail                           ; b.eq trailing spaces
+df c0 00 f1                                     ; cmp x6,#48 ('0')
+@armbc:3:runtime_value_error                    ; b.lo invalid
+df e4 00 f1                                     ; cmp x6,#57 ('9')
+@armbc:8:runtime_value_error                    ; b.hi invalid
+c6 c0 00 d1                                     ; sub x6,x6,#48 (digit)
+89 99 99 d2                                     ; movz x9,#0xcccc
+89 99 b9 f2                                     ; movk x9,#0xcccc,lsl #16
+89 99 d9 f2                                     ; movk x9,#0xcccc,lsl #32
+89 99 e1 f2                                     ; movk x9,#0x0ccc,lsl #48 (922337203685477580, limit / 10)
+9f 00 09 eb                                     ; cmp x4,x9 (magnitude vs limit/10)
+@armbc:8:runtime_value_error                    ; b.hi invalid (overflow)
+@armbc:3:rt_int_ok                              ; b.lo ok
+a9 1c 00 91                                     ; add x9,x5,#7 (last digit allowed: 7 or 8)
+df 00 09 eb                                     ; cmp x6,x9 (digit vs allowed)
+@armbc:8:runtime_value_error                    ; b.hi invalid (overflow)
+rt_int_ok:
+49 01 80 d2                                     ; mov x9,#10
+84 7c 09 9b                                     ; mul x4,x4,x9
+84 00 06 8b                                     ; add x4,x4,x6 (digit)
+6b 05 00 91                                     ; add x11,x11,#1 (digits seen)
+63 04 00 91                                     ; add x3,x3,#1
+@armb:rt_int_digits                             ; b digits
+rt_int_trail:
+7f 00 02 eb                                     ; cmp x3,x2
+@armbc:2:rt_int_finish                          ; b.hs finish
+29 00 03 8b                                     ; add x9,x1,x3
+26 01 40 39                                     ; ldrb w6,[x9]
+df 80 00 f1                                     ; cmp x6,#32 (space)
+@armbc:0:rt_int_trail_adv                       ; b.eq skip
+df 24 00 f1                                     ; cmp x6,#9 (tab)
+@armbc:0:rt_int_trail_adv                       ; b.eq skip
+@armb:runtime_value_error                       ; b invalid (junk after digits)
+rt_int_trail_adv:
+63 04 00 91                                     ; add x3,x3,#1
+@armb:rt_int_trail                              ; b trail
+rt_int_finish:
+7f 01 00 f1                                     ; cmp x11,#0 (digits seen)
+@armbc:0:runtime_value_error                    ; b.eq invalid (no digits)
+bf 00 00 f1                                     ; cmp x5,#0 (sign flag)
+@armbc:0:rt_int_pos                             ; b.eq positive
+e4 03 04 cb                                     ; neg x4,x4
+rt_int_pos:
+e0 03 04 aa                                     ; mov x0,x4 (the integer)
+07 00 80 d2                                     ; mov x7,#0 (int tag)
+rt_int_ret:
+c0 03 5f d6                                     ; ret
+runtime_value_error:
+61 00 00 10                                     ; adr x1,rt_value_msg (+12)
+c2 04 80 d2                                     ; mov x2,#38 (length)
+@armb:rt_error_write                            ; b error write
+rt_value_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 69 6e 76 61 6c 69 64 20 69 6e  ; 'rror: invalid in'
+74 65 67 65 72 0a                               ; 'teger\n'
+00 00                                           ; pad: compiled code must start 4-aligned
 runtime_end:

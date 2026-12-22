@@ -3,7 +3,9 @@
 Each `.zp` file in this directory is a test program, and the matching
 `.expected` file holds its exact expected standard output. A test passes
 when the program compiles, runs with exit code 0, and prints exactly what
-the `.expected` file contains.
+the `.expected` file contains. A matching `.stdin` file, when present,
+is fed to the program when it runs; without one the program reads from
+`/dev/null`, so `input()` sees end of input.
 
 The programs in `error/` are the opposite: each one is invalid, and
 compiling it must fail with exit code 1, nothing on stdout, and
@@ -40,6 +42,9 @@ expectation in words. The error cases are:
 - `append_one_arg.zp` / `append_three_args.zp` — `append` takes
   exactly two arguments
 - `pop_two_args.zp` — `pop` takes exactly one
+- `input_prompt_arg.zp` / `input_one_arg.zp` — `input` takes no
+  arguments; there is no prompt argument
+- `int_no_args.zp` / `int_two_args.zp` — `int` takes exactly one
 - `error_line_deep.zp` / `error_line_in_function.zp` — the reported line
   number counts comments, blank lines, and function bodies correctly
 
@@ -53,14 +58,18 @@ a list or anything to an integer, printing a list or dictionary,
 list plus list, dictionary plus dictionary, ordering lists or
 dictionaries, assigning text into a list, a missing dictionary
 key, non-text dictionary keys (literal, read, and write), `has()`
-on a non-dictionary or with a non-text key, and `for` over a list
-or an integer.
+on a non-dictionary or with a non-text key, `for` over a list
+or an integer, and `int()` of text that is not a number (empty,
+a bare sign, junk after the digits, out of the 64-bit range, and
+`int(input())` at end of input or on a non-numeric line, fed
+through `.stdin` files), and `int()` of a list or a dictionary.
 
 The language programs include dictionary coverage
 (`dict_basics`, `dict_values`, `dict_iteration`,
-`dict_truthiness_compare`, `dict_growth`) and `for_print_text`, a
+`dict_truthiness_compare`, `dict_growth`), `for_print_text`, a
 regression test for printing text and assigning through an index
-inside loops.
+inside loops, and `input_dict`, which stores `input()` and
+`int(input())` in a dictionary and iterates its keys.
 
 Run everything with:
 

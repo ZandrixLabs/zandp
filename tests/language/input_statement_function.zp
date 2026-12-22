@@ -1,0 +1,6 @@
+def read_number():
+    return int(input())
+
+input()
+print(read_number() + 1)
+print(input() + "!")

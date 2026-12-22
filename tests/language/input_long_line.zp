@@ -1,0 +1,4 @@
+s = input()
+print(len(s))
+print(s)
+print(input())

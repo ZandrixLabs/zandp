@@ -54,6 +54,23 @@ while i < 15:
 `count.zp` is the README program: loop, condition, and a function,
 printing odd/even for 1 to 10 and then `42`.
 
+## Reading input
+
+`input.zp` reads a name and a number (development branch, next
+monthly release). `input()` takes no prompt argument, so the
+program prints its own prompts; at end of input it returns empty
+text, and `int()` of that is a runtime error rather than a made-up
+number:
+
+```zandp
+print("name?")
+name = input()
+print("number?")
+n = int(input())
+print("hello " + name)
+print(n * 2)
+```
+
 ## Grades with else if
 
 `grades.zp` chains conditions with `else if`, with an `or` guard
