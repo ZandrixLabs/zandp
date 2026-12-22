@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TOKEN_SIZES = {"rel32": 4, "rel8": 1, "addr64": 8, "genaddr64": 8,
                "len32": 4, "filesz64": 8, "rip32": 4, "addr64off": 8,
                "filesz32": 4, "rawsize32": 4, "fileszminus64": 8,
-               "armb": 4, "armbl": 4, "armbc": 4, "armadrp": 4,
+               "armb": 4, "armbl": 4, "armbc": 4, "armadr": 4, "armadrp": 4,
                "armaddlo": 4}
 
 
@@ -128,13 +128,21 @@ def main():
             # (scalar variables in the zero-filled tail).
             disp = int(arg, 0) - (offset + 4)
             data[offset:offset + 4] = struct.pack("<i", disp)
-        elif kind in ("armb", "armbl", "armbc", "armadrp", "armaddlo"):
+        elif kind in ("armb", "armbl", "armbc", "armadr",
+                          "armadrp", "armaddlo"):
             # ARM64 host words (see tools/arm64_host.py): branch offsets
             # are in instruction units from this word.
             if kind == "armbc":
                 cond, _, label = arg.partition(":")
                 disp = (labels[label] - offset) // 4
                 word = 0x54000000 | (disp & 0x7FFFF) << 5 | int(cond)
+            elif kind == "armadr":
+                reg, _, label = arg.partition(":")
+                disp = labels[label] - offset
+                if not -(1 << 20) <= disp < (1 << 20):
+                    raise SystemExit(f"armadr to {label} out of range: {disp}")
+                word = 0x10000000 | (disp & 3) << 29 | \
+                    ((disp >> 2) & 0x7FFFF) << 5 | int(reg)
             elif kind in ("armadrp", "armaddlo"):
                 reg, _, label = arg.partition(":")
                 addr = base + va_delta + labels[label]

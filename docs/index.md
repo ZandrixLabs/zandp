@@ -68,6 +68,6 @@ compiling and running things properly.
 0.1.0 was stage-0 on Linux. 0.2.0 took the same language to Windows,
 macOS, and ARM64. On the development branch since then: control
 flow (`else if`, `and`/`or`/`not`, `for` over `range`), text
-values, and integer lists. Next: dictionaries, `input()`, and file
+values, integer lists, and dictionaries. Next: `input()` and file
 reading/writing, which is enough to rewrite the compiler in ZandP
 itself so the language builds itself.

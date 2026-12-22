@@ -88,6 +88,50 @@ is missing), so Windows x86-64 wasn't run for this increment;
 macOS and Windows ARM64 build and are structurally checked only.
 Dicts and `input()` are what's left of 0.4.0.
 
+Third 0.4.0 increment, also unreleased: dictionaries. A literal is
+`{"b": 2, "a": 1}` (empty `{}`, trailing comma allowed), keys are
+text compared by content, and values can be any value — integer,
+text, list, or another dictionary. `d[key]` reads, `d[key] = v`
+writes through a named variable, `len(d)` counts entries, and
+`has(d, key)` returns 1 or 0. Reading a key that isn't there stops
+the program with `zandp: runtime error: missing key`. Entries keep
+insertion order — overwriting a key keeps its original position —
+and `for k in d:` walks the keys in that order. The loop takes a
+snapshot of the keys when it starts, so adding keys inside the body
+doesn't change which keys get visited, though reading `d[k]` inside
+sees current values. Assignment aliases, like lists, and `==` on
+dictionaries (and now lists too) compares identity: two names for
+the same object are equal, two separate dictionaries with the same
+entries are not. Ordering dictionaries or lists, `print(d)`, and
+`d + d` are runtime type errors, and `for` over anything that isn't
+a dictionary or `range(...)` is a runtime type error too — list
+iteration still isn't there. Underneath a dictionary is tag 3, the
+same 24-byte header shape as a list (length, capacity, entry-array
+pointer) over 32-byte entries (key pointer, value tag, value word,
+reserved). Lookup is a linear scan; the entry array doubles when it
+fills, starting at capacity 4, and the header updates in place so
+aliases survive growth.
+
+Three bugs fell out of testing this. Printing text inside a `for`
+loop crashed: the loop condition template produced an integer
+result but left the previous value's tag in the tag register, so
+the truthiness test dereferenced the condition as text. The ARM64
+template that pops the container pair after an index assignment
+popped 24 bytes instead of 16, quietly shifting the stack — index
+assignment inside a loop then corrupted the loop slots. And the
+Windows PE header's `SizeOfImage` didn't cover the section's
+`VirtualSize`, which Wine rejects as a bad executable format; that
+one was already on the development branch before dictionaries.
+All three are fixed, with regression tests.
+
+Core compiler is 11,188 bytes. Test suite is 116 programs (54
+language, 38 compile-error, 24 runtime-error): 116/116 on Linux
+x86-64 native, 116/116 on Linux ARM64 under qemu-aarch64, and
+116/116 on Windows x86-64 under Wine, compiler and generated
+programs in each case. macOS x86-64, macOS ARM64, and Windows
+ARM64 build and are structurally checked only — not run.
+`input()` with `int()` conversion is what's left of 0.4.0.
+
 ## 0.2.0
 
 More operating systems. Hosts: Linux, Windows, macOS on x86-64.

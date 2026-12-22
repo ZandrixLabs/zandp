@@ -1,0 +1,10 @@
+for i in range(3):
+    print("x")
+xs = [0, 0, 0]
+for i in range(3):
+    xs[i] = i * 10
+    print(xs[i])
+d = {}
+for i in range(3):
+    d["k"] = i
+    print(d["k"])

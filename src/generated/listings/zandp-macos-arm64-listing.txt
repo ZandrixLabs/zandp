@@ -174,7 +174,7 @@ b3 00 a0 f2                                      ; movk x19,#0x5,lsl #16
 9c 23 00 91                                      ; add x28,x28,#8
 @armadrp:23:runtime_template                   ; adrp x23,runtime_template
 @armaddlo:23:runtime_template                  ; add x23,x23,#lo12:runtime_template
-95 d2 80 d2                                      ; mov x21,#0x694 (runtime length)
+15 30 81 d2                                      ; mov x21,#0x980 (runtime length)
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
 @armbl:emit_template                             ; bl emit_template
@@ -2082,7 +2082,7 @@ f3 03 15 aa                                      ; mov x19,x21 (rax,rcx)
 @armbl:emit_arm_imm64_x9                         ; bl emit_arm_imm64_x9
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-13 d3 80 d2                                      ; movz x19,#0x698,lsl #0 (runtime_cmp in generated program)
+13 28 81 d2                                      ; movz x19,#0x940,lsl #0 (runtime_cmp in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2148,7 +2148,7 @@ parse_add_op:
 a9 1e 00 92                                      ; and x9,x21,#0xff
 3f ad 00 f1                                      ; cmp x9,#43 (cl,'+')
 @armbc:0:parse_add_plus                         ; b.je parse_add_plus
-93 62 80 d2                                      ; movz x19,#0x314,lsl #0 (runtime_check_int2 in generated program)
+13 64 80 d2                                      ; movz x19,#0x320,lsl #0 (runtime_check_int2 in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2165,7 +2165,7 @@ a9 1e 00 92                                      ; and x9,x21,#0xff
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:parse_add_loop                             ; b parse_add_loop
 parse_add_plus:
-93 6d 80 d2                                      ; movz x19,#0x36c,lsl #0 (runtime_add in generated program)
+13 6f 80 d2                                      ; movz x19,#0x378,lsl #0 (runtime_add in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2236,7 +2236,7 @@ a9 1e 00 92                                      ; and x9,x21,#0xff
 @armbc:0:parse_mul_star                         ; b.je parse_mul_star
 9c 23 00 d1                                      ; sub x28,x28,#8 (push rcx)
 95 03 00 f9                                      ; str x21,[x28]
-93 62 80 d2                                      ; movz x19,#0x314,lsl #0 (runtime_check_int2 in generated program)
+13 64 80 d2                                      ; movz x19,#0x320,lsl #0 (runtime_check_int2 in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2281,7 +2281,7 @@ a9 1e 00 92                                      ; and x9,x21,#0xff
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:parse_mul_loop                             ; b parse_mul_loop
 parse_mul_star:
-93 62 80 d2                                      ; movz x19,#0x314,lsl #0 (runtime_check_int2 in generated program)
+13 64 80 d2                                      ; movz x19,#0x320,lsl #0 (runtime_check_int2 in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2326,7 +2326,7 @@ parse_unary_neg:
 @armbl:parse_unary                               ; bl parse_unary
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-13 61 80 d2                                      ; movz x19,#0x308,lsl #0 (runtime_check_int1 in generated program)
+93 62 80 d2                                      ; movz x19,#0x314,lsl #0 (runtime_check_int1 in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2397,7 +2397,7 @@ a9 0b 80 d2                                      ; mov x9,#0x5d (al,']')
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 8f 80 d2                                      ; movz x19,#0x47c,lsl #0 (runtime_index in generated program)
+13 91 80 d2                                      ; movz x19,#0x488,lsl #0 (runtime_index in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2439,6 +2439,10 @@ parse_primary_atom:
 69 1e 00 92                                      ; and x9,x19,#0xff
 3f 6d 01 f1                                      ; cmp x9,#91 (al,'[')
 @armbc:0:parse_list_literal                     ; b.je parse_list_literal
+93 03 40 f9                                      ; ldr x19,[x28,#0]
+69 1e 00 92                                      ; and x9,x19,#0xff
+3f ed 01 f1                                      ; cmp x9,#123 (al,'{')
+@armbc:0:parse_dict_literal                     ; b.je parse_dict_literal
 93 03 40 f9                                      ; ldr x19,[x28,#0]
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2557,6 +2561,16 @@ d5 00 80 d2                                      ; mov x21,#0x6 (ecx,6)
 9c 23 00 91                                      ; add x28,x28,#8
 7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
 @armbc:1:parse_builtin_append                   ; b.jne parse_builtin_append
+@armadrp:23:kw_has                             ; adrp x23,kw_has
+@armaddlo:23:kw_has                            ; add x23,x23,#lo12:kw_has
+75 00 80 d2                                      ; mov x21,#0x3 (ecx,3)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:parse_builtin_has                      ; b.jne parse_builtin_has
 @armadrp:23:kw_pop                             ; adrp x23,kw_pop
 @armaddlo:23:kw_pop                            ; add x23,x23,#lo12:kw_pop
 75 00 80 d2                                      ; mov x21,#0x3 (ecx,3)
@@ -2617,10 +2631,22 @@ d5 00 80 d2                                      ; mov x21,#0x6 (ecx,6)
 9c 43 00 b1                                      ; adds x28,x28,#16 (rsp,16)
 c0 03 5f d6                                      ; ret
 parse_builtin_pop:
-13 c5 80 d2                                      ; movz x19,#0x628,lsl #0 (runtime_pop in generated program)
+93 cc 80 d2                                      ; movz x19,#0x664,lsl #0 (runtime_pop in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 @armb:parse_builtin_common                       ; b parse_builtin_common
 parse_builtin_append:
+13 b7 80 d2                                      ; movz x19,#0x5b8,lsl #0 (runtime_append in generated program)
+33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
+@armb:parse_builtin_two                          ; b parse_builtin_two
+parse_builtin_has:
+13 12 81 d2                                      ; movz x19,#0x890,lsl #0 (runtime_has in generated program)
+33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
+; append(list, value) and has(dict, key): two arguments, evaluated
+; left to right, the first pushed as a pair while the second runs.
+; Without the parenthesis the name is an ordinary variable.
+parse_builtin_two:
+9c 23 00 d1                                      ; sub x28,x28,#8 (push rax)
+93 03 00 f9                                      ; str x19,[x28]
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
 @armbl:skip_spaces                               ; bl skip_spaces
@@ -2679,15 +2705,15 @@ parse_builtin_append:
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 af 80 d2                                      ; movz x19,#0x57c,lsl #0 (runtime_append in generated program)
-33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
+93 03 40 f9                                      ; ldr x19,[x28] (pop rax)
+9c 23 00 91                                      ; add x28,x28,#8
 @armb:emit_call_to                               ; b emit_call_to
 parse_builtin_len:
-13 88 80 d2                                      ; movz x19,#0x440,lsl #0 (runtime_len in generated program)
+93 89 80 d2                                      ; movz x19,#0x44c,lsl #0 (runtime_len in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 @armb:parse_builtin_common                       ; b parse_builtin_common
 parse_builtin_ord:
-93 8b 80 d2                                      ; movz x19,#0x45c,lsl #0 (runtime_ord in generated program)
+13 8d 80 d2                                      ; movz x19,#0x468,lsl #0 (runtime_ord in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 parse_builtin_common:
 9c 23 00 d1                                      ; sub x28,x28,#8 (push rax)
@@ -2914,7 +2940,7 @@ parse_list_literal:
 @armbl:advance                                   ; bl advance
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 a6 80 d2                                      ; movz x19,#0x534,lsl #0 (runtime_list_new in generated program)
+13 ae 80 d2                                      ; movz x19,#0x570,lsl #0 (runtime_list_new in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2956,7 +2982,7 @@ parse_list_loop:
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 af 80 d2                                      ; movz x19,#0x57c,lsl #0 (runtime_append in generated program)
+13 b7 80 d2                                      ; movz x19,#0x5b8,lsl #0 (runtime_append in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2992,6 +3018,126 @@ a9 0b 80 d2                                      ; mov x9,#0x5d (al,']')
 9c 23 00 91                                      ; add x28,x28,#8
 c0 03 5f d6                                      ; ret
 parse_list_done:
+@armb:advance                                    ; b advance
+; Dict literal: {key: value, ...}, trailing comma allowed, {} is
+; the empty dict. Keys and values are expressions, evaluated left
+; to right; the runtime checks each key is text. A repeated key
+; overwrites the earlier value and keeps its first position, the
+; same rule as d[key] = value.
+parse_dict_literal:
+93 03 40 f9                                      ; ldr x19,[x28] (pop rax)
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:advance                                   ; bl advance
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+93 db 80 d2                                      ; movz x19,#0x6dc,lsl #0 (runtime_dict_new in generated program)
+33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_call_to                              ; bl emit_call_to
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+parse_dict_loop:
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:skip_spaces                               ; bl skip_spaces
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:cur_char                                  ; bl cur_char
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+69 1e 00 92                                      ; and x9,x19,#0xff
+3f f5 01 f1                                      ; cmp x9,#125 (al,'}')
+@armbc:0:parse_dict_done                        ; b.je parse_dict_done
+@armadrp:23:tpl_push_pair                      ; adrp x23,tpl_push_pair
+@armaddlo:23:tpl_push_pair                     ; add x23,x23,#lo12:tpl_push_pair
+95 00 80 d2                                      ; mov x21,#0x4 (ecx,4)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_template                             ; bl emit_template
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:parse_expr                                ; bl parse_expr
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+49 07 80 d2                                      ; mov x9,#0x3a (al,':')
+33 1d 40 b3                                      ; bfi x19,x9,#0,#8 (mov al,':')
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:expect_char                               ; bl expect_char
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+@armadrp:23:tpl_push_pair                      ; adrp x23,tpl_push_pair
+@armaddlo:23:tpl_push_pair                     ; add x23,x23,#lo12:tpl_push_pair
+95 00 80 d2                                      ; mov x21,#0x4 (ecx,4)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_template                             ; bl emit_template
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:parse_expr                                ; bl parse_expr
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+@armadrp:23:tpl_movrcx_pop                     ; adrp x23,tpl_movrcx_pop
+@armaddlo:23:tpl_movrcx_pop                    ; add x23,x23,#lo12:tpl_movrcx_pop
+95 01 80 d2                                      ; mov x21,#0xc (ecx,12)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_template                             ; bl emit_template
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+@armadrp:23:tpl_pop_rdx_pair                   ; adrp x23,tpl_pop_rdx_pair
+@armaddlo:23:tpl_pop_rdx_pair                  ; add x23,x23,#lo12:tpl_pop_rdx_pair
+95 00 80 d2                                      ; mov x21,#0x4 (ecx,4)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_template                             ; bl emit_template
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+93 e4 80 d2                                      ; movz x19,#0x724,lsl #0 (runtime_dict_put in generated program)
+33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_call_to                              ; bl emit_call_to
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:skip_spaces                               ; bl skip_spaces
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:cur_char                                  ; bl cur_char
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+69 1e 00 92                                      ; and x9,x19,#0xff
+3f b1 00 f1                                      ; cmp x9,#44 (al,',')
+@armbc:1:parse_dict_expect_close                ; b.jne parse_dict_expect_close
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:advance                                   ; bl advance
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+@armb:parse_dict_loop                            ; b parse_dict_loop
+parse_dict_expect_close:
+a9 0f 80 d2                                      ; mov x9,#0x7d (al,'}')
+33 1d 40 b3                                      ; bfi x19,x9,#0,#8 (mov al,'}')
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:expect_char                               ; bl expect_char
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+c0 03 5f d6                                      ; ret
+parse_dict_done:
 @armb:advance                                    ; b advance
 parse_call:
 17 00 82 d2                                      ; movz x23,#0x1000,lsl #0 (rsi,0x491000)
@@ -3487,6 +3633,16 @@ d5 00 80 d2                                      ; mov x21,#0x6 (ecx,6)
 9c 23 00 91                                      ; add x28,x28,#8
 7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
 @armbc:1:stmt_restore_expr                      ; b.jne stmt_restore_expr
+@armadrp:23:kw_has                             ; adrp x23,kw_has
+@armaddlo:23:kw_has                            ; add x23,x23,#lo12:kw_has
+75 00 80 d2                                      ; mov x21,#0x3 (ecx,3)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:stmt_restore_expr                      ; b.jne stmt_restore_expr
 @armadrp:23:kw_pop                             ; adrp x23,kw_pop
 @armaddlo:23:kw_pop                            ; add x23,x23,#lo12:kw_pop
 75 00 80 d2                                      ; mov x21,#0x3 (ecx,3)
@@ -3635,7 +3791,7 @@ stmt_maybe_aug:
 69 1e 00 92                                      ; and x9,x19,#0xff
 3f a9 00 f1                                      ; cmp x9,#42 (al,'*')
 @armbc:0:stmt_aug_star                          ; b.je stmt_aug_star
-93 62 80 d2                                      ; movz x19,#0x314,lsl #0 (runtime_check_int2 in generated program)
+13 64 80 d2                                      ; movz x19,#0x320,lsl #0 (runtime_check_int2 in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -3679,7 +3835,7 @@ stmt_maybe_aug:
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:stmt_aug_store                             ; b stmt_aug_store
 stmt_aug_plus:
-93 6d 80 d2                                      ; movz x19,#0x36c,lsl #0 (runtime_add in generated program)
+13 6f 80 d2                                      ; movz x19,#0x378,lsl #0 (runtime_add in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -3688,7 +3844,7 @@ stmt_aug_plus:
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:stmt_aug_store                             ; b stmt_aug_store
 stmt_aug_minus:
-93 62 80 d2                                      ; movz x19,#0x314,lsl #0 (runtime_check_int2 in generated program)
+13 64 80 d2                                      ; movz x19,#0x320,lsl #0 (runtime_check_int2 in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -3705,7 +3861,7 @@ stmt_aug_minus:
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:stmt_aug_store                             ; b stmt_aug_store
 stmt_aug_star:
-93 62 80 d2                                      ; movz x19,#0x314,lsl #0 (runtime_check_int2 in generated program)
+13 64 80 d2                                      ; movz x19,#0x320,lsl #0 (runtime_check_int2 in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -3949,7 +4105,7 @@ a9 0b 80 d2                                      ; mov x9,#0x5d (al,']')
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 ca 80 d2                                      ; movz x19,#0x654,lsl #0 (runtime_list_set in generated program)
+13 d2 80 d2                                      ; movz x19,#0x690,lsl #0 (runtime_index_set in generated program)
 33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -4188,15 +4344,24 @@ stmt_break:
 @armbl:end_of_line                               ; bl end_of_line
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-09 0a 88 d2                                      ; movz x9,#0x4050,lsl #0 (LOOPCTX)
-29 01 a0 f2                                      ; movk x9,#0x9,lsl #16
-29 00 c0 f2                                      ; movk x9,#0x1,lsl #32
-33 01 40 f9                                      ; ldr x19,[x9,#0]
 69 12 40 f9                                      ; ldr x9,[x19,#32]
 3f 01 00 f1                                      ; cmp x9,#0 (qword [rax+32],0)
 @armbc:0:stmt_break_jmp                         ; b.je stmt_break_jmp
+69 12 40 f9                                      ; ldr x9,[x19,#32]
+3f 09 00 f1                                      ; cmp x9,#2 (qword [rax+32],2)
+@armbc:0:stmt_break_pop4                        ; b.je stmt_break_pop4
 @armadrp:23:tpl_pop_loop                       ; adrp x23,tpl_pop_loop
 @armaddlo:23:tpl_pop_loop                      ; add x23,x23,#lo12:tpl_pop_loop
+95 00 80 d2                                      ; mov x21,#0x4 (ecx,4)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_template                             ; bl emit_template
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+@armb:stmt_break_jmp                             ; b stmt_break_jmp
+stmt_break_pop4:
+@armadrp:23:tpl_pop_loop4                      ; adrp x23,tpl_pop_loop4
+@armaddlo:23:tpl_pop_loop4                     ; add x23,x23,#lo12:tpl_pop_loop4
 95 00 80 d2                                      ; mov x21,#0x4 (ecx,4)
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -4254,16 +4419,25 @@ stmt_continue_patch:
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:stmt_done                                  ; b stmt_done
-; for NAME in range(...): the range arguments are evaluated once,
-; left to right, and counter/stop/step live on the generated stack
-; (step on top, then stop, then counter), so recursion and nesting
-; each get their own. The loop variable is an ordinary variable,
-; assigned from the counter at the top of every pass: assigning to
-; it in the body does not change the iteration, and an empty range
-; leaves it untouched. A step of 0 makes an empty loop rather than
-; an error or an endless one. break pops the three slots (the
-; break-pop flag in the loop context); continue jumps to the
-; increment, which is patched in when the body is done.
+; for NAME in range(...): and for NAME in dict: the range arguments
+; are evaluated once, left to right, and counter/stop/step live on
+; the generated stack (step on top, then stop, then counter), so
+; recursion and nesting each get their own. A dict loop reuses the
+; same three slots (counter = key index, stop = key count, step =
+; 1) with a fourth slot under them holding a snapshot array of the
+; keys, copied at loop start in insertion order: adding or
+; overwriting keys in the body does not change which keys are
+; walked, though reading d[key] in the body sees current values.
+; The compiler stack slot that holds the range argument count
+; holds 0 for a dict loop, which is how the shared loop top knows
+; to load a key instead of the counter, and the loop context
+; break-pop flag is 2 instead of 1 so break pops four slots. The
+; loop variable is an ordinary variable, assigned at the top of
+; every pass: assigning to it in the body does not change the
+; iteration, and an empty range or dict leaves it untouched. A
+; step of 0 makes an empty loop rather than an error or an endless
+; one. break pops the slots; continue jumps to the increment,
+; which is patched in when the body is done.
 stmt_for:
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -4301,6 +4475,33 @@ stmt_for:
 @armbc:0:error                                  ; b.je error
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
+@armbl:skip_spaces                               ; bl skip_spaces
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:cur_char                                  ; bl cur_char
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (push rax)
+93 03 00 f9                                      ; str x19,[x28]
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:is_alpha                                  ; bl is_alpha
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+93 03 40 f9                                      ; ldr x19,[x28] (pop rax)
+9c 23 00 91                                      ; add x28,x28,#8
+@armbc:0:stmt_for_dict                          ; b.je stmt_for_dict
+09 00 88 d2                                      ; movz x9,#0x4000,lsl #0 (CUR)
+29 01 a0 f2                                      ; movk x9,#0x9,lsl #16
+29 00 c0 f2                                      ; movk x9,#0x1,lsl #32
+33 01 40 f9                                      ; ldr x19,[x9,#0]
+9c 23 00 d1                                      ; sub x28,x28,#8 (push rax)
+93 03 00 f9                                      ; str x19,[x28]
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
 @armbl:parse_name                                ; bl parse_name
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
@@ -4313,7 +4514,9 @@ b5 00 80 d2                                      ; mov x21,#0x5 (ecx,5)
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
 7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
-@armbc:0:error                                  ; b.je error
+@armbc:0:stmt_for_dict_restore                  ; b.je stmt_for_dict_restore
+93 03 40 f9                                      ; ldr x19,[x28] (pop rax)
+9c 23 00 91                                      ; add x28,x28,#8
 09 05 80 d2                                      ; mov x9,#0x28 (al,'(')
 33 1d 40 b3                                      ; bfi x19,x9,#0,#8 (mov al,'(')
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
@@ -4321,6 +4524,52 @@ b5 00 80 d2                                      ; mov x21,#0x5 (ecx,5)
 @armbl:expect_char                               ; bl expect_char
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
+@armb:stmt_for_range_args                        ; b stmt_for_range_args
+stmt_for_dict_restore:
+93 03 40 f9                                      ; ldr x19,[x28] (pop rax)
+9c 23 00 91                                      ; add x28,x28,#8
+09 00 88 d2                                      ; movz x9,#0x4000,lsl #0 (CUR)
+29 01 a0 f2                                      ; movk x9,#0x9,lsl #16
+29 00 c0 f2                                      ; movk x9,#0x1,lsl #32
+33 01 00 f9                                      ; str x19,[x9,#0]
+stmt_for_dict:
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:parse_expr                                ; bl parse_expr
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+49 07 80 d2                                      ; mov x9,#0x3a (al,':')
+33 1d 40 b3                                      ; bfi x19,x9,#0,#8 (mov al,':')
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:expect_char                               ; bl expect_char
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:end_of_line                               ; bl end_of_line
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+93 17 81 d2                                      ; movz x19,#0x8bc,lsl #0 (runtime_dict_snapshot in generated program)
+33 00 c0 f2                                      ; movk x19,#0x1,lsl #32
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_call_to                              ; bl emit_call_to
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+@armadrp:23:tpl_dict_for_setup                 ; adrp x23,tpl_dict_for_setup
+@armaddlo:23:tpl_dict_for_setup                ; add x23,x23,#lo12:tpl_dict_for_setup
+15 03 80 d2                                      ; mov x21,#0x18 (ecx,24)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_template                             ; bl emit_template
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (push 0)
+09 00 80 d2                                      ; mov x9,#0x0 (push 0)
+89 03 00 f9                                      ; str x9,[x28]
+@armb:stmt_for_top                               ; b stmt_for_top
+stmt_for_range_args:
 9c 23 00 d1                                      ; sub x28,x28,#8 (push 0)
 09 00 80 d2                                      ; mov x9,#0x0 (push 0)
 89 03 00 f9                                      ; str x9,[x28]
@@ -4432,7 +4681,7 @@ stmt_for_top:
 93 03 00 f9                                      ; str x19,[x28]
 @armadrp:23:tpl_for_cond                       ; adrp x23,tpl_for_cond
 @armaddlo:23:tpl_for_cond                      ; add x23,x23,#lo12:tpl_for_cond
-95 07 80 d2                                      ; mov x21,#0x3c (ecx,60)
+15 08 80 d2                                      ; mov x21,#0x40 (ecx,64)
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
 @armbl:emit_template                             ; bl emit_template
@@ -4453,6 +4702,9 @@ stmt_for_top:
 9c 23 00 91                                      ; add x28,x28,#8
 9c 23 00 d1                                      ; sub x28,x28,#8 (push rax)
 93 03 00 f9                                      ; str x19,[x28]
+89 0b 40 f9                                      ; ldr x9,[x28,#16]
+3f 01 00 f1                                      ; cmp x9,#0 (qword [rsp+16],0)
+@armbc:0:stmt_for_load_key                      ; b.je stmt_for_load_key
 @armadrp:23:tpl_for_load_counter               ; adrp x23,tpl_for_load_counter
 @armaddlo:23:tpl_for_load_counter              ; add x23,x23,#lo12:tpl_for_load_counter
 15 01 80 d2                                      ; mov x21,#0x8 (ecx,8)
@@ -4461,6 +4713,17 @@ stmt_for_top:
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
+@armb:stmt_for_store_var                         ; b stmt_for_store_var
+stmt_for_load_key:
+@armadrp:23:tpl_dict_for_load_key              ; adrp x23,tpl_dict_for_load_key
+@armaddlo:23:tpl_dict_for_load_key             ; add x23,x23,#lo12:tpl_dict_for_load_key
+15 02 80 d2                                      ; mov x21,#0x10 (ecx,16)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_template                             ; bl emit_template
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+stmt_for_store_var:
 93 13 40 f9                                      ; ldr x19,[x28,#32]
 9c 23 00 d1                                      ; sub x28,x28,#8 (push rax)
 93 03 00 f9                                      ; str x19,[x28]
@@ -4478,8 +4741,16 @@ stmt_for_top:
 @armbl:loop_push                                 ; bl loop_push
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
+89 0b 40 f9                                      ; ldr x9,[x28,#16]
+3f 01 00 f1                                      ; cmp x9,#0 (qword [rsp+16],0)
+@armbc:0:stmt_for_break4                        ; b.je stmt_for_break4
 29 00 80 d2                                      ; mov x9,#0x1 (qword [rax+32],1)
 69 12 00 f9                                      ; str x9,[x19,#32]
+@armb:stmt_for_body                              ; b stmt_for_body
+stmt_for_break4:
+49 00 80 d2                                      ; mov x9,#0x2 (qword [rax+32],2)
+69 12 00 f9                                      ; str x9,[x19,#32]
+stmt_for_body:
 93 17 40 f9                                      ; ldr x19,[x28,#40]
 73 12 00 b1                                      ; adds x19,x19,#4 (rax,4)
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
@@ -4513,6 +4784,9 @@ stmt_for_top:
 @armbl:patch_here                                ; bl patch_here
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
+89 07 40 f9                                      ; ldr x9,[x28,#8]
+3f 01 00 f1                                      ; cmp x9,#0 (qword [rsp+8],0)
+@armbc:0:stmt_for_pop4                          ; b.je stmt_for_pop4
 @armadrp:23:tpl_pop_loop                       ; adrp x23,tpl_pop_loop
 @armaddlo:23:tpl_pop_loop                      ; add x23,x23,#lo12:tpl_pop_loop
 95 00 80 d2                                      ; mov x21,#0x4 (ecx,4)
@@ -4521,6 +4795,17 @@ stmt_for_top:
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
+@armb:stmt_for_cleanup                           ; b stmt_for_cleanup
+stmt_for_pop4:
+@armadrp:23:tpl_pop_loop4                      ; adrp x23,tpl_pop_loop4
+@armaddlo:23:tpl_pop_loop4                     ; add x23,x23,#lo12:tpl_pop_loop4
+95 00 80 d2                                      ; mov x21,#0x4 (ecx,4)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_template                             ; bl emit_template
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+stmt_for_cleanup:
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
 @armbl:loop_end                                  ; bl loop_end
@@ -4894,6 +5179,9 @@ kw_append:
 kw_pop:
 70 6f 70                                        ; "pop"
 00                                             ; alignment padding
+kw_has:
+68 61 73                                        ; "has"
+00                                             ; alignment padding
 msg_error:
 7a 61 6e 64 70 3a 20 65 72 72 6f 72 3a 20 6c 69 ; "zandp: error: li"
 6e 65 20                                        ; "ne "
@@ -4982,13 +5270,27 @@ tpl_mov_rax_1:
 tpl_push_pair:
 e0 1f bf a9                                     ; stp x0,x7,[sp,#-16]! (push pair)
 tpl_pop_rdx_pair:
-e2 8f c1 a8                                     ; ldp x2,x3,[sp],#16 (container pair)
+e2 0f c1 a8                                     ; ldp x2,x3,[sp],#16 (container pair)
 tpl_tag_int:
 07 00 80 d2                                     ; mov x7,#0 (int tag)
 tpl_tag_text:
 27 00 80 d2                                     ; mov x7,#1 (text tag)
 tpl_pop_loop:
 ff c3 00 91                                     ; add sp,sp,#48 (pop 3 slots)
+tpl_pop_loop4:
+ff 03 01 91                                     ; add sp,sp,#64 (pop snapshot/counter/stop/step)
+tpl_dict_for_setup:
+e0 0f 1f f8                                     ; str x0,[sp,#-16]! (snapshot)
+00 00 80 d2                                     ; mov x0,#0 (counter)
+e0 0f 1f f8                                     ; str x0,[sp,#-16]!
+e1 0f 1f f8                                     ; str x1,[sp,#-16]! (stop = key count)
+20 00 80 d2                                     ; mov x0,#1 (step)
+e0 0f 1f f8                                     ; str x0,[sp,#-16]!
+tpl_dict_for_load_key:
+e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
+e9 1b 40 f9                                     ; ldr x9,[sp,#48] (snapshot)
+20 79 60 f8                                     ; ldr x0,[x9,x0,lsl #3] (key)
+27 00 80 d2                                     ; mov x7,#1 (text tag)
 tpl_for_setup1:
 e0 03 40 f9                                     ; ldr x0,[sp] (stop)
 01 00 80 d2                                     ; mov x1,#0 (counter)
@@ -5012,6 +5314,7 @@ e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
 e1 0b 40 f9                                     ; ldr x1,[sp,#16] (stop)
 1f 00 01 eb                                     ; cmp x0,x1
 e0 d7 9f 9a                                     ; cset x0,gt
+07 00 80 d2                                     ; mov x7,#0 (condition is an int; body may leave a text tag)
 tpl_for_load_counter:
 e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
 07 00 80 d2                                     ; mov x7,#0 (int tag)
@@ -5060,7 +5363,7 @@ runtime_print_str:
 c0 03 5f d6                                     ; ret
 runtime_divzero:
 40 00 80 d2                                     ; mov x0,#2 (stderr)
-41 2f 00 70                                     ; adr x1,rt_divmsg
+@armadr:1:rt_divmsg                             ; adr x1,rt_divmsg
 02 03 80 d2                                     ; mov x2,#24
 90 00 80 d2                                     ; mov x16,#4 (write)
 01 10 00 d4                                     ; svc #0x80
@@ -5090,17 +5393,21 @@ ff 43 00 91                                      ; add sp,sp,#16
 fd 7b c1 a8                                      ; ldp x29,x30,[sp],#16
 c0 03 5f d6                                      ; ret
 runtime_type_error:
-81 28 00 10                                      ; adr x1,rt_type_msg
+@armadr:1:rt_type_msg                           ; adr x1,rt_type_msg
 22 04 80 d2                                      ; mov x2,#33
 @armb:rt_error_write                             ; b error write
 runtime_index_error:
-21 29 00 30                                      ; adr x1,rt_index_msg
+@armadr:1:rt_index_msg                          ; adr x1,rt_index_msg
 42 05 80 d2                                      ; mov x2,#42
 @armb:rt_error_write                             ; b error write
 runtime_oom:
-01 2a 00 70                                      ; adr x1,rt_oom_msg
+@armadr:1:rt_oom_msg                            ; adr x1,rt_oom_msg
 82 04 80 d2                                      ; mov x2,#36
 @armb:rt_error_write                             ; b error write
+runtime_missing_key:
+@armadr:1:rt_missing_msg                        ; adr x1,rt_missing_msg
+42 04 80 d2                                     ; mov x2,#34
+@armb:rt_error_write                            ; b error write
 rt_error_write:
 40 00 80 d2                                      ; mov x0,#2 (stderr)
 90 00 80 d2                                      ; mov x16,#4 (write)
@@ -5197,7 +5504,7 @@ c0 03 5f d6                                      ; ret
 runtime_len:
 ff 00 00 f1                                      ; cmp x7,#0 (int?)
 @armbc:0:runtime_type_error                      ; b.eq type error
-ff 08 00 f1                                      ; cmp x7,#2 (text or list?)
+ff 0c 00 f1                                     ; cmp x7,#3 (text, list, or dict?)
 @armbc:8:runtime_type_error                      ; b.hi type error
 00 00 40 f9                                      ; ldr x0,[x0] (length)
 07 00 80 d2                                      ; mov x7,#0
@@ -5212,23 +5519,25 @@ ff 04 00 f1                                      ; cmp x7,#1
 07 00 80 d2                                      ; mov x7,#0
 c0 03 5f d6                                      ; ret
 runtime_index:
-1f 01 00 f1                                      ; cmp x8,#0 (index int?)
-@armbc:1:runtime_type_error                      ; b.ne type error
-ff 04 00 f1                                      ; cmp x7,#1 (text?)
-@armbc:0:rt_index_text                           ; b.eq text
-ff 08 00 f1                                      ; cmp x7,#2 (list?)
-@armbc:1:runtime_type_error                      ; b.ne type error
-02 00 40 f9                                      ; ldr x2,[x0] (length)
-3f 00 00 f1                                      ; cmp x1,#0 (index)
-@armbc:10:rt_list_index_pos                      ; b.ge positive
-21 00 02 8b                                      ; add x1,x1,x2 (negative from end)
+ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
+@armbc:0:rt_index_dict                          ; b.eq dict
+1f 01 00 f1                                     ; cmp x8,#0 (index int?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 04 00 f1                                     ; cmp x7,#1 (text?)
+@armbc:0:rt_index_text                          ; b.eq text
+ff 08 00 f1                                     ; cmp x7,#2 (list?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+02 00 40 f9                                     ; ldr x2,[x0] (length)
+3f 00 00 f1                                     ; cmp x1,#0 (index)
+@armbc:10:rt_list_index_pos                     ; b.ge positive
+21 00 02 8b                                     ; add x1,x1,x2 (negative from end)
 rt_list_index_pos:
-3f 00 02 eb                                      ; cmp x1,x2 (length)
-@armbc:2:runtime_index_error                     ; b.hs index error
-00 08 40 f9                                      ; ldr x0,[x0,#16] (array)
-00 78 61 f8                                      ; ldr x0,[x0,x1,lsl #3] (element)
-07 00 80 d2                                      ; mov x7,#0 (int tag)
-c0 03 5f d6                                      ; ret
+3f 00 02 eb                                     ; cmp x1,x2 (length)
+@armbc:2:runtime_index_error                    ; b.hs index error
+00 08 40 f9                                     ; ldr x0,[x0,#16] (array)
+00 78 61 f8                                     ; ldr x0,[x0,x1,lsl #3] (element)
+07 00 80 d2                                     ; mov x7,#0 (int tag)
+c0 03 5f d6                                     ; ret
 rt_index_text:
 02 00 40 f9                                      ; ldr x2,[x0] (length)
 3f 00 00 f1                                      ; cmp x1,#0
@@ -5261,6 +5570,17 @@ f3 13 40 f9                                      ; ldr x19,[sp,#32]
 fe 17 40 f9                                      ; ldr x30,[sp,#40]
 ff c3 00 91                                      ; add sp,sp,#48
 c0 03 5f d6                                      ; ret
+rt_index_dict:
+1f 05 00 f1                                     ; cmp x8,#1 (key text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+fd 7b bf a9                                     ; stp x29,x30,[sp,#-16]!
+@armbl:rt_dict_find                             ; bl find
+1f 00 00 f1                                     ; cmp x0,#0
+fd 7b c1 a8                                     ; ldp x29,x30,[sp],#16
+@armbc:0:runtime_missing_key                    ; b.eq missing key
+07 04 40 f9                                     ; ldr x7,[x0,#8] (value tag)
+00 08 40 f9                                     ; ldr x0,[x0,#16] (value word)
+c0 03 5f d6                                     ; ret
 ; Integer lists (tag 2): a 24-byte header in the arena holds
 ; length, capacity, and a pointer to a separate element array of
 ; capacity signed 64-bit integers. Growth doubles the array and
@@ -5343,9 +5663,12 @@ ff 08 00 f1                                      ; cmp x7,#2 (list?)
 00 78 69 f8                                      ; ldr x0,[x0,x9,lsl #3] (last element)
 07 00 80 d2                                      ; mov x7,#0 (int tag)
 c0 03 5f d6                                      ; ret
-; runtime_list_set: x2/x3 container pair, x0/x7 index pair,
-; x1/x8 value pair. Returns the value.
-runtime_list_set:
+; runtime_index_set: x2/x3 container pair, x0/x7 index or key
+; pair, x1/x8 value pair. Lists store integers only and return
+; the value; dicts store any value (runtime_dict_put).
+runtime_index_set:
+7f 0c 00 f1                                     ; cmp x3,#3 (dict?)
+@armbc:0:runtime_dict_put                       ; b.eq dict put
 7f 08 00 f1                                      ; cmp x3,#2 (list?)
 @armbc:1:runtime_type_error                      ; b.ne type error
 ff 00 00 f1                                      ; cmp x7,#0 (index int?)
@@ -5364,6 +5687,192 @@ rt_list_set_pos:
 e0 03 01 aa                                      ; mov x0,x1 (the value)
 07 00 80 d2                                      ; mov x7,#0 (int tag)
 c0 03 5f d6                                      ; ret
+; Dictionaries (tag 3): a 24-byte header in the arena holds
+; length, capacity, and a pointer to a separate entry array.
+; Each entry is 32 bytes: key text pointer, value tag, value
+; word, reserved zero. Keys are text, compared by content, and
+; entries stay in insertion order; overwriting a key keeps its
+; position. Lookup is a linear scan. Growth doubles the entry
+; array and updates the header in place, so aliases see writes.
+; Values are any tagged value, unlike integer-only list elements.
+runtime_dict_new:
+ff c3 00 d1                                     ; sub sp,sp,#48
+fe 17 00 f9                                     ; str x30,[sp,#40]
+f3 13 00 f9                                     ; str x19,[sp,#32]
+0a 03 80 d2                                     ; mov x10,#24 (header size)
+@armbl:runtime_alloc                            ; bl alloc
+f3 03 00 aa                                     ; mov x19,x0 (header)
+0a 10 80 d2                                     ; mov x10,#128 (4 entries)
+@armbl:runtime_alloc                            ; bl alloc
+60 0a 00 f9                                     ; str x0,[x19,#16] (entry array)
+7f 02 00 f9                                     ; str xzr,[x19] (length 0)
+89 00 80 d2                                     ; mov x9,#4 (capacity)
+69 06 00 f9                                     ; str x9,[x19,#8] (capacity)
+e0 03 13 aa                                     ; mov x0,x19
+67 00 80 d2                                     ; mov x7,#3 (dict tag)
+f3 13 40 f9                                     ; ldr x19,[sp,#32]
+fe 17 40 f9                                     ; ldr x30,[sp,#40]
+ff c3 00 91                                     ; add sp,sp,#48
+c0 03 5f d6                                     ; ret
+; runtime_dict_put: x2/x3 dict pair, x0/x7 key pair, x1/x8
+; value pair. Returns the dict. Used by dict literals and by
+; d[key] = value through runtime_index_set.
+runtime_dict_put:
+7f 0c 00 f1                                     ; cmp x3,#3 (dict?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 04 00 f1                                     ; cmp x7,#1 (key text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+f7 0b 00 f9                                     ; str x23,[sp,#16]
+f3 03 02 aa                                     ; mov x19,x2 (dict)
+f4 03 00 aa                                     ; mov x20,x0 (key)
+f5 03 01 aa                                     ; mov x21,x1 (value word)
+f6 03 08 aa                                     ; mov x22,x8 (value tag)
+e0 03 02 aa                                     ; mov x0,x2 (dict)
+e1 03 14 aa                                     ; mov x1,x20 (key)
+@armbl:rt_dict_find                             ; bl find
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:rt_dict_put_store                      ; b.ne store (existing entry)
+69 02 40 f9                                     ; ldr x9,[x19] (length)
+6b 06 40 f9                                     ; ldr x11,[x19,#8] (capacity)
+3f 01 0b eb                                     ; cmp x9,x11
+@armbc:3:rt_dict_put_append                     ; b.lo append (room left)
+77 01 0b 8b                                     ; add x23,x11,x11 (new capacity)
+ea 03 17 aa                                     ; mov x10,x23
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10 (bytes)
+@armbl:runtime_alloc                            ; bl alloc
+ed 03 00 aa                                     ; mov x13,x0 (new array)
+61 0a 40 f9                                     ; ldr x1,[x19,#16] (old array)
+e2 03 0d aa                                     ; mov x2,x13 (new array)
+63 02 40 f9                                     ; ldr x3,[x19] (length)
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3 (bytes to copy)
+@armbl:rt_copy                                  ; bl copy
+6d 0a 00 f9                                     ; str x13,[x19,#16] (array)
+77 06 00 f9                                     ; str x23,[x19,#8] (capacity)
+rt_dict_put_append:
+69 02 40 f9                                     ; ldr x9,[x19] (length)
+60 0a 40 f9                                     ; ldr x0,[x19,#16] (entries)
+00 14 09 8b                                     ; add x0,x0,x9,lsl #5 (entry)
+29 05 00 91                                     ; add x9,x9,#1 (length)
+69 02 00 f9                                     ; str x9,[x19] (length)
+rt_dict_put_store:
+14 00 00 f9                                     ; str x20,[x0] (key)
+16 04 00 f9                                     ; str x22,[x0,#8] (value tag)
+15 08 00 f9                                     ; str x21,[x0,#16] (value word)
+1f 0c 00 f9                                     ; str xzr,[x0,#24] (reserved)
+e0 03 13 aa                                     ; mov x0,x19 (the dict)
+67 00 80 d2                                     ; mov x7,#3 (dict tag)
+f7 0b 40 f9                                     ; ldr x23,[sp,#16]
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+c0 03 5f d6                                     ; ret
+; rt_dict_find: x0 = dict, x1 = key text. Returns x0 = entry
+; pointer, or 0 when the key is absent. Clobbers x2-x6, x9,
+; x11-x13; preserves x7, x8, x19-x23, x30.
+rt_dict_find:
+02 00 40 f9                                     ; ldr x2,[x0] (length)
+03 08 40 f9                                     ; ldr x3,[x0,#16] (entries)
+04 00 80 d2                                     ; mov x4,#0 (index)
+rt_dict_find_loop:
+9f 00 02 eb                                     ; cmp x4,x2 (length)
+@armbc:2:rt_dict_find_none                      ; b.hs not found
+65 14 04 8b                                     ; add x5,x3,x4,lsl #5 (entry)
+a6 00 40 f9                                     ; ldr x6,[x5] (entry key)
+29 00 40 f9                                     ; ldr x9,[x1] (key length)
+cb 00 40 f9                                     ; ldr x11,[x6] (entry key length)
+3f 01 0b eb                                     ; cmp x9,x11
+@armbc:1:rt_dict_find_next                      ; b.ne next (length differs)
+0b 00 80 d2                                     ; mov x11,#0 (byte index)
+rt_dict_find_bytes:
+7f 01 09 eb                                     ; cmp x11,x9 (key length)
+@armbc:2:rt_dict_find_found                     ; b.hs found (all bytes equal)
+2c 00 0b 8b                                     ; add x12,x1,x11
+8c 21 40 39                                     ; ldrb w12,[x12,#8] (key byte)
+cd 00 0b 8b                                     ; add x13,x6,x11
+ad 21 40 39                                     ; ldrb w13,[x13,#8] (entry byte)
+9f 01 0d eb                                     ; cmp x12,x13
+@armbc:1:rt_dict_find_next                      ; b.ne next (byte differs)
+6b 05 00 91                                     ; add x11,x11,#1
+@armb:rt_dict_find_bytes                        ; b bytes
+rt_dict_find_found:
+e0 03 05 aa                                     ; mov x0,x5 (entry)
+c0 03 5f d6                                     ; ret
+rt_dict_find_next:
+84 04 00 91                                     ; add x4,x4,#1
+@armb:rt_dict_find_loop                         ; b loop
+rt_dict_find_none:
+00 00 80 d2                                     ; mov x0,#0 (absent)
+c0 03 5f d6                                     ; ret
+; runtime_has: x0/x7 dict pair, x1/x8 key pair -> 1 or 0.
+runtime_has:
+ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+1f 05 00 f1                                     ; cmp x8,#1 (key text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+fd 7b bf a9                                     ; stp x29,x30,[sp,#-16]!
+@armbl:rt_dict_find                             ; bl find
+1f 00 00 f1                                     ; cmp x0,#0
+e0 07 9f 9a                                     ; cset x0,ne
+fd 7b c1 a8                                     ; ldp x29,x30,[sp],#16
+07 00 80 d2                                     ; mov x7,#0 (int tag)
+c0 03 5f d6                                     ; ret
+; runtime_dict_snapshot: x0/x7 dict pair -> x0 = arena array
+; of key pointers in insertion order, x1 = key count. The copy
+; is what for loops walk, so writes during iteration cannot
+; change the keys visited.
+runtime_dict_snapshot:
+ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff c3 00 d1                                     ; sub sp,sp,#48
+fe 17 00 f9                                     ; str x30,[sp,#40]
+f3 13 00 f9                                     ; str x19,[sp,#32]
+f4 0f 00 f9                                     ; str x20,[sp,#24]
+f5 0b 00 f9                                     ; str x21,[sp,#16]
+f3 03 00 aa                                     ; mov x19,x0 (dict)
+74 02 40 f9                                     ; ldr x20,[x19] (length)
+ea 03 14 aa                                     ; mov x10,x20
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10 (bytes)
+@armbl:runtime_alloc                            ; bl alloc
+f5 03 00 aa                                     ; mov x21,x0 (snapshot array)
+61 0a 40 f9                                     ; ldr x1,[x19,#16] (entries)
+02 00 80 d2                                     ; mov x2,#0 (index)
+rt_dict_snapshot_loop:
+5f 00 14 eb                                     ; cmp x2,x20 (count)
+@armbc:2:rt_dict_snapshot_done                  ; b.hs done
+23 14 02 8b                                     ; add x3,x1,x2,lsl #5 (entry)
+63 00 40 f9                                     ; ldr x3,[x3] (key)
+a3 7a 22 f8                                     ; str x3,[x21,x2,lsl #3] (snapshot key)
+42 04 00 91                                     ; add x2,x2,#1
+@armb:rt_dict_snapshot_loop                     ; b loop
+rt_dict_snapshot_done:
+e0 03 15 aa                                     ; mov x0,x21 (snapshot array)
+e1 03 14 aa                                     ; mov x1,x20 (count)
+07 00 80 d2                                     ; mov x7,#0
+f5 0b 40 f9                                     ; ldr x21,[sp,#16]
+f4 0f 40 f9                                     ; ldr x20,[sp,#24]
+f3 13 40 f9                                     ; ldr x19,[sp,#32]
+fe 17 40 f9                                     ; ldr x30,[sp,#40]
+ff c3 00 91                                     ; add sp,sp,#48
+c0 03 5f d6                                     ; ret
 runtime_cmp:
 ff 43 00 d1                                      ; sub sp,sp,#16
 f3 03 00 f9                                      ; str x19,[sp] (sign slot)
@@ -5373,7 +5882,7 @@ ff 00 00 f1                                      ; cmp x7,#0
 @armbc:0:rt_cmp_int                              ; b.eq int
 ff 04 00 f1                                      ; cmp x7,#1
 @armbc:0:rt_cmp_text                             ; b.eq text
-@armb:runtime_type_error                         ; b type error
+@armb:rt_cmp_identity                           ; b identity (list or dict)
 rt_cmp_cross:
 3f 01 00 f1                                      ; cmp x9,#0 (==)
 @armbc:0:rt_cmp_false                            ; b.eq false
@@ -5462,6 +5971,18 @@ rt_cmp_finish:
 f3 03 40 f9                                      ; ldr x19,[sp]
 ff 43 00 91                                      ; add sp,sp,#16
 c0 03 5f d6                                      ; ret
+; List and dict equality is identity: same object. Ordering
+; them is a type error; deep equality would chase cycles.
+rt_cmp_identity:
+3f 05 00 f1                                     ; cmp x9,#1 (== or !=?)
+@armbc:8:runtime_type_error                     ; b.hi type error (ordering)
+1f 00 01 eb                                     ; cmp x0,x1 (same object?)
+@armbc:0:rt_cmp_id_eq                           ; b.eq equal
+33 00 80 d2                                     ; mov x19,#1 (sign)
+@armb:rt_cmp_apply                              ; b apply
+rt_cmp_id_eq:
+13 00 80 d2                                     ; mov x19,#0 (sign)
+@armb:rt_cmp_apply                              ; b apply
 rt_type_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; b'zandp: runtime error: type error\n'
 72 72 6f 72 3a 20 74 79 70 65 20 65 72 72 6f 72  ; b'zandp: runtime error: type error\n'
@@ -5474,10 +5995,14 @@ rt_oom_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; b'zandp: runtime error: out of memory\n'
 72 72 6f 72 3a 20 6f 75 74 20 6f 66 20 6d 65 6d  ; b'zandp: runtime error: out of memory\n'
 6f 72 79 0a                                      ; b'zandp: runtime error: out of memory\n'
+rt_missing_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; b'zandp: runtime error: missing key\n'
+72 72 6f 72 3a 20 6d 69 73 73 69 6e 67 20 6b 65 ; b'zandp: runtime error: missing key\n'
+79 0a                                           ; b'zandp: runtime error: missing key\n'
 rt_divmsg:
 7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
 62 79 20 7a 65 72 6f 0a                         ; "by zero\n"
-00                                              ; pad: messages are 135 bytes, compiled code must start 4-aligned
+00 00 00                                        ; pad: messages are 169 bytes, compiled code must start 4-aligned
 runtime_end:
 gen_header_template:
 ; ---- header: macOS Mach-O 64-bit ARM64 (464 bytes, code follows) ----

@@ -39,12 +39,12 @@ print(x)
 
 ## Values
 
-Three kinds on the development branch. Signed 64-bit integers,
-text in double quotes, and lists of integers. In 0.2.0 there are
-only integers and text literals you can print. Text and lists are
-values like any other on the development branch (0.4.0 increments,
-unreleased): store them in variables, pass them to functions,
-return them.
+Four kinds on the development branch. Signed 64-bit integers,
+text in double quotes, lists of integers, and dictionaries with
+text keys. In 0.2.0 there are only integers and text literals you
+can print. Text, lists, and dictionaries are values like any other
+on the development branch (0.4.0 increments, unreleased): store
+them in variables, pass them to functions, return them.
 
 ```
 s = "hello"
@@ -97,14 +97,47 @@ even `[0]`.
 
 What lists don't do yet: `print(xs)` is a runtime type error
 (print elements, or `len(xs)`), `xs + ys` doesn't concatenate,
-and comparing two lists with `==` is a type error rather than a
-content comparison. A list compared with an integer or text is
-never equal, same as text against an integer. There's no slicing
-and no iterating over a list directly — `for` still only takes
-`range(...)`, so walk indexes with `while` for now. Dicts and
-`input()` are the remaining 0.4.0 increments.
+and ordering two lists with `<` is a type error. Comparing lists
+with `==` compares identity, not contents: `xs == xs` is 1, two
+separate `[1]` literals are not equal. A list compared with an
+integer or text is never equal, same as text against an integer.
+There's no slicing and no iterating over a list directly — `for`
+takes `range(...)` or a dictionary (below), so walk list indexes
+with `while` for now.
 
-`len`, `ord`, `append`, and `pop` are builtin names when followed
+Dictionaries map text keys to values of any kind. A literal is
+`{"b": 2, "a": 1}`, `{}` is empty, and a trailing comma is
+allowed. Keys and values are expressions, evaluated left to
+right; a key that isn't text is a runtime type error. Writing the
+same key twice in a literal keeps the last value.
+
+```
+d = {"b": 2, "a": 1}
+print(len(d))      # 2
+print(d["b"])      # 2
+d["c"] = 3
+d["b"] = 20
+print(has(d, "a")) # 1
+print(has(d, "zz")) # 0
+```
+
+`d[key]` reads and `d[key] = v` writes; as with lists, only a
+named variable can be assigned through an index, so
+`d["nested"]["x"] = v` doesn't work — pull the nested value into a
+variable first. Reading a key that isn't there stops the program
+with `zandp: runtime error: missing key` and exit code 1; use
+`has(d, key)` when a key might be absent. Keys compare by
+content, so a key built by concatenation finds the same entry as
+the literal. Assignment aliases like lists: two names, or a
+function parameter, share one dictionary and see each other's
+changes, including when it grows. An empty dictionary is false in
+a condition, a non-empty one is true. `==` compares identity,
+same as lists, and a dictionary compared with another kind is
+never equal. `print(d)`, `d + d`, and ordering dictionaries with
+`<` are runtime type errors. `input()` is the remaining 0.4.0
+increment.
+
+`len`, `ord`, `append`, `pop`, and `has` are builtin names when followed
 by `(`. Without the parenthesis they're ordinary variables, so
 `append = 5` works; a function with one of those names can't be
 called, the builtin wins.
@@ -309,8 +342,29 @@ top level, local inside a function unless a parameter already has
 the name — assigned at the top of every pass. Assigning to it in
 the body does not affect the next pass, and an empty range leaves
 it untouched, which also means it keeps its last value after the
-loop. Only `range(...)` can follow `in` for now; iterating over
-lists comes with lists.
+loop.
+
+`for` also walks a dictionary's keys, in insertion order —
+overwriting a key keeps its original position (development
+branch):
+
+```
+d = {"b": 2, "a": 1}
+d["a"] = 10
+for k in d:        # b, then a
+    print(k)
+    print(d[k])
+```
+
+The keys are snapshotted when the loop starts. Adding keys in the
+body doesn't change which keys get visited, and overwriting a
+value doesn't either, but reading `d[k]` in the body sees the
+current value. `break` and `continue` work, the loop variable
+keeps its last value after the loop, and an empty dictionary
+leaves it untouched. The iterable can be any expression that
+evaluates to a dictionary. Anything else — a list, an integer,
+text — is a runtime type error; iterating over a list directly
+isn't supported yet.
 
 ## Functions
 
@@ -369,8 +423,8 @@ for now.
   x86-64 under Wine, Windows ARM64 through a qemu PE harness with
   kernel32 stubs, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
-- No floats, dicts, classes, imports, or `elif` yet. Text
-  variables and integer lists are on the development branch,
+- No floats, classes, imports, or `elif` yet. Text variables,
+  integer lists, and dictionaries are on the development branch,
   unreleased. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
   assignment, error line numbers — is done on the development
