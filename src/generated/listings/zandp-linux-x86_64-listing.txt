@@ -1184,16 +1184,19 @@ e8 @rel32:cur_char                              ; call cur_char
 50                                              ; push rax (char)
 e8 @rel32:is_digit                              ; call is_digit
 48 85 c0                                        ; test rax,rax
-75 @rel8:parse_primary_number                   ; jne number
+0f 85 @rel32:parse_primary_number               ; jne number
 48 8b 04 24                                     ; mov rax,[rsp]
 3c 28                                           ; cmp al,'('
-74 @rel8:parse_primary_paren                    ; je paren
+0f 84 @rel32:parse_primary_paren                ; je paren
 48 8b 04 24                                     ; mov rax,[rsp]
 3c 22                                           ; cmp al,'"'
 0f 84 @rel32:parse_primary_string                   ; je text literal
 48 8b 04 24                                     ; mov rax,[rsp]
 3c 5b                                           ; cmp al,'['
 0f 84 @rel32:parse_list_literal                     ; je list literal
+48 8b 04 24                                     ; mov rax,[rsp]
+3c 7b                                           ; cmp al,'{'
+0f 84 @rel32:parse_dict_literal                 ; je dict literal
 48 8b 04 24                                     ; mov rax,[rsp]
 e8 @rel32:is_alpha                              ; call is_alpha
 48 85 c0                                        ; test rax,rax
@@ -1252,6 +1255,11 @@ b9 06 00 00 00                                  ; mov ecx,6
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:parse_builtin_append                   ; jne maybe append(
+48 be @addr64:kw_has                            ; mov rsi,kw_has
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_has                  ; jne maybe has(
 48 be @addr64:kw_pop                            ; mov rsi,kw_pop
 b9 03 00 00 00                                  ; mov ecx,3
 e8 @rel32:name_eq                               ; call name_eq
@@ -1291,24 +1299,33 @@ parse_builtin_pop:
 48 b8 @genaddr64:runtime_pop                    ; mov rax,runtime_pop in generated
 e9 @rel32:parse_builtin_common                  ; jmp common (one argument)
 parse_builtin_append:
+48 b8 @genaddr64:runtime_append                 ; mov rax,runtime_append in generated
+e9 @rel32:parse_builtin_two                     ; jmp common (two arguments)
+parse_builtin_has:
+48 b8 @genaddr64:runtime_has                    ; mov rax,runtime_has in generated
+; append(list, value) and has(dict, key): two arguments, evaluated
+; left to right, the first pushed as a pair while the second runs.
+; Without the parenthesis the name is an ordinary variable.
+parse_builtin_two:
+50                                              ; push rax (runtime address)
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
 3c 28                                           ; cmp al,'('
-0f 85 @rel32:parse_builtin_var                      ; jne variable named append
+0f 85 @rel32:parse_builtin_var                  ; jne variable named append/has
 e8 @rel32:advance                               ; call advance (past '(')
-e8 @rel32:parse_expr                            ; call parse_expr (list)
+e8 @rel32:parse_expr                            ; call parse_expr (first argument)
 b0 2c                                           ; mov al,','
-e8 @rel32:expect_char                           ; call expect_char (append takes two arguments)
+e8 @rel32:expect_char                           ; call expect_char (takes two arguments)
 48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
 b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
-e8 @rel32:emit_template                         ; call emit_template (push list pair)
-e8 @rel32:parse_expr                            ; call parse_expr (value)
+e8 @rel32:emit_template                         ; call emit_template (push first pair)
+e8 @rel32:parse_expr                            ; call parse_expr (second argument)
 b0 29                                           ; mov al,')'
 e8 @rel32:expect_char                           ; call expect_char
 48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
 b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
-e8 @rel32:emit_template                         ; call emit_template (rax=list, rcx=value)
-48 b8 @genaddr64:runtime_append                 ; mov rax,runtime_append in generated
+e8 @rel32:emit_template                         ; call emit_template (rax=first, rcx=second)
+58                                              ; pop rax (runtime address)
 e9 @rel32:emit_call_to                          ; jmp emit_call_to
 parse_builtin_len:
 48 b8 @genaddr64:runtime_len                    ; mov rax,runtime_len in generated
@@ -1464,6 +1481,51 @@ e8 @rel32:expect_char                           ; call expect_char
 c3                                              ; ret
 parse_list_done:
 e9 @rel32:advance                               ; jmp advance (past ']')
+; Dict literal: {key: value, ...}, trailing comma allowed, {} is
+; the empty dict. Keys and values are expressions, evaluated left
+; to right; the runtime checks each key is text. A repeated key
+; overwrites the earlier value and keeps its first position, the
+; same rule as d[key] = value.
+parse_dict_literal:
+58                                              ; pop rax (opening brace char)
+e8 @rel32:advance                               ; call advance (past '{')
+48 b8 @genaddr64:runtime_dict_new               ; mov rax,runtime_dict_new in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to (empty dict)
+parse_dict_loop:
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+3c 7d                                           ; cmp al,'}'
+0f 84 @rel32:parse_dict_done                    ; je done (empty or trailing comma)
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push dict pair)
+e8 @rel32:parse_expr                            ; call parse_expr (key)
+b0 3a                                           ; mov al,':'
+e8 @rel32:expect_char                           ; call expect_char
+48 be @addr64:tpl_push_pair                     ; mov rsi,tpl_push_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_push_pair length)
+e8 @rel32:emit_template                         ; call emit_template (push key pair)
+e8 @rel32:parse_expr                            ; call parse_expr (value)
+48 be @addr64:tpl_movrcx_pop                    ; mov rsi,tpl_movrcx_pop
+b9 09 00 00 00 ; mov ecx,9 (tpl_movrcx_pop length)
+e8 @rel32:emit_template                         ; call emit_template (rax=key, rcx=value)
+48 be @addr64:tpl_pop_rdx_pair                  ; mov rsi,tpl_pop_rdx_pair
+b9 03 00 00 00 ; mov ecx,3 (tpl_pop_rdx_pair length)
+e8 @rel32:emit_template                         ; call emit_template (dict pair)
+48 b8 @genaddr64:runtime_dict_put               ; mov rax,runtime_dict_put in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+3c 2c                                           ; cmp al,','
+75 @rel8:parse_dict_expect_close                ; jne expect close
+e8 @rel32:advance                               ; call advance (past ',')
+e9 @rel32:parse_dict_loop                       ; jmp loop
+parse_dict_expect_close:
+b0 7d                                           ; mov al,'}'
+e8 @rel32:expect_char                           ; call expect_char
+c3                                              ; ret
+parse_dict_done:
+e9 @rel32:advance                               ; jmp advance (past '}')
 parse_call:
 48 be 00 10 49 00 00 00 00 00                   ; mov rsi,0x491000 (FUNCS)
 48 8b 0d @rip32:0x94020                          ; mov rcx,[NFUNC]
@@ -1711,6 +1773,11 @@ b9 06 00 00 00                                  ; mov ecx,6
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:stmt_restore_expr                      ; jne builtin statement append(
+48 be @addr64:kw_has                            ; mov rsi,kw_has
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement has(
 48 be @addr64:kw_pop                            ; mov rsi,kw_pop
 b9 03 00 00 00                                  ; mov ecx,3
 e8 @rel32:name_eq                               ; call name_eq
@@ -1903,7 +1970,7 @@ e8 @rel32:emit_template                         ; call emit_template (rax=index,
 48 be @addr64:tpl_pop_rdx_pair                  ; mov rsi,tpl_pop_rdx_pair
 b9 03 00 00 00 ; mov ecx,3 (tpl_pop_rdx_pair length)
 e8 @rel32:emit_template                         ; call emit_template (container pair)
-48 b8 @genaddr64:runtime_list_set               ; mov rax,runtime_list_set in generated
+48 b8 @genaddr64:runtime_index_set              ; mov rax,runtime_index_set in generated
 e8 @rel32:emit_call_to                          ; call emit_call_to
 58                                              ; pop rax (saved OUTP, discard)
 e9 @rel32:stmt_done                             ; jmp done
@@ -1993,12 +2060,18 @@ stmt_break:
 48 83 3d @rip32:0x9404f 00                       ; cmp qword [LOOPCTX],0
 0f 84 @rel32:error                              ; je error (break outside a loop)
 e8 @rel32:end_of_line                           ; call end_of_line
-48 a1 50 40 49 00 00 00 00 00                   ; mov rax,[LOOPCTX]
 48 83 78 20 00                                  ; cmp qword [rax+32],0
 74 @rel8:stmt_break_jmp                         ; je no stack to pop
+48 83 78 20 02                                  ; cmp qword [rax+32],2
+74 @rel8:stmt_break_pop4                        ; je dict loop (four slots)
 48 be @addr64:tpl_pop_loop                      ; mov rsi,tpl_pop_loop
 b9 04 00 00 00 ; mov ecx,4 (tpl_pop_loop length)
 e8 @rel32:emit_template                         ; call emit_template (pop for-loop slots)
+eb @rel8:stmt_break_jmp                         ; jmp break jump
+stmt_break_pop4:
+48 be @addr64:tpl_pop_loop4                     ; mov rsi,tpl_pop_loop4
+b9 04 00 00 00 ; mov ecx,4 (tpl_pop_loop4 length)
+e8 @rel32:emit_template                         ; call emit_template (pop dict-loop slots)
 stmt_break_jmp:
 e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph
 b9 08 00 00 00                                  ; mov ecx,8 (break list field)
@@ -2019,16 +2092,25 @@ e8 @rel32:emit_jmp_ph                           ; call emit_jmp_ph
 b9 10 00 00 00                                  ; mov ecx,16 (continue list field)
 e8 @rel32:loop_add_patch                        ; call loop_add_patch
 e9 @rel32:stmt_done                             ; jmp done
-; for NAME in range(...): the range arguments are evaluated once,
-; left to right, and counter/stop/step live on the generated stack
-; (step on top, then stop, then counter), so recursion and nesting
-; each get their own. The loop variable is an ordinary variable,
-; assigned from the counter at the top of every pass: assigning to
-; it in the body does not change the iteration, and an empty range
-; leaves it untouched. A step of 0 makes an empty loop rather than
-; an error or an endless one. break pops the three slots (the
-; break-pop flag in the loop context); continue jumps to the
-; increment, which is patched in when the body is done.
+; for NAME in range(...): and for NAME in dict: the range arguments
+; are evaluated once, left to right, and counter/stop/step live on
+; the generated stack (step on top, then stop, then counter), so
+; recursion and nesting each get their own. A dict loop reuses the
+; same three slots (counter = key index, stop = key count, step =
+; 1) with a fourth slot under them holding a snapshot array of the
+; keys, copied at loop start in insertion order: adding or
+; overwriting keys in the body does not change which keys are
+; walked, though reading d[key] in the body sees current values.
+; The compiler stack slot that holds the range argument count
+; holds 0 for a dict loop, which is how the shared loop top knows
+; to load a key instead of the counter, and the loop context
+; break-pop flag is 2 instead of 1 so break pops four slots. The
+; loop variable is an ordinary variable, assigned at the top of
+; every pass: assigning to it in the body does not change the
+; iteration, and an empty range or dict leaves it untouched. A
+; step of 0 makes an empty loop rather than an error or an endless
+; one. break pops the slots; continue jumps to the increment,
+; which is patched in when the body is done.
 stmt_for:
 e8 @rel32:parse_name                            ; call parse_name (loop variable)
 e8 @rel32:check_reserved                        ; call check_reserved
@@ -2041,14 +2123,41 @@ b9 02 00 00 00                                  ; mov ecx,2
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 84 @rel32:error                              ; je error (missing in)
-e8 @rel32:parse_name                            ; call parse_name (expect range)
+e8 @rel32:skip_spaces                           ; call skip_spaces
+e8 @rel32:cur_char                              ; call cur_char
+50                                              ; push rax (char)
+e8 @rel32:is_alpha                              ; call is_alpha
+48 85 c0                                        ; test rax,rax
+58                                              ; pop rax (char; flags kept)
+0f 84 @rel32:stmt_for_dict                      ; je dict expression (not a name)
+48 a1 00 40 49 00 00 00 00 00                   ; mov rax,[CUR]
+50                                              ; push rax (saved CUR)
+e8 @rel32:parse_name                            ; call parse_name (maybe range)
 48 be @addr64:kw_range                          ; mov rsi,kw_range
 b9 05 00 00 00                                  ; mov ecx,5
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
-0f 84 @rel32:error                              ; je error (only range(...) for now)
+74 @rel8:stmt_for_dict_restore                  ; je dict expression (a different name)
+58                                              ; pop rax (saved CUR, discard)
 b0 28                                           ; mov al,'('
 e8 @rel32:expect_char                           ; call expect_char
+eb @rel8:stmt_for_range_args                    ; jmp range arguments
+stmt_for_dict_restore:
+58                                              ; pop rax (saved CUR)
+48 a3 00 40 49 00 00 00 00 00                   ; mov [CUR],rax (restore position)
+stmt_for_dict:
+e8 @rel32:parse_expr                            ; call parse_expr (dict)
+b0 3a                                           ; mov al,':'
+e8 @rel32:expect_char                           ; call expect_char
+e8 @rel32:end_of_line                           ; call end_of_line
+48 b8 @genaddr64:runtime_dict_snapshot          ; mov rax,runtime_dict_snapshot in generated
+e8 @rel32:emit_call_to                          ; call emit_call_to (keys snapshot)
+48 be @addr64:tpl_dict_for_setup                ; mov rsi,tpl_dict_for_setup
+b9 07 00 00 00 ; mov ecx,7 (tpl_dict_for_setup length)
+e8 @rel32:emit_template                         ; call emit_template (snapshot/counter/stop/step)
+6a 00                                           ; push 0 (dict loop flag)
+e9 @rel32:stmt_for_top                          ; jmp loop top
+stmt_for_range_args:
 6a 00                                           ; push 0 (argument count)
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
@@ -2091,16 +2200,24 @@ stmt_for_top:
 e8 @rel32:get_out_addr                          ; call get_out_addr
 50                                              ; push rax (loop top)
 48 be @addr64:tpl_for_cond                      ; mov rsi,tpl_for_cond
-b9 31 00 00 00 ; mov ecx,49 (tpl_for_cond length)
+b9 34 00 00 00 ; mov ecx,52 (tpl_for_cond length)
 e8 @rel32:emit_template                         ; call emit_template (counter vs stop)
 48 be @addr64:tpl_test_rax                      ; mov rsi,tpl_test_rax
 b9 0f 00 00 00 ; mov ecx,15 (tpl_test_rax length)
 e8 @rel32:emit_template                         ; call emit_template
 e8 @rel32:emit_je_ph                            ; call emit_je_ph (range exhausted)
 50                                              ; push rax (end patch)
+48 83 7c 24 10 00                               ; cmp qword [rsp+16],0 (dict loop?)
+74 @rel8:stmt_for_load_key                      ; je load key
 48 be @addr64:tpl_for_load_counter              ; mov rsi,tpl_for_load_counter
 b9 08 00 00 00 ; mov ecx,8 (tpl_for_load_counter length)
 e8 @rel32:emit_template                         ; call emit_template (rax = counter)
+eb @rel8:stmt_for_store_var                     ; jmp store loop variable
+stmt_for_load_key:
+48 be @addr64:tpl_dict_for_load_key             ; mov rsi,tpl_dict_for_load_key
+b9 14 00 00 00 ; mov ecx,20 (tpl_dict_for_load_key length)
+e8 @rel32:emit_template                         ; call emit_template (rax = snapshot key)
+stmt_for_store_var:
 48 8b 44 24 20                                  ; mov rax,[rsp+32] (type)
 50                                              ; push rax
 48 8b 44 24 20                                  ; mov rax,[rsp+32] (index or disp, shifted)
@@ -2108,7 +2225,13 @@ e8 @rel32:emit_template                         ; call emit_template (rax = coun
 e8 @rel32:emit_store_var                        ; call emit_store_var (loop var = counter)
 48 83 c4 10                                     ; add rsp,16
 e8 @rel32:loop_push                             ; call loop_push
+48 83 7c 24 10 00                               ; cmp qword [rsp+16],0 (dict loop?)
+74 @rel8:stmt_for_break4                        ; je break pops four slots
 48 c7 40 20 01 00 00 00                         ; mov qword [rax+32],1 (break pops slots)
+eb @rel8:stmt_for_body                          ; jmp body
+stmt_for_break4:
+48 c7 40 20 02 00 00 00                         ; mov qword [rax+32],2 (break pops four slots)
+stmt_for_body:
 48 8b 44 24 28                                  ; mov rax,[rsp+40] (indent)
 48 83 c0 04                                     ; add rax,4
 e8 @rel32:parse_block                           ; call parse_block
@@ -2120,9 +2243,17 @@ e8 @rel32:emit_template                         ; call emit_template (counter +=
 e8 @rel32:emit_jmp_to                           ; call emit_jmp_to
 58                                              ; pop rax (end patch)
 e8 @rel32:patch_here                            ; call patch_here (exhausted lands here)
+48 83 7c 24 08 00                               ; cmp qword [rsp+8],0 (dict loop? end patch popped)
+74 @rel8:stmt_for_pop4                          ; je pop four slots
 48 be @addr64:tpl_pop_loop                      ; mov rsi,tpl_pop_loop
 b9 04 00 00 00 ; mov ecx,4 (tpl_pop_loop length)
 e8 @rel32:emit_template                         ; call emit_template (pop counter/stop/step)
+eb @rel8:stmt_for_cleanup                       ; jmp cleanup
+stmt_for_pop4:
+48 be @addr64:tpl_pop_loop4                     ; mov rsi,tpl_pop_loop4
+b9 04 00 00 00 ; mov ecx,4 (tpl_pop_loop4 length)
+e8 @rel32:emit_template                         ; call emit_template (pop snapshot/counter/stop/step)
+stmt_for_cleanup:
 e8 @rel32:loop_end                              ; call loop_end (breaks land here)
 48 83 c4 20                                     ; add rsp,32 (top, count, disp, type)
 e9 @rel32:stmt_done                             ; jmp done
@@ -2279,6 +2410,8 @@ kw_append:
 61 70 70 65 6e 64                               ; "append"
 kw_pop:
 70 6f 70                                        ; "pop"
+kw_has:
+68 61 73                                        ; "has"
 kw_int:
 69 6e 74                                        ; "int"
 kw_input:
@@ -2338,6 +2471,13 @@ tpl_tag_text:
 41 bc 01 00 00 00                               ; mov r12d,1
 tpl_pop_loop:
 48 83 c4 18                                     ; add rsp,24 (pop for counter/stop/step)
+tpl_pop_loop4:
+48 83 c4 20                                     ; add rsp,32 (pop snapshot/counter/stop/step)
+tpl_dict_for_setup:
+50 31 c0 50 51 6a 01                            ; push rax; xor eax,eax; push rax; push rcx; push 1
+tpl_dict_for_load_key:
+48 8b 44 24 10 48 8b 4c 24 18                   ; mov rax,[rsp+16]; mov rcx,[rsp+24] (counter, snapshot)
+48 8b 04 c1 41 bc 01 00 00 00                   ; mov rax,[rcx+rax*8]; mov r12d,1 (key text)
 tpl_for_setup1:
 48 8b 04 24 48 c7 04 24 00 00 00 00 50          ; mov rax,[rsp]; mov qword [rsp],0; push rax
 b8 01 00 00 00 50                               ; mov eax,1; push rax
@@ -2356,6 +2496,7 @@ eb 11                                           ; jmp done
 48 3b 44 24 08                                  ; cmp rax,[rsp+8] (stop)
 0f 9f c0                                        ; setg al
 48 0f b6 c0                                     ; movzx rax,al
+45 31 e4                                        ; xor r12d,r12d (condition is an int; body may leave a text tag)
 tpl_for_load_counter:
 48 8b 44 24 10 45 31 e4                         ; mov rax,[rsp+16] (counter); xor r12d,r12d
 tpl_for_incr:
@@ -2447,6 +2588,10 @@ eb @rel8:rt_error_write                         ; jmp write
 runtime_oom:
 48 8d 35 @rel32:rt_oom_msg                      ; lea rsi,[rip+msg]
 ba 24 00 00 00                                  ; mov edx,36
+runtime_missing_key:
+48 8d 35 @rel32:rt_missing_msg                  ; lea rsi,[rip+msg]
+ba 22 00 00 00                                  ; mov edx,34
+eb @rel8:rt_error_write                         ; jmp write
 rt_error_write:
 b8 01 00 00 00                                  ; mov eax,1 (write)
 bf 02 00 00 00                                  ; mov edi,2 (stderr)
@@ -2549,7 +2694,7 @@ c3                                              ; ret
 runtime_len:
 49 83 fc 00                                     ; cmp r12,0 (int?)
 74 @rel8:rt_len_type                            ; je type error
-49 83 fc 02                                     ; cmp r12,2 (text or list?)
+49 83 fc 03                                     ; cmp r12,3 (text, list, or dict?)
 77 @rel8:rt_len_type                            ; ja type error
 48 8b 00                                        ; mov rax,[rax] (length)
 45 31 e4                                        ; xor r12d,r12d
@@ -2567,6 +2712,8 @@ c3                                              ; ret
 rt_ord_index:
 e9 @rel32:runtime_index_error                   ; jmp index error
 runtime_index:
+49 83 fc 03                                     ; cmp r12,3 (dict?)
+0f 84 @rel32:rt_index_dict                      ; je dict
 49 83 fd 00                                     ; cmp r13,0 (index int?)
 75 @rel8:rt_len_type                            ; jne type error
 49 83 fc 01                                     ; cmp r12,1 (text?)
@@ -2608,6 +2755,17 @@ c6 43 09 00                                     ; mov byte [rbx+9],0
 48 83 c4 10                                     ; add rsp,16
 5b                                              ; pop rbx
 41 bc 01 00 00 00                               ; mov r12d,1
+c3                                              ; ret
+rt_index_dict:
+49 83 fd 01                                     ; cmp r13,1 (key text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 89 c6                                        ; mov rsi,rax (dict)
+48 89 cf                                        ; mov rdi,rcx (key)
+e8 @rel32:rt_dict_find                          ; call find
+48 85 c0                                        ; test rax,rax
+0f 84 @rel32:runtime_missing_key                ; je missing key
+4c 8b 60 08                                     ; mov r12,[rax+8] (value tag)
+48 8b 40 10                                     ; mov rax,[rax+16] (value word)
 c3                                              ; ret
 ; Integer lists (tag 2): a 24-byte header in the arena holds
 ; length, capacity, and a pointer to a separate element array of
@@ -2679,9 +2837,12 @@ runtime_pop:
 48 8b 04 c8                                     ; mov rax,[rax+rcx*8] (last element)
 45 31 e4                                        ; xor r12d,r12d (int tag)
 c3                                              ; ret
-; runtime_list_set: rdx/r8 container pair, rax/r12 index pair,
-; rcx/r13 value pair. Returns the value.
-runtime_list_set:
+; runtime_index_set: rdx/r8 container pair, rax/r12 index or
+; key pair, rcx/r13 value pair. Lists store integers only and
+; return the value; dicts store any value (runtime_dict_put).
+runtime_index_set:
+49 83 f8 03                                     ; cmp r8,3 (dict?)
+0f 84 @rel32:runtime_dict_put                   ; je dict put
 49 83 f8 02                                     ; cmp r8,2 (list?)
 0f 85 @rel32:runtime_type_error                 ; jne type error
 49 83 fc 00                                     ; cmp r12,0 (index int?)
@@ -2700,6 +2861,170 @@ rt_list_set_pos:
 48 89 c8                                        ; mov rax,rcx (the value)
 45 31 e4                                        ; xor r12d,r12d (int tag)
 c3                                              ; ret
+; Dictionaries (tag 3): a 24-byte header in the arena holds
+; length, capacity, and a pointer to a separate entry array.
+; Each entry is 32 bytes: key text pointer, value tag, value
+; word, reserved zero. Keys are text, compared by content, and
+; entries stay in insertion order; overwriting a key keeps its
+; position. Lookup is a linear scan. Growth doubles the entry
+; array and updates the header in place, so aliases see writes.
+; Values are any tagged value, unlike integer-only list elements.
+runtime_dict_new:
+53                                              ; push rbx
+41 b8 18 00 00 00                               ; mov r8d,24 (header size)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (header)
+41 b8 80 00 00 00                               ; mov r8d,128 (4 entries)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 43 10                                     ; mov [rbx+16],rax (entry array)
+48 c7 03 00 00 00 00                            ; mov qword [rbx],0 (length)
+48 c7 43 08 04 00 00 00                         ; mov qword [rbx+8],4 (capacity)
+48 89 d8                                        ; mov rax,rbx
+5b                                              ; pop rbx
+41 bc 03 00 00 00                               ; mov r12d,3 (dict tag)
+c3                                              ; ret
+; runtime_dict_put: rdx/r8 dict pair, rax/r12 key pair,
+; rcx/r13 value pair. Returns the dict. Used by dict literals
+; and by d[key] = value through runtime_index_set.
+runtime_dict_put:
+49 83 f8 03                                     ; cmp r8,3 (dict?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fc 01                                     ; cmp r12,1 (key text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+53                                              ; push rbx
+51                                              ; push rcx (value word)
+41 55                                           ; push r13 (value tag)
+50                                              ; push rax (key)
+48 89 d3                                        ; mov rbx,rdx (dict)
+48 89 d6                                        ; mov rsi,rdx (dict)
+48 89 c7                                        ; mov rdi,rax (key)
+e8 @rel32:rt_dict_find                          ; call find
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:rt_dict_put_store                  ; jne store (existing entry)
+48 8b 03                                        ; mov rax,[rbx] (length)
+48 3b 43 08                                     ; cmp rax,[rbx+8] (capacity)
+72 @rel8:rt_dict_put_append                     ; jb append (room left)
+48 8b 43 08                                     ; mov rax,[rbx+8] (capacity)
+48 01 c0                                        ; add rax,rax (double it)
+50                                              ; push rax (new capacity)
+48 89 c1                                        ; mov rcx,rax
+48 c1 e1 05                                     ; shl rcx,5 (bytes)
+49 89 c8                                        ; mov r8,rcx (alloc size)
+e8 @rel32:runtime_alloc                         ; call alloc
+50                                              ; push rax (new array)
+48 8b 73 10                                     ; mov rsi,[rbx+16] (old array)
+48 89 c7                                        ; mov rdi,rax (new array)
+48 8b 0b                                        ; mov rcx,[rbx] (length)
+48 c1 e1 05                                     ; shl rcx,5 (bytes to copy)
+e8 @rel32:rt_copy                               ; call copy
+58                                              ; pop rax (new array)
+48 89 43 10                                     ; mov [rbx+16],rax (array)
+58                                              ; pop rax (new capacity)
+48 89 43 08                                     ; mov [rbx+8],rax (capacity)
+rt_dict_put_append:
+48 8b 03                                        ; mov rax,[rbx] (length)
+48 c1 e0 05                                     ; shl rax,5 (entry offset)
+48 03 43 10                                     ; add rax,[rbx+16] (entry)
+48 ff 03                                        ; inc qword [rbx] (length)
+rt_dict_put_store:
+48 8b 0c 24                                     ; mov rcx,[rsp] (key)
+48 89 08                                        ; mov [rax],rcx (key)
+48 8b 4c 24 08                                  ; mov rcx,[rsp+8] (value tag)
+48 89 48 08                                     ; mov [rax+8],rcx (value tag)
+48 8b 4c 24 10                                  ; mov rcx,[rsp+16] (value word)
+48 89 48 10                                     ; mov [rax+16],rcx (value word)
+48 c7 40 18 00 00 00 00                         ; mov qword [rax+24],0 (reserved)
+48 83 c4 18                                     ; add rsp,24
+48 89 d8                                        ; mov rax,rbx (the dict)
+5b                                              ; pop rbx
+41 bc 03 00 00 00                               ; mov r12d,3 (dict tag)
+c3                                              ; ret
+; rt_dict_find: rsi = dict, rdi = key text. Returns rax = entry
+; pointer, or 0 when the key is absent. Clobbers rcx, rdx, r8-r11;
+; preserves rbx, r12, r13, rsi, rdi.
+rt_dict_find:
+53                                              ; push rbx
+48 8b 16                                        ; mov rdx,[rsi] (length)
+48 8b 76 10                                     ; mov rsi,[rsi+16] (entries)
+4d 31 c0                                        ; xor r8,r8 (index)
+rt_dict_find_loop:
+49 39 d0                                        ; cmp r8,rdx (length)
+73 @rel8:rt_dict_find_none                      ; jae not found
+4d 89 c1                                        ; mov r9,r8
+49 c1 e1 05                                     ; shl r9,5 (entry offset)
+49 01 f1                                        ; add r9,rsi (entry)
+4d 8b 11                                        ; mov r10,[r9] (entry key)
+48 8b 0f                                        ; mov rcx,[rdi] (key length)
+49 3b 0a                                        ; cmp rcx,[r10] (entry key length)
+75 @rel8:rt_dict_find_next                      ; jne next (length differs)
+4d 31 db                                        ; xor r11,r11 (byte index)
+rt_dict_find_bytes:
+49 39 cb                                        ; cmp r11,rcx (key length)
+73 @rel8:rt_dict_find_found                     ; jae found (all bytes equal)
+4a 0f b6 44 1f 08                               ; movzx rax,byte [rdi+r11+8] (key byte)
+4b 0f b6 5c 1a 08                               ; movzx rbx,byte [r10+r11+8] (entry byte)
+48 39 d8                                        ; cmp rax,rbx
+75 @rel8:rt_dict_find_next                      ; jne next (byte differs)
+49 ff c3                                        ; inc r11
+eb @rel8:rt_dict_find_bytes                     ; jmp bytes
+rt_dict_find_found:
+4c 89 c8                                        ; mov rax,r9 (entry)
+5b                                              ; pop rbx
+c3                                              ; ret
+rt_dict_find_next:
+49 ff c0                                        ; inc r8
+eb @rel8:rt_dict_find_loop                      ; jmp loop
+rt_dict_find_none:
+31 c0                                           ; xor eax,eax (absent)
+5b                                              ; pop rbx
+c3                                              ; ret
+; runtime_has: rax/r12 dict pair, rcx/r13 key pair -> 1 or 0.
+runtime_has:
+49 83 fc 03                                     ; cmp r12,3 (dict?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 01                                     ; cmp r13,1 (key text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 89 c6                                        ; mov rsi,rax (dict)
+48 89 cf                                        ; mov rdi,rcx (key)
+e8 @rel32:rt_dict_find                          ; call find
+48 85 c0                                        ; test rax,rax
+0f 95 c0                                        ; setne al
+48 0f b6 c0                                     ; movzx rax,al
+45 31 e4                                        ; xor r12d,r12d (int tag)
+c3                                              ; ret
+; runtime_dict_snapshot: rax/r12 dict pair -> rax = arena array
+; of key pointers in insertion order, rcx = key count. The copy
+; is what for loops walk, so writes during iteration cannot
+; change the keys visited.
+runtime_dict_snapshot:
+49 83 fc 03                                     ; cmp r12,3 (dict?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+53                                              ; push rbx
+48 89 c3                                        ; mov rbx,rax (dict)
+48 8b 0b                                        ; mov rcx,[rbx] (length)
+51                                              ; push rcx (count)
+48 c1 e1 03                                     ; shl rcx,3 (bytes)
+49 89 c8                                        ; mov r8,rcx (alloc size)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c7                                        ; mov rdi,rax (snapshot array)
+48 8b 73 10                                     ; mov rsi,[rbx+16] (entries)
+31 d2                                           ; xor edx,edx (index)
+rt_dict_snapshot_loop:
+48 3b 14 24                                     ; cmp rdx,[rsp] (count)
+73 @rel8:rt_dict_snapshot_done                  ; jae done
+48 89 d0                                        ; mov rax,rdx
+48 c1 e0 05                                     ; shl rax,5 (entry offset)
+48 01 f0                                        ; add rax,rsi (entry)
+48 8b 00                                        ; mov rax,[rax] (key)
+48 89 04 d7                                     ; mov [rdi+rdx*8],rax (snapshot key)
+48 ff c2                                        ; inc rdx
+eb @rel8:rt_dict_snapshot_loop                  ; jmp loop
+rt_dict_snapshot_done:
+48 89 f8                                        ; mov rax,rdi (snapshot array)
+59                                              ; pop rcx (count)
+5b                                              ; pop rbx
+45 31 e4                                        ; xor r12d,r12d
+c3                                              ; ret
 runtime_cmp:
 53                                              ; push rbx
 56                                              ; push rsi
@@ -2710,7 +3035,7 @@ runtime_cmp:
 74 @rel8:rt_cmp_int                             ; je int
 49 83 fc 01                                     ; cmp r12,1
 74 @rel8:rt_cmp_text                            ; je text
-e9 @rel32:runtime_type_error                    ; jmp type error
+e9 @rel32:rt_cmp_identity                       ; jmp identity (list or dict)
 rt_cmp_cross:
 41 83 f8 00                                     ; cmp r8,0 (==)
 74 @rel8:rt_cmp_false                           ; je false
@@ -2952,6 +3277,18 @@ runtime_value_error:
 48 8d 35 @rel32:rt_value_msg                    ; lea rsi,[rip+msg]
 ba 26 00 00 00                                  ; mov edx,38
 e9 @rel32:rt_error_write                        ; jmp error write
+; List and dict equality is identity: same object. Ordering
+; them is a type error; deep equality would chase cycles.
+rt_cmp_identity:
+49 83 f8 01                                     ; cmp r8,1 (== or !=?)
+0f 87 @rel32:runtime_type_error                 ; ja type error (ordering)
+48 39 c8                                        ; cmp rax,rcx (same object?)
+74 @rel8:rt_cmp_id_eq                           ; je equal
+bb 01 00 00 00                                  ; mov ebx,1 (sign)
+e9 @rel32:rt_cmp_apply                          ; jmp apply
+rt_cmp_id_eq:
+31 db                                           ; xor ebx,ebx (sign 0)
+e9 @rel32:rt_cmp_apply                          ; jmp apply
 rt_type_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
 72 72 6f 72 3a 20 74 79 70 65 20 65 72 72 6f 72  ; 'rror: type error'
@@ -2964,6 +3301,10 @@ rt_oom_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
 72 72 6f 72 3a 20 6f 75 74 20 6f 66 20 6d 65 6d  ; 'rror: out of mem'
 6f 72 79 0a                                      ; 'ory\n'
+rt_missing_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; 'zandp: runtime e'
+72 72 6f 72 3a 20 6d 69 73 73 69 6e 67 20 6b 65 ; 'rror: missing ke'
+79 0a                                           ; 'y\n'
 rt_divmsg:
 7a 61 6e 64 70 3a 20 64 69 76 69 73 69 6f 6e 20 ; "zandp: division "
 62 79 20 7a 65 72 6f 0a                         ; "by zero\n"

@@ -96,3 +96,19 @@ def grade(score):
 `for_range.zp` sums 1 to 100 with `for` and `+=`, skips odd numbers
 with `continue`, and stops a search with `break` (development
 branch, next monthly release).
+
+## Dictionaries
+
+`dicts.zp` builds a dictionary of scores, updates and adds entries,
+then walks the keys in insertion order with `for k in scores:`
+(development branch, next monthly release):
+
+```
+scores = {"ada": 95, "grace": 88, "alan": 72}
+scores["grace"] = 91
+scores["edsger"] = 85
+
+for name in scores:
+    print(name)
+    print(scores[name])
+```

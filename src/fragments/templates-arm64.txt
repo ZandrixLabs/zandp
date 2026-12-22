@@ -76,13 +76,27 @@ tpl_mov_rax_1:
 tpl_push_pair:
 e0 1f bf a9                                     ; stp x0,x7,[sp,#-16]! (push pair)
 tpl_pop_rdx_pair:
-e2 8f c1 a8                                     ; ldp x2,x3,[sp],#16 (container pair)
+e2 0f c1 a8                                     ; ldp x2,x3,[sp],#16 (container pair)
 tpl_tag_int:
 07 00 80 d2                                     ; mov x7,#0 (int tag)
 tpl_tag_text:
 27 00 80 d2                                     ; mov x7,#1 (text tag)
 tpl_pop_loop:
 ff c3 00 91                                     ; add sp,sp,#48 (pop 3 slots)
+tpl_pop_loop4:
+ff 03 01 91                                     ; add sp,sp,#64 (pop snapshot/counter/stop/step)
+tpl_dict_for_setup:
+e0 0f 1f f8                                     ; str x0,[sp,#-16]! (snapshot)
+00 00 80 d2                                     ; mov x0,#0 (counter)
+e0 0f 1f f8                                     ; str x0,[sp,#-16]!
+e1 0f 1f f8                                     ; str x1,[sp,#-16]! (stop = key count)
+20 00 80 d2                                     ; mov x0,#1 (step)
+e0 0f 1f f8                                     ; str x0,[sp,#-16]!
+tpl_dict_for_load_key:
+e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
+e9 1b 40 f9                                     ; ldr x9,[sp,#48] (snapshot)
+20 79 60 f8                                     ; ldr x0,[x9,x0,lsl #3] (key)
+27 00 80 d2                                     ; mov x7,#1 (text tag)
 tpl_for_setup1:
 e0 03 40 f9                                     ; ldr x0,[sp] (stop)
 01 00 80 d2                                     ; mov x1,#0 (counter)
@@ -106,6 +120,7 @@ e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
 e1 0b 40 f9                                     ; ldr x1,[sp,#16] (stop)
 1f 00 01 eb                                     ; cmp x0,x1
 e0 d7 9f 9a                                     ; cset x0,gt
+07 00 80 d2                                     ; mov x7,#0 (condition is an int; body may leave a text tag)
 tpl_for_load_counter:
 e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
 07 00 80 d2                                     ; mov x7,#0 (int tag)

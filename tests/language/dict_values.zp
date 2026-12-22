@@ -1,0 +1,16 @@
+def put(d, k, v):
+    d[k] = v
+    return d
+d = {"name": "King", "scores": [10, 20], "nested": {"x": 9}}
+print(d["name"])
+print(d["scores"][1])
+print(d["nested"]["x"])
+e = d
+e["name"] = "Zandrix"
+print(d["name"])
+put(d, "extra", 42)
+print(d["extra"])
+print(len(put({}, "a", 1)))
+scores = d["scores"]
+scores[0] = 11
+print(e["scores"][0])

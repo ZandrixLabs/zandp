@@ -28,7 +28,12 @@ expectation in words. The error cases are:
 - `break_outside_loop.zp` / `continue_outside_loop.zp` — outside any loop
 - `break_after_loop.zp` — after the loop has ended, still an error
 - `break_as_variable.zp` — `break` is a reserved word
-- `for_missing_in.zp` / `for_not_range.zp` / `for_missing_colon.zp` — malformed `for`
+- `for_missing_in.zp` / `for_missing_colon.zp` — malformed `for`
+- `dict_missing_close.zp` / `dict_missing_colon.zp` /
+  `dict_missing_value.zp` — malformed dictionary literals
+- `dict_for_missing_colon.zp` — dictionary `for` with no colon
+- `has_one_arg.zp` / `has_three_args.zp` — `has` takes exactly
+  two arguments
 - `for_no_args.zp` / `for_too_many_args.zp` — `range` takes 1 to 3 arguments
 - `range_as_variable.zp` — `range` is a reserved word
 - `aug_missing_operand.zp` / `aug_bad_operator.zp` / `aug_chained.zp` — malformed `+=`
@@ -45,15 +50,26 @@ expectation in words. The error cases are:
 
 The programs in `runtime/` compile fine and then must fail when
 run: exit code 1, stderr exactly matching the matching
-`.expected_error` file. Those cover the text and list runtime
-errors so far — index out of bounds (text and list, read and
-write, negative included), text plus integer, `len()` of an
-integer, popping an empty list, appending text to a list or
-anything to an integer, printing a list, list plus list, list
-equals list, assigning text into a list, and `int()` of text that
-is not a number (empty, a bare sign, junk after the digits, out
-of the 64-bit range, and `int(input())` at end of input or on a
-non-numeric line, fed through `.stdin` files).
+`.expected_error` file. Those cover the text, list, and
+dictionary runtime errors so far — index out of bounds (text and
+list, read and write, negative included), text plus integer,
+`len()` of an integer, popping an empty list, appending text to
+a list or anything to an integer, printing a list or dictionary,
+list plus list, dictionary plus dictionary, ordering lists or
+dictionaries, assigning text into a list, a missing dictionary
+key, non-text dictionary keys (literal, read, and write), `has()`
+on a non-dictionary or with a non-text key, `for` over a list
+or an integer, and `int()` of text that is not a number (empty,
+a bare sign, junk after the digits, out of the 64-bit range, and
+`int(input())` at end of input or on a non-numeric line, fed
+through `.stdin` files), and `int()` of a list or a dictionary.
+
+The language programs include dictionary coverage
+(`dict_basics`, `dict_values`, `dict_iteration`,
+`dict_truthiness_compare`, `dict_growth`), `for_print_text`, a
+regression test for printing text and assigning through an index
+inside loops, and `input_dict`, which stores `input()` and
+`int(input())` in a dictionary and iterates its keys.
 
 Run everything with:
 

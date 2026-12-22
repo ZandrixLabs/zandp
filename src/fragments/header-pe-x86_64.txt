@@ -1,6 +1,6 @@
 ; ---- header: Windows PE32+ (1536 bytes, code at file offset 0x600, RVA 0x1200) ----
 ; Hand-encoded. ImageBase 0x400000, one .text section RWX at RVA
-; 0x1000 (raw data at file offset 0x400), VirtualSize 0x100000 so
+; 0x1000 (raw data at file offset 0x400), VirtualSize 0x1020000 so
 ; buffers/globals past the raw data are zero-filled by the loader.
 ; No ASLR (DllCharacteristics 0): the code uses absolute addresses,
 ; like the Linux version. The import table sits at the start of
@@ -27,7 +27,7 @@ f0 00 22 00                                     ; optional header 240 bytes, exe
 00 10 00 00 00 02 00 00                         ; SectionAlignment 0x1000, FileAlignment 0x200
 06 00 00 00 00 00 00 00 06 00 00 00             ; OS/image/subsystem versions 6.0
 00 00 00 00                                     ; Win32VersionValue
-00 10 21 01                                     ; SizeOfImage 0x1021000
+00 10 21 01                                     ; SizeOfImage 0x1021000 (section RVA 0x1000 + VirtualSize)
 00 04 00 00                                     ; SizeOfHeaders 0x400
 00 00 00 00                                     ; CheckSum (not required for console exe)
 03 00 00 00                                     ; subsystem console, DllCharacteristics 0

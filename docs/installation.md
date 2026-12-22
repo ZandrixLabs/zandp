@@ -134,7 +134,8 @@ tests/run_tests.sh ./zandp
 tests/run_variants_tests.sh
 ```
 
-67 tests in the first suite (38 language, 29 error), all passing.
+139 tests in the first suite (63 language, 42 compile-error,
+34 runtime-error) on the development branch, all passing.
 The second runs the same suite through each variant your machine
 has a runner for — Linux natively, Linux ARM64 under qemu-aarch64,
 Windows x86-64 under Wine — and checks the rest structurally.

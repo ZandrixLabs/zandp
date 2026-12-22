@@ -88,7 +88,43 @@ is missing), so Windows x86-64 wasn't run for this increment;
 macOS and Windows ARM64 build and are structurally checked only.
 Dicts and `input()` are what's left of 0.4.0.
 
-Another 0.4.0 increment, also unreleased: `input()` and `int()`.
+Third 0.4.0 increment, also unreleased: dictionaries. A literal is
+`{"b": 2, "a": 1}` (empty `{}`, trailing comma allowed), keys are
+text compared by content, and values can be any value — integer,
+text, list, or another dictionary. `d[key]` reads, `d[key] = v`
+writes through a named variable, `len(d)` counts entries, and
+`has(d, key)` returns 1 or 0. Reading a key that isn't there stops
+the program with `zandp: runtime error: missing key`. Entries keep
+insertion order — overwriting a key keeps its original position —
+and `for k in d:` walks the keys in that order. The loop takes a
+snapshot of the keys when it starts, so adding keys inside the body
+doesn't change which keys get visited, though reading `d[k]` inside
+sees current values. Assignment aliases, like lists, and `==` on
+dictionaries (and now lists too) compares identity: two names for
+the same object are equal, two separate dictionaries with the same
+entries are not. Ordering dictionaries or lists, `print(d)`, and
+`d + d` are runtime type errors, and `for` over anything that isn't
+a dictionary or `range(...)` is a runtime type error too — list
+iteration still isn't there. Underneath a dictionary is tag 3, the
+same 24-byte header shape as a list (length, capacity, entry-array
+pointer) over 32-byte entries (key pointer, value tag, value word,
+reserved). Lookup is a linear scan; the entry array doubles when it
+fills, starting at capacity 4, and the header updates in place so
+aliases survive growth.
+
+Three bugs fell out of testing dictionaries. Printing text inside a
+`for` loop crashed: the loop condition template produced an integer
+result but left the previous value's tag in the tag register, so
+the truthiness test dereferenced the condition as text. The ARM64
+template that pops the container pair after an index assignment
+popped 24 bytes instead of 16, quietly shifting the stack — index
+assignment inside a loop then corrupted the loop slots. And the
+Windows PE header's `SizeOfImage` didn't cover the section's
+`VirtualSize`, which Wine rejects as a bad executable format; that
+one was already on the development branch before dictionaries.
+All three are fixed, with regression tests.
+
+Fourth 0.4.0 increment, also unreleased: `input()` and `int()`.
 `input()` takes no arguments — there is no prompt argument, print
 one yourself first if you want one — and reads one line from stdin,
 returning it as text without the newline. A CR before the newline
@@ -103,24 +139,18 @@ an integer to itself and parses text strictly: optional spaces or
 tabs around it, an optional `+` or `-`, then digits and nothing
 else. Empty text, a bare sign, junk after the digits, and values
 outside the signed 64-bit range all stop the program with
-`zandp: runtime error: invalid integer` and exit code 1; a list is
-the usual type error. Core compiler is 10,832 bytes. The test
-harness learned to feed a program stdin from a matching `.stdin`
-file (otherwise `/dev/null`), and the suite is 115 programs (56
-language, 37 compile-error, 22 runtime-error): 115/115 on Linux
-x86-64 native, 115/115 on Linux ARM64 under qemu-aarch64, and
-113/115 on Windows x86-64 under Wine 9.0, compiler and generated
-programs both. The two Windows failures, `for_range` and
-`for_in_function`, crash printing inside a `for` loop; we
-reproduced that on the unmodified development branch, so it
-predates this increment and is not fixed here. Getting Wine running again took a header fix: the
-PE `SizeOfImage` (0x101000) did not cover the section
-`VirtualSize` (0x1020000), so Wine rejected the Windows compiler
-and its programs as a bad executable format; it is 0x1021000 now,
-in both PE headers. That was already broken before this increment.
-macOS x86-64, macOS ARM64, and Windows ARM64 are built and
-structurally checked only, not run. Dictionaries are what's left
-of 0.4.0.
+`zandp: runtime error: invalid integer` and exit code 1; a list or
+a dictionary is the usual type error. The test harness learned to
+feed a program stdin from a matching `.stdin` file (otherwise
+`/dev/null`).
+
+Core compiler is 11,924 bytes. Test suite is 139 programs (63
+language, 42 compile-error, 34 runtime-error): 139/139 on Linux
+x86-64 native, 139/139 on Linux ARM64 under qemu-aarch64, and
+139/139 on Windows x86-64 under Wine, compiler and generated
+programs in each case. macOS x86-64, macOS ARM64, and Windows
+ARM64 build and are structurally checked only — not run. That is
+the last of the 0.4.0 increments on the roadmap; files are 0.5.0.
 
 ## 0.2.0
 
