@@ -3,8 +3,7 @@
 A small programming language with Python-like syntax, built from scratch.
 No Python underneath. No C, no assembler either — the first compiler was
 written by hand in x86-64 machine code, byte by byte, and it's 4,886
-bytes. 0.2.0 is the latest release; 0.3.0 is frozen and unreleased
-until Thursday 24 December 2026 at 10:00 Asia/Riyadh. Still small. It works, though.
+bytes. We're at 0.2.0 now. Still small. It works, though.
 
 The compiler reads source on standard input and writes a standalone
 executable on standard output. 0.2.0 took it to Windows and macOS.
@@ -98,17 +97,18 @@ Plenty. It's an early language and the limits are real:
   self-hosting.
 - No floats, classes, imports, or `elif` yet. Text variables,
   integer lists, dictionaries, and `input()`/`int()` are on the
-  development branch (in 0.3.0, unreleased until 24 December 2026 10:00 Asia/Riyadh): store text,
+  development branch (0.4.0 increments, unreleased): store text,
   `len()`, `+` to concatenate, `s[i]` indexing, `ord()`, text
   comparisons, list literals, `append()`, `pop()`, `xs[i] = v`,
   dictionary literals with text keys, `d[key]`, `d[key] = v`,
   `has(d, key)`, `for k in d:` over the keys in insertion order,
   `input()` (one line from stdin, no prompt argument, empty text
   at EOF), and `int()` conversion.
-  (0.3.0 control flow is in the same frozen release: `else if`
+  (0.3.0 control flow is done on the development branch: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
-  assignment, and line numbers in compile errors. Not in 0.2.0.)
+  assignment, and line numbers in compile errors. It ships with the
+  next monthly release, not in 0.2.0.)
 - `/` truncates toward zero, `%` keeps the sign of the left side, so
   `-7 / 2` is `-3` and `-7 % 2` is `-1`. Dividing by zero stops the
   program with exit code 1 and an error message.
@@ -123,10 +123,10 @@ Plenty. It's an early language and the limits are real:
 
 0.1.0 was the stage-0 compiler on Linux: integers, print, if/else,
 while, functions. 0.2.0 took that same language to more operating
-systems without changing the syntax. 0.3.0 control flow is frozen (see above),
-and so are the text values, integer lists, dictionaries, and `input()` with
-`int()` conversion, all in the frozen 0.3.0. Next increments are
-0.4.0 on 28 December 2026, then file read/write —
+systems without changing the syntax. 0.3.0 control flow is done on the development branch (see above),
+and so are the 0.4.0 increments: text values, integer lists,
+dictionaries, and `input()` with `int()` conversion. Next up is
+file read/write —
 enough to write the compiler in ZandP itself and self-host.
 
 ## Operating systems
@@ -139,8 +139,7 @@ there and builds programs for that same system. On the development
 branch they are 12,085 to 25,442 bytes. Same language everywhere; only
 the executable format and generated runtime change (ELF, PE with a
 kernel32 import table, or Mach-O). 0.2.0 is still the latest release;
-the six-variant layout ships in 0.3.0, unreleased until Thursday
-24 December 2026 at 10:00 Asia/Riyadh.
+the six-variant layout ships with the next monthly release.
 
 What we've actually run on the development branch for the
 `input()`/`int()` increment, on top of dictionaries (139 tests:

@@ -43,7 +43,7 @@ Four kinds on the development branch. Signed 64-bit integers,
 text in double quotes, lists of integers, and dictionaries with
 text keys. In 0.2.0 there are only integers and text literals you
 can print. Text, lists, and dictionaries are values like any other
-on the development branch (in 0.3.0, unreleased until 24 December 2026 10:00 Asia/Riyadh): store
+on the development branch (0.4.0 increments, unreleased): store
 them in variables, pass them to functions, return them.
 
 ```
@@ -143,7 +143,7 @@ with one of those names can't be called, the builtin wins.
 
 ## Input and conversion
 
-On the development branch (in 0.3.0, unreleased until 24 December 2026 10:00 Asia/Riyadh), `input()`
+On the development branch (0.4.0 increment, unreleased), `input()`
 reads one line from standard input and returns it as text, without
 the newline at the end. It takes no arguments — there is no prompt
 argument, so print a prompt yourself first if you want one, and
@@ -184,7 +184,8 @@ invalid-integer error rather than inventing a number.
 separate boolean type, so `print(True)` prints `1`, `True + True`
 is 2, and they combine with comparisons and `and`/`or`/`not` like
 any other integer. Both words are reserved; `Truex` and lowercase
-`true` are ordinary names. (0.3.0, unreleased until 24 December 2026 10:00 Asia/Riyadh.)
+`true` are ordinary names. (Development branch, next monthly
+release.)
 
 ## Variables
 
@@ -306,7 +307,7 @@ is a compile error. Names that merely contain them are fine:
 `android`, `nothing`, and `orchard` are ordinary variables. The
 same goes for the other reserved words: `True`, `False`, `break`,
 `continue`, `for`, `in`, and `range`. (New on the development
-branch; it is in 0.3.0, unreleased until 24 December 2026 10:00 Asia/Riyadh, not in 0.2.0.)
+branch; it ships with the next monthly release, not in 0.2.0.)
 
 ## Conditionals
 
@@ -326,7 +327,7 @@ Non-zero is true. Chains use `else if`, spelled out — there is no
 optional, and so are parentheses around the condition:
 `if (x > 0):`, `else if (x == 0):`, and `while (i < 10):` all work,
 same as without them. (New on the development branch; it ships with
-0.3.0, unreleased until 24 December 2026 10:00 Asia/Riyadh, not in 0.2.0.)
+the next monthly release, not in 0.2.0.)
 
 ## Loops
 
