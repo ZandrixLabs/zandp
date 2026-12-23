@@ -114,7 +114,7 @@ if x > 0 and x < 10:
 
 (The `else if` chain, `and`/`or`/`not`, `for`, `break`/`continue`,
 `True`/`False`, and augmented assignment are on the development
-branch, in 0.3.0, unreleased until Thursday 24 December 2026 at 10:00 Asia/Riyadh. Compile errors there
+branch, landing in the next monthly release. Compile errors there
 also name the line: `zandp: error: line 12`.)
 
 ## Functions
