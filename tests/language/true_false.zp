@@ -1,0 +1,39 @@
+print(True)
+print(False)
+x = True
+print(x)
+x = False
+print(x)
+print(True and False)
+print(True or False)
+print(not True)
+print(not False)
+print(True == 1)
+print(False == 0)
+print(True > False)
+print(True + True)
+if True:
+    print(10)
+else:
+    print(20)
+if False:
+    print(30)
+else if True:
+    print(40)
+i = 0
+done = False
+while not done:
+    i = i + 1
+    if i == 3:
+        done = True
+print(i)
+def yes():
+    return True
+
+print(yes())
+Truex = 7
+print(Truex)
+true = 8
+print(true)
+Falsey = 9
+print(Falsey)

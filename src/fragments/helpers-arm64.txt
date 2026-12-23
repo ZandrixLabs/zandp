@@ -29,6 +29,12 @@ e8 @rel32:emit_imm32                            ; call emit_imm32
 48 a1 10 40 49 00 00 00 00 00                   ; mov rax,[OUTP]
 48 83 e8 04                                     ; sub rax,4 (patch position)
 c3                                              ; ret
+emit_jne_ph:
+48 c7 c0 01 00 00 54                            ; mov rax,0x54000001 (b.ne placeholder)
+e8 @rel32:emit_imm32                            ; call emit_imm32
+48 a1 10 40 49 00 00 00 00 00                   ; mov rax,[OUTP]
+48 83 e8 04                                     ; sub rax,4 (patch position)
+c3                                              ; ret
 emit_jmp_ph:
 48 c7 c0 00 00 00 14                            ; mov rax,0x14000000 (b placeholder)
 e8 @rel32:emit_imm32                            ; call emit_imm32
@@ -49,6 +55,8 @@ e8 @rel32:get_out_addr                          ; call get_out_addr
 8b 10                                           ; mov edx,[rax] (placeholder word)
 81 fa 00 00 00 54                               ; cmp edx,0x54000000
 74 @rel8:patch_cond                             ; je b.eq placeholder
+81 fa 01 00 00 54                               ; cmp edx,0x54000001
+74 @rel8:patch_cond                             ; je b.ne placeholder
 48 81 e1 ff ff ff 03                            ; and rcx,0x3ffffff
 48 09 ca                                        ; or rdx,rcx
 89 10                                           ; mov [rax],edx

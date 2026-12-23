@@ -23,7 +23,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 TOKEN_SIZES = {"rel32": 4, "rel8": 1, "addr64": 8, "genaddr64": 8,
                "len32": 4, "filesz64": 8, "rip32": 4, "addr64off": 8,
-               "filesz32": 4, "rawsize32": 4, "fileszminus64": 8}
+               "filesz32": 4, "rawsize32": 4, "fileszminus64": 8,
+               "armb": 4, "armbl": 4, "armbc": 4, "armadrp": 4,
+               "armaddlo": 4}
 
 
 def parse(listing_path):
@@ -126,6 +128,29 @@ def main():
             # (scalar variables in the zero-filled tail).
             disp = int(arg, 0) - (offset + 4)
             data[offset:offset + 4] = struct.pack("<i", disp)
+        elif kind in ("armb", "armbl", "armbc", "armadrp", "armaddlo"):
+            # ARM64 host words (see tools/arm64_host.py): branch offsets
+            # are in instruction units from this word.
+            if kind == "armbc":
+                cond, _, label = arg.partition(":")
+                disp = (labels[label] - offset) // 4
+                word = 0x54000000 | (disp & 0x7FFFF) << 5 | int(cond)
+            elif kind in ("armadrp", "armaddlo"):
+                reg, _, label = arg.partition(":")
+                addr = base + va_delta + labels[label]
+                if kind == "armadrp":
+                    pc = base + va_delta + offset
+                    pages = (addr >> 12) - (pc >> 12)
+                    word = 0x90000000 | (pages & 3) << 29 | \
+                        ((pages >> 2) & 0x7FFFF) << 5 | int(reg)
+                else:
+                    word = 0x91000000 | (addr & 0xFFF) << 10 | \
+                        int(reg) << 5 | int(reg)
+            else:
+                disp = (labels[arg] - offset) // 4
+                word = (0x14000000 if kind == "armb" else 0x94000000) | \
+                    (disp & 0x3FFFFFF)
+            data[offset:offset + 4] = struct.pack("<I", word)
         elif kind == "genaddr64":
             addr = gen_runtime + (labels[arg] - labels["runtime_template"])
             data[offset:offset + 8] = struct.pack("<Q", addr)

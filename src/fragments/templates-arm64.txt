@@ -40,3 +40,45 @@ e2 03 00 aa                                     ; mov x2,x0 (save dividend for %
 41 00 00 54                                     ; b.ne +8 (skip divzero call)
 tpl_div2:
 00 0c c1 9a                                     ; sdiv x0,x0,x1
+tpl_normalize:
+1f 00 00 f1                                     ; cmp x0,#0
+e0 07 9f 9a                                     ; cset x0,ne
+tpl_not:
+1f 00 00 f1                                     ; cmp x0,#0
+e0 17 9f 9a                                     ; cset x0,eq
+tpl_mov_rax_0:
+00 00 80 d2                                     ; mov x0,#0
+tpl_mov_rax_1:
+20 00 80 d2                                     ; mov x0,#1
+tpl_pop_loop:
+ff c3 00 91                                     ; add sp,sp,#48 (pop 3 slots)
+tpl_for_setup1:
+e0 03 40 f9                                     ; ldr x0,[sp] (stop)
+01 00 80 d2                                     ; mov x1,#0 (counter)
+e1 03 00 f9                                     ; str x1,[sp]
+e0 0f 1f f8                                     ; str x0,[sp,#-16]! (stop)
+20 00 80 d2                                     ; mov x0,#1 (step)
+e0 0f 1f f8                                     ; str x0,[sp,#-16]!
+tpl_for_cond:
+e1 03 40 f9                                     ; ldr x1,[sp] (step)
+3f 00 00 f1                                     ; cmp x1,#0
+8c 00 00 54                                     ; b.gt positive
+0b 01 00 54                                     ; b.lt negative
+00 00 80 d2                                     ; mov x0,#0 (step 0: empty)
+0a 00 00 14                                     ; b done
+e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
+e1 0b 40 f9                                     ; ldr x1,[sp,#16] (stop)
+1f 00 01 eb                                     ; cmp x0,x1
+e0 a7 9f 9a                                     ; cset x0,lt
+05 00 00 14                                     ; b done
+e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
+e1 0b 40 f9                                     ; ldr x1,[sp,#16] (stop)
+1f 00 01 eb                                     ; cmp x0,x1
+e0 d7 9f 9a                                     ; cset x0,gt
+tpl_for_load_counter:
+e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
+tpl_for_incr:
+e0 13 40 f9                                     ; ldr x0,[sp,#32] (counter)
+e1 03 40 f9                                     ; ldr x1,[sp] (step)
+00 00 01 8b                                     ; add x0,x0,x1
+e0 13 00 f9                                     ; str x0,[sp,#32]

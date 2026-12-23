@@ -1,0 +1,47 @@
+score = 95
+if score >= 90:
+    print("A")
+else if score >= 75:
+    print("B")
+else if score >= 60:
+    print("C")
+else:
+    print("D")
+score = 80
+if score >= 90:
+    print("A")
+else if score >= 75:
+    print("B")
+else if score >= 60:
+    print("C")
+else:
+    print("D")
+score = 61
+if score >= 90:
+    print("A")
+else if score >= 75:
+    print("B")
+else if score >= 60:
+    print("C")
+else:
+    print("D")
+score = 12
+if score >= 90:
+    print("A")
+else if score >= 75:
+    print("B")
+else if score >= 60:
+    print("C")
+else:
+    print("D")
+x = 2
+if x == 1:
+    print("one")
+else if x == 2:
+    print("two")
+x = 9
+if x == 1:
+    print("one")
+else if x == 2:
+    print("two")
+print("done")

@@ -1,0 +1,22 @@
+print(1 and 1)
+print(1 and 0)
+print(0 and 1)
+print(0 and 0)
+print(1 or 1)
+print(1 or 0)
+print(0 or 1)
+print(0 or 0)
+print(not 1)
+print(not 0)
+print(5 and 3)
+print(5 or 3)
+print(0 or 3)
+print(not 5)
+print(not not 5)
+x = 3 > 2 and 2 > 1
+print(x)
+def both(a, b):
+    return a and b
+
+print(both(1, 1))
+print(both(1, 0))

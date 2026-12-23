@@ -1,0 +1,19 @@
+x = 5
+if (x > 0):
+    print("positive")
+else if (x == 0):
+    print("zero")
+else:
+    print("negative")
+x = 0
+if (x > 0):
+    print("positive")
+else if (x == 0):
+    print("zero")
+else:
+    print("negative")
+while (x < 3):
+    print(x)
+    x = x + 1
+if ((x == 3)):
+    print("three")

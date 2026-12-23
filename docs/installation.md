@@ -5,98 +5,86 @@ title: Installation
 # Installation
 
 Nothing to install, really. One small executable, and the programs it
-compiles stand on their own. Since 0.2.0 there's a compiler variant
-for each host/target pair, named `zandp-<host>-to-<target>` — pick
-the file for the machine you compile on and the one the program
-should run on. Hosts are Linux, Windows, and macOS on x86-64.
-Targets add Linux ARM64 and macOS ARM64. No native ARM64 host
-compiler yet, so ARM64 programs get cross-compiled from x86-64.
+compiles stand on their own.
 
-## Linux x86-64
+There are six native compiler variants — Linux, Windows, and macOS,
+each on x86-64 and ARM64 — named `zandp-<os>-<arch>`. Pick the one
+matching your computer. It runs there and builds programs for that
+same system. 0.3.0 is the latest release; the six-variant
+layout ships in 0.3.0.
 
-Grab `zandp-linux-x86_64-to-linux-x86_64` from the
+| Variant | System |
+| --- | --- |
+| `zandp-linux-x86_64` | Linux, x86-64 |
+| `zandp-windows-x86_64.exe` | Windows, x86-64 |
+| `zandp-macos-x86_64` | macOS, Intel |
+| `zandp-linux-arm64` | Linux, ARM64 |
+| `zandp-windows-arm64.exe` | Windows, ARM64 |
+| `zandp-macos-arm64` | macOS, Apple Silicon |
+
+## Linux (x86-64 or ARM64)
+
+Grab the variant for your architecture from the
 [latest release](https://github.com/ZandrixLabs/zandp/releases):
 
 ```bash
-chmod +x zandp-linux-x86_64-to-linux-x86_64
-mv zandp-linux-x86_64-to-linux-x86_64 zandp
+chmod +x zandp-linux-x86_64
+mv zandp-linux-x86_64 zandp
 ./zandp < hello.zp > hello
 chmod +x hello
 ./hello
 ```
 
-For another system, use the variant with that target in the name.
-`zandp-linux-x86_64-to-windows-x86_64` writes a Windows `.exe`,
-`zandp-linux-x86_64-to-linux-arm64` writes an ARM64 Linux executable.
-Same usage either way; only the output format changes.
+Linux x86-64 is native-tested with the full suite. Linux ARM64 ran
+the full suite under qemu-aarch64, compiler and generated programs
+both. A run on physical ARM hardware is still outstanding — qemu
+isn't hardware, and we say so wherever it comes up.
 
-## Windows x86-64
+## Windows (x86-64 or ARM64)
 
-Download `zandp-windows-x86_64-to-windows-x86_64.exe` and run it from
-a command prompt or PowerShell:
+Download the variant for your architecture and run it from a command
+prompt or PowerShell:
 
 ```bat
-zandp-windows-x86_64-to-windows-x86_64.exe < hello.zp > hello.exe
+zandp-windows-x86_64.exe < hello.zp > hello.exe
 hello.exe
 ```
 
 Generated programs are console executables importing only kernel32
-(`GetStdHandle`, `ReadFile`, `WriteFile`, `ExitProcess`). We ran the
-Windows host and target under Wine 9.0, full suite included. That's
-not a run on real Windows — still on our list — so read this as
-tested under Wine, not proven.
+(`GetStdHandle`, `ReadFile`, `WriteFile`, `ExitProcess`). The x86-64
+variant ran the full suite under Wine 9.0. Windows ARM64 is new: it
+ran the full suite through a qemu PE harness with kernel32 stubbed
+by Linux syscalls, which exercises the compiler and generated
+programs but is not real Windows — Wine on x86-64 cannot run ARM64
+PE files at all. Both still want a run on real Windows.
 
-## macOS x86-64
+## macOS (Intel or Apple Silicon)
 
-Download `zandp-macos-x86_64-to-macos-x86_64`, make it executable,
-and compile the same way:
-
-```bash
-chmod +x zandp-macos-x86_64-to-macos-x86_64
-./zandp-macos-x86_64-to-macos-x86_64 < hello.zp > hello
-chmod +x hello
-./hello
-```
-
-Straight talk on this one: the macOS variants haven't run on a Mac
-yet. We checked Mach-O structure and disassembly with LLVM tools,
-and the design avoids dyld on x86-64 (`LC_UNIXTHREAD` entry, direct
-BSD syscalls), but nobody has watched one start. Try it and tell us
-how it went — we'd genuinely like to know. A downloaded copy may
-also get quarantined by Gatekeeper. That's macOS policy for unsigned
-downloads, not something the compiler can fix from inside.
-
-## macOS ARM64 (Apple Silicon)
-
-Cross-compile from an x86-64 host with
-`zandp-<host>-to-macos-arm64`, then sign the result. Unsigned ARM64
-code gets killed by macOS before it starts, so this step isn't
-optional:
+Download the variant for your architecture, make it executable, and
+compile the same way:
 
 ```bash
-./zandp-linux-x86_64-to-macos-arm64 < hello.zp > hello
+chmod +x zandp-macos-arm64
+./zandp-macos-arm64 < hello.zp > hello
 chmod +x hello
 codesign --force --sign - ./hello
 ./hello
 ```
 
-The compiler doesn't emit a signature itself yet. Doing that means
-SHA-256 page hashing inside the hand-written compiler, which we
-haven't built. And like macOS x86-64, this target is structurally
-checked only — unverified on real hardware.
+The `codesign` step is Apple Silicon only, and it isn't optional:
+unsigned ARM64 code gets killed by macOS before it starts. The
+compiler doesn't emit a signature itself yet — that means SHA-256
+page hashing inside the compiler, which we haven't built. The
+compiler binary itself needs the same treatment if macOS refuses
+to start it.
 
-## Linux ARM64
-
-Cross-compile from an x86-64 host:
-
-```bash
-./zandp-linux-x86_64-to-linux-arm64 < hello.zp > hello
-chmod +x hello
-```
-
-Copy `hello` to the ARM64 machine and run it there. All 25 test
-programs produced the expected output under qemu-aarch64. A run on
-physical ARM hardware is still outstanding.
+Straight talk on macOS generally: neither variant has run on a Mac
+yet. We checked Mach-O structure and disassembly with LLVM tools,
+and compile-checked the full suite for both architectures, but
+nobody has watched one start. Try it and tell us how it went — we'd
+genuinely like to know. A downloaded copy may also get quarantined
+by Gatekeeper. That's macOS policy for unsigned downloads, not
+something the compiler can fix from inside.
 
 ## Build it yourself
 
@@ -114,18 +102,20 @@ chmod +x zandp
 ```
 
 You should get 4,886 bytes, identical to the 0.1.0 release binary.
-The other variants come from the same listing plus the hand-encoded
+The six variants come from the same listing plus the hand-encoded
 fragments in `src/fragments/`:
 
 ```bash
 python3 tools/make_variants.py
 ```
 
-That writes 15 variant binaries to `dist/` and their listings to
-`src/generated/listings/`. The script splices hand-encoded fragments
-and relocates address constants. It doesn't encode instructions.
-[Compiler internals](stage0-internals.md) documents how, including
-exactly what mechanical help was used.
+That writes the six variant binaries to `dist/` and their listings
+to `src/generated/listings/`. For x86-64 the script splices
+hand-encoded fragments and relocates address constants. For ARM64
+it also translates the hand-encoded x86-64 core instruction by
+instruction (`tools/arm64_host.py`) — a mechanical aid we disclose
+rather than hide. [Compiler internals](stage0-internals.md)
+documents exactly what help was used where.
 
 ## Check it works
 
@@ -140,9 +130,10 @@ Should print `Hello from ZandP`. The test suites, from the repo:
 
 ```bash
 tests/run_tests.sh ./zandp
-tests/run_cross_tests.sh
+tests/run_variants_tests.sh
 ```
 
-31 tests in the first suite, all passing. The second compiles every
-test program for all five targets and runs whichever ones your
-machine has a runner for.
+67 tests in the first suite (38 language, 29 error), all passing.
+The second runs the same suite through each variant your machine
+has a runner for — Linux natively, Linux ARM64 under qemu-aarch64,
+Windows x86-64 under Wine — and checks the rest structurally.

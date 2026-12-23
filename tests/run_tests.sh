@@ -1,13 +1,14 @@
 #!/bin/sh
 # Run the ZandP test programs against a compiler.
-# Usage: run_tests.sh [compiler]   (default: ../dist/zandp-linux-x86_64-to-linux-x86_64)
+# Usage: run_tests.sh [compiler]   (default: ../dist/zandp-linux-x86_64)
 #
 # Each tests/language/*.zp must compile, exit 0, and print exactly its .expected
-# file. Each tests/error/*.zp must fail to compile with a non-zero exit
-# code and a message containing "error" on stderr.
+# file. Each tests/error/*.zp must fail to compile with exit code 1,
+# nothing on stdout, and stderr exactly matching its .expected_error
+# file, line number included.
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-compiler=${1:-"$script_dir/../dist/zandp-linux-x86_64-to-linux-x86_64"}
+compiler=${1:-"$script_dir/../dist/zandp-linux-x86_64"}
 
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT INT TERM
@@ -52,15 +53,24 @@ for src in "$script_dir"/error/*.zp; do
     exe="$tmp/error-$name"
     err="$tmp/error-$name.err"
 
-    if "$compiler" < "$src" > "$exe" 2> "$err"; then
+    "$compiler" < "$src" > "$exe" 2> "$err"
+    status=$?
+    if [ "$status" -eq 0 ]; then
         echo "FAIL error/$name (compiler succeeded, expected failure)"
         fail=$((fail + 1))
-    elif grep -q "error" "$err"; then
+    elif [ "$status" -ne 1 ]; then
+        echo "FAIL error/$name (exit code $status, expected 1)"
+        cat "$err"
+        fail=$((fail + 1))
+    elif [ -s "$exe" ]; then
+        echo "FAIL error/$name (stdout not empty on error)"
+        fail=$((fail + 1))
+    elif diff -u "$script_dir/error/$name.expected_error" "$err" > "$tmp/error-$name.diff"; then
         echo "PASS error/$name"
         pass=$((pass + 1))
     else
-        echo "FAIL error/$name (stderr does not contain \"error\")"
-        cat "$err"
+        echo "FAIL error/$name (stderr differs from $name.expected_error)"
+        cat "$tmp/error-$name.diff"
         fail=$((fail + 1))
     fi
 done

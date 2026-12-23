@@ -1,0 +1,26 @@
+x = 7
+if x > 0 and x < 10:
+    print("small")
+else:
+    print("big")
+x = 70
+if x > 0 and x < 10:
+    print("small")
+else if x >= 10 and x < 100:
+    print("medium")
+else:
+    print("big")
+if not x == 70 or x < 0:
+    print("wrong")
+else:
+    print("right")
+i = 0
+total = 0
+while i < 10 and total < 12:
+    total = total + i
+    i = i + 1
+print(i)
+print(total)
+while not i == 0:
+    i = i - 1
+print(i)

@@ -1,0 +1,23 @@
+def grade(score):
+    if score >= 90:
+        return 4
+    else if score >= 75:
+        return 3
+    else if score >= 60:
+        return 2
+    else:
+        return 1
+
+print(grade(100))
+print(grade(75))
+print(grade(60))
+print(grade(0))
+x = 3
+while x > 0:
+    if x == 3:
+        print("three")
+    else if x == 2:
+        print("two")
+    else:
+        print("one")
+    x = x - 1

@@ -1,0 +1,12 @@
+android = 1
+nothing = 0
+orchard = 1
+andy = 2
+note = 3
+print(android and orchard)
+print(nothing or android)
+print(not nothing)
+print(andy + note)
+android and orchard
+not nothing
+print(android)

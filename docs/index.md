@@ -16,9 +16,10 @@ products that are more efficient, faster, and free. A compiler under
 5 KB that turns your program into a standalone executable — no install,
 no runtime — seemed like a reasonable place to start.
 
-What you get in 0.2.0: integers, print, if/else, while, and functions
-with recursion, on Linux, Windows, and macOS, with ARM64 targets for
-Linux and macOS. The limits are written down in the
+What you get in 0.3.0: integers, print, if/else, while, and functions
+with recursion, on Linux, Windows, and macOS. On the development
+branch there are six native variants — those three systems on x86-64
+and ARM64. The limits are written down in the
 [language reference](language-reference.md), not hidden. Some of them
 will annoy you. They annoy us too; they're next on the list.
 
@@ -28,8 +29,8 @@ On Linux x86-64, download the compiler from the
 [latest release](https://github.com/ZandrixLabs/zandp/releases):
 
 ```bash
-chmod +x zandp-linux-x86_64-to-linux-x86_64
-./zandp-linux-x86_64-to-linux-x86_64 < hello.zp > hello
+chmod +x zandp-linux-x86_64
+./zandp-linux-x86_64 < hello.zp > hello
 chmod +x hello
 ./hello
 ```
@@ -65,7 +66,8 @@ compiling and running things properly.
 ## Where it's going
 
 0.1.0 was stage-0 on Linux. 0.2.0 took the same language to Windows,
-macOS, and ARM64 targets. Next: byte arrays and file reading/writing,
+macOS, and ARM64. Next: text, lists, dictionaries, and file
+reading/writing,
 which is enough to rewrite the compiler in ZandP itself so the
 language builds itself. Then text variables, `for` loops, lists, and a
 standard library.
