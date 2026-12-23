@@ -16,7 +16,7 @@ products that are more efficient, faster, and free. A compiler under
 5 KB that turns your program into a standalone executable — no install,
 no runtime — seemed like a reasonable place to start.
 
-What you get in 0.2.0: integers, print, if/else, while, and functions
+What you get in 0.3.0: integers, print, if/else, while, and functions
 with recursion, on Linux, Windows, and macOS. On the development
 branch there are six native variants — those three systems on x86-64
 and ARM64. The limits are written down in the

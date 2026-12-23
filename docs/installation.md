@@ -10,9 +10,8 @@ compiles stand on their own.
 There are six native compiler variants — Linux, Windows, and macOS,
 each on x86-64 and ARM64 — named `zandp-<os>-<arch>`. Pick the one
 matching your computer. It runs there and builds programs for that
-same system. 0.2.0 is still the latest release; the six-variant
-layout is on the development branch and ships with the next monthly
-release.
+same system. 0.3.0 is the latest release; the six-variant
+layout ships in 0.3.0.
 
 | Variant | System |
 | --- | --- |
