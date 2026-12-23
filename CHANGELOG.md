@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased (0.3.0 in progress)
+## 0.3.0 (unreleased)
 
-0.3.0 increments so far, on the development branch — not released
-yet.
+0.3.0 is frozen on the development branch and unreleased until
+Thursday 24 December 2026 at 10:00 Asia/Riyadh; 0.2.0 is the latest
+release until then.
+
+Scope decision (Marcus Hale, CEO, 23 December 2026): ship the tested
+development branch as 0.3.0 — control flow, text, lists, dictionaries,
+and `input()`/`int()` together — rather than the older pre-text subset.
+It is already a complete, usable, tested increment; holding tested
+features back would ship a weaker release on the fixed date. The
+0.4.0 release on 28 December 2026 then carries the next increments.
 
 `else if` chains, spelled out instead of `elif` (writing `elif` is a
 compile error), and optional parentheses around conditions:
@@ -19,7 +27,8 @@ containing them (`android`, `nothing`) still work. Core compiler
 is 5,625 bytes. Test suite is 44
 programs now (33 language, 11 error).
 
-Then the rest of 0.3.0, one increment at a time, each tested before
+Then the rest of the control-flow work, one increment at a time, each
+tested before
 the next started. `True` and `False` as integer literals 1 and 0
 (reserved words; `print(True)` prints `1`). `break` and `continue`
 in `while` loops, innermost loop only, a compile error outside a
@@ -48,10 +57,9 @@ Wine; Windows ARM64 38/38 and 29/29 through a qemu PE harness with
 kernel32 stubs, which is not real Windows; macOS x86-64 and ARM64
 compile-checked and structurally inspected only, still not run on
 a Mac. Cross-compiling returns as a `--target` flag after
-self-hosting. 0.3.0 is not released yet; this merges at the monthly
-release.
+self-hosting.
 
-First 0.4.0 increment, also unreleased: text values. A text literal
+Then text values, in the same 0.3.0. A text literal
 is now an expression — store it, pass it, return it, `print(s)`.
 `len(s)`, `s + t` concatenation, `s[i]` indexing (0-based, negative
 from the end, out of bounds is a runtime error), `ord(s)`, and
@@ -60,7 +68,7 @@ content comparisons. Values became a tag-and-word pair (tag 0 int,
 compiler 9,090 bytes, 75 tests, 75/75 on Linux x86-64 native; the
 other variants built but weren't run for that increment.
 
-Second 0.4.0 increment, also unreleased: integer lists. Literals
+Then integer lists. Literals
 (`[1, 2, 3]`, `[]`, trailing comma allowed), `len(xs)`, indexing
 with the same rules as text (0-based, negative from the end, out
 of bounds is a runtime error), index assignment `xs[i] = v`,
@@ -86,9 +94,9 @@ the ARM64 division-by-zero message address was stale. All fixed
 here. Wine could not start in this environment (its 32-bit half
 is missing), so Windows x86-64 wasn't run for this increment;
 macOS and Windows ARM64 build and are structurally checked only.
-Dicts and `input()` are what's left of 0.4.0.
+Dicts and `input()` came next, still in 0.3.0.
 
-Third 0.4.0 increment, also unreleased: dictionaries. A literal is
+Then dictionaries. A literal is
 `{"b": 2, "a": 1}` (empty `{}`, trailing comma allowed), keys are
 text compared by content, and values can be any value — integer,
 text, list, or another dictionary. `d[key]` reads, `d[key] = v`
@@ -124,7 +132,7 @@ Windows PE header's `SizeOfImage` didn't cover the section's
 one was already on the development branch before dictionaries.
 All three are fixed, with regression tests.
 
-Fourth 0.4.0 increment, also unreleased: `input()` and `int()`.
+Then `input()` and `int()`.
 `input()` takes no arguments — there is no prompt argument, print
 one yourself first if you want one — and reads one line from stdin,
 returning it as text without the newline. A CR before the newline
@@ -150,7 +158,8 @@ x86-64 native, 139/139 on Linux ARM64 under qemu-aarch64, and
 139/139 on Windows x86-64 under Wine, compiler and generated
 programs in each case. macOS x86-64, macOS ARM64, and Windows
 ARM64 build and are structurally checked only — not run. That is
-the last of the 0.4.0 increments on the roadmap; files are 0.5.0.
+the last increment in this 0.3.0; the next increments are 0.4.0 on
+28 December 2026, and files are 0.5.0.
 
 ## 0.2.0
 
@@ -170,7 +179,7 @@ only — not run on a Mac yet. macOS ARM64 output needs an ad-hoc
 `codesign` before it'll start. No native ARM64 host compiler, no
 Android or iOS. Original `./zandp` untouched at 4,886 bytes. (The
 host/target variant layout in this release was replaced by the six
-native variants in Unreleased above.)
+native variants in 0.3.0 above.)
 
 ## 0.1.0
 

@@ -126,7 +126,7 @@ Per variant:
 
 - **Linux x86-64** is the original. `./zandp` itself is untouched
   and still 4,886 bytes; the development-branch variant is 12,085
-  bytes after the 0.3.0 control flow and the 0.4.0 text, list,
+  bytes after the 0.3.0 control flow, text, list,
   dictionary, and input increments. Full suite native: 139/139
   (63 language, 42 error, 34 runtime-error).
 - **Windows x86-64** is a PE32+ console executable, image base
@@ -184,7 +184,7 @@ What's missing, and why:
   either would be worse than leaving them out.
 - **No 32-bit.** 64-bit only, x86-64 and ARM64, by decision.
 
-## 0.3.0 control flow (development branch, not released)
+## 0.3.0 control flow (unreleased until 24 December 2026 10:00 Asia/Riyadh)
 
 The core grew from 4,886 bytes (0.2.0) to 7,793 bytes on the
 development branch: `else if`, `and`/`or`/`not` with short-circuit
@@ -213,7 +213,7 @@ ARM64 the same numbers through the qemu PE harness described
 above; macOS x86-64 and ARM64 compile-checked and structurally
 inspected only. Not released yet.
 
-## 0.4.0 text, lists, and dictionaries (development branch, not released)
+## 0.3.0 text, lists, and dictionaries (unreleased until 24 December 2026 10:00 Asia/Riyadh)
 
 Values are a tag-and-word pair now: tag 0 integer, 1 text, 2 list,
 3 dictionary. Text objects are a length followed by bytes. A list
@@ -264,7 +264,7 @@ resolver — the same kind of displacement computation it already
 did for jumps, disclosed here; it still does not encode
 instructions.
 
-## 0.4.0 input and int conversion (development branch, not released)
+## 0.3.0 input and int conversion (unreleased until 24 December 2026 10:00 Asia/Riyadh)
 
 `input()` is a zero-argument builtin; `int(x)` reuses the
 one-argument builtin path `len`/`ord`/`pop` already had. The

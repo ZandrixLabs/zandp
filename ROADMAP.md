@@ -12,11 +12,13 @@ is self-hosting: the ZandP compiler written in ZandP itself.
 
 ## Where we are
 
-0.2.0 is the latest release. On the development branch: six native
-compiler variants — Linux, Windows, and macOS on x86-64 and ARM64,
-named `zandp-<os>-<arch>` — plus 0.3.0 control flow and the first
-0.4.0 increments: text values, integer lists, dictionaries, and
-`input()` with `int()` conversion. The language itself is still
+0.2.0 is the latest release. Frozen for 0.3.0, unreleased until
+Thursday 24 December 2026 at 10:00 Asia/Riyadh: six native compiler
+variants — Linux, Windows, and macOS on x86-64 and ARM64, named
+`zandp-<os>-<arch>` — plus control flow, text values, integer lists,
+dictionaries, and `input()` with `int()` conversion. Scope decision
+by Marcus Hale, CEO, 23 December 2026: ship the tested development
+branch as 0.3.0 rather than the older pre-text subset. The language itself is still
 small: integers, text, lists, dictionaries, variables, if/else,
 while, functions with recursion.
 
@@ -24,20 +26,14 @@ while, functions with recursion.
 
 Only what writing the compiler in ZandP needs, in order:
 
-- 0.3.0, control flow: `else if` (parentheses around conditions
-  optional), `and`/`or`/`not`, `True`/`False`, `break`/`continue`,
-  `for i in range(...)`, augmented assignment, line numbers in errors.
-  Done on the development branch, tested on every variant we can run;
-  it ships with the next monthly release, not before.
-- 0.4.0, data: text variables (first increment done on the
-  development branch: literals as values, `len()`, concatenation,
-  indexing, `ord()`, comparisons), integer lists (second increment
-  done: literals, `len()`, indexing and index assignment,
-  `append()`, `pop()`, aliasing), dictionaries (third increment
-  done: text keys, `has()`, missing-key runtime error, insertion
-  order with snapshot iteration), and `input()` with `int()`
-  conversion (fourth increment done: one line at a time, empty
-  text at EOF, strict parsing with a clean runtime error).
+- 0.3.0 (frozen, unreleased until 24 December 2026 10:00
+  Asia/Riyadh): control flow (`else if`, `and`/`or`/`not`,
+  `True`/`False`, `break`/`continue`, `for i in range(...)`,
+  augmented assignment, error line numbers) and data (text values,
+  integer lists, dictionaries, `input()` with `int()` conversion).
+  Tested 139/139 on Linux x86-64 native, Linux ARM64 qemu, and
+  Windows x86-64 Wine; macOS and Windows ARM64 structural only.
+- 0.4.0, 28 December 2026: the next increments after 0.3.0.
 - 0.5.0, files: `read_file`, `write_file`, `write_bytes`, command-line
   `args`, `exit(code)`. That completes the toolkit a compiler needs.
 - 0.6.0, stage-1: the compiler rewritten in ZandP, compiled by
