@@ -27,7 +27,7 @@ To rebuild everything:
 That writes the six compiler binaries to `dist/` (gitignored; they ship
 as release assets). The 0.2.0 core compiler is 4,886 bytes; on the
 development branch the core is 11,924 bytes after the 0.3.0 control
-flow and the 0.4.0 text, integer-list, dictionary, and input
+flow, text, integer-list, dictionary, and input
 increments. It does not change
 unless the core listing changes on purpose.
 

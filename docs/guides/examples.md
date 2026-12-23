@@ -74,8 +74,8 @@ print(n * 2)
 ## Grades with else if
 
 `grades.zp` chains conditions with `else if`, with an `or` guard
-for scores outside 0-100 (development branch, next monthly
-release):
+for scores outside 0-100 (0.3.0, unreleased until 24 December 2026
+10:00 Asia/Riyadh):
 
 ```
 def grade(score):
@@ -94,14 +94,14 @@ def grade(score):
 ## For loops, break, and continue
 
 `for_range.zp` sums 1 to 100 with `for` and `+=`, skips odd numbers
-with `continue`, and stops a search with `break` (development
-branch, next monthly release).
+with `continue`, and stops a search with `break` (0.3.0, unreleased
+until 24 December 2026 10:00 Asia/Riyadh).
 
 ## Dictionaries
 
 `dicts.zp` builds a dictionary of scores, updates and adds entries,
 then walks the keys in insertion order with `for k in scores:`
-(development branch, next monthly release):
+(0.3.0, unreleased until 24 December 2026 10:00 Asia/Riyadh):
 
 ```
 scores = {"ada": 95, "grace": 88, "alan": 72}
