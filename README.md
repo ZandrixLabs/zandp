@@ -3,7 +3,7 @@
 A small programming language with Python-like syntax, built from scratch.
 No Python underneath. No C, no assembler either — the first compiler was
 written by hand in x86-64 machine code, byte by byte, and it's 4,886
-bytes. We're at 0.2.0 now. Still small. It works, though.
+bytes. We're at 0.3.0 now. Still small. It works, though.
 
 The compiler reads source on standard input and writes a standalone
 executable on standard output. 0.2.0 took it to Windows and macOS.
@@ -90,7 +90,7 @@ other, and call themselves. Recursion works — tested to depth 500.
 
 Plenty. It's an early language and the limits are real:
 
-- Six native variants on the development branch: Linux, Windows, and
+- Six native variants: Linux, Windows, and
   macOS on x86-64 and ARM64, including Windows ARM64. No Android, no
   iOS, and no 32-bit. Cross-compiling to another system from one
   machine isn't offered; that comes back as a `--target` flag after
@@ -100,8 +100,7 @@ Plenty. It's an early language and the limits are real:
   (0.3.0 control flow is done on the development branch: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
-  assignment, and line numbers in compile errors. It ships with the
-  next monthly release, not in 0.2.0.)
+  assignment, and line numbers in compile errors. It ships in 0.3.0.)
 - `/` truncates toward zero, `%` keeps the sign of the left side, so
   `-7 / 2` is `-3` and `-7 % 2` is `-1`. Dividing by zero stops the
   program with exit code 1 and an error message.
@@ -130,8 +129,8 @@ Six native variants, named `zandp-<os>-<arch>` (`.exe` on Windows):
 there and builds programs for that same system. On the development
 branch they are 7,952 to 18,854 bytes. Same language everywhere; only
 the executable format and generated runtime change (ELF, PE with a
-kernel32 import table, or Mach-O). 0.2.0 is still the latest release;
-the six-variant layout ships with the next monthly release.
+kernel32 import table, or Mach-O). 0.3.0 is the latest release;
+the six-variant layout ships in 0.3.0.
 
 What we've actually run on the development branch (67 tests: 38
 language, 29 error):

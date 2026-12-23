@@ -1,4 +1,4 @@
-# ZandP language reference (0.2.0)
+# ZandP language reference (0.3.0)
 
 What the stage-0 compiler implements in 0.2.0. The language didn't
 change from 0.1.0 — 0.2.0 added operating systems, not syntax. It's a
@@ -47,8 +47,7 @@ only be printed — you can't store one in a variable yet.
 separate boolean type, so `print(True)` prints `1`, `True + True`
 is 2, and they combine with comparisons and `and`/`or`/`not` like
 any other integer. Both words are reserved; `Truex` and lowercase
-`true` are ordinary names. (Development branch, next monthly
-release.)
+`true` are ordinary names. (New in 0.3.0.)
 
 ## Variables
 
@@ -169,8 +168,7 @@ function names, and a missing operand (`x = 1 and`, `print(not)`)
 is a compile error. Names that merely contain them are fine:
 `android`, `nothing`, and `orchard` are ordinary variables. The
 same goes for the other reserved words: `True`, `False`, `break`,
-`continue`, `for`, `in`, and `range`. (New on the development
-branch; it ships with the next monthly release, not in 0.2.0.)
+`continue`, `for`, `in`, and `range`. (New in 0.3.0.)
 
 ## Conditionals
 
@@ -189,8 +187,7 @@ Non-zero is true. Chains use `else if`, spelled out — there is no
 `elif`, and writing it is a compile error. The final `else` is
 optional, and so are parentheses around the condition:
 `if (x > 0):`, `else if (x == 0):`, and `while (i < 10):` all work,
-same as without them. (New on the development branch; it ships with
-the next monthly release, not in 0.2.0.)
+same as without them. (New in 0.3.0.)
 
 ## Loops
 
@@ -293,9 +290,9 @@ output. Seriously, that one bites people. There is still only one
 message for every error — the line number is the whole diagnosis
 for now.
 
-## Limitations in 0.2.0
+## Limitations in 0.3.0
 
-- Six native variants on the development branch: Linux, Windows, and
+- Six native variants: Linux, Windows, and
   macOS on x86-64 and ARM64. Android and iOS aren't supported, and
   there's no 32-bit build.
 - Verification is uneven, and we flag it where it matters: Linux
@@ -306,8 +303,7 @@ for now.
 - No floats, lists, dicts, classes, imports, `elif`, or string
   variables. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
-  assignment, error line numbers — is done on the development
-  branch, not in 0.2.0.)
+  assignment, error line numbers — ships in 0.3.0.)
 - Functions must be defined before use, at the top level only.
 - Reading an undefined variable gives 0.
 - Locals must be assigned before use; at most 15 parameters and 15 locals

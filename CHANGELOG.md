@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased (0.3.0 in progress)
+## 0.3.0 — 2026-12-24
 
-0.3.0 increments so far, on the development branch — not released
-yet.
+Control flow and six native variants. Text, lists, dictionaries,
+and input() are not in this release; they follow in 0.4.0.
 
 `else if` chains, spelled out instead of `elif` (writing `elif` is a
 compile error), and optional parentheses around conditions:
@@ -48,8 +48,7 @@ Wine; Windows ARM64 38/38 and 29/29 through a qemu PE harness with
 kernel32 stubs, which is not real Windows; macOS x86-64 and ARM64
 compile-checked and structurally inspected only, still not run on
 a Mac. Cross-compiling returns as a `--target` flag after
-self-hosting. 0.3.0 is not released yet; this merges at the monthly
-release.
+self-hosting. 
 
 ## 0.2.0
 
