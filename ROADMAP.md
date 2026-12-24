@@ -12,11 +12,12 @@ is self-hosting: the ZandP compiler written in ZandP itself.
 
 ## Where we are
 
-0.2.0 is the latest release. On the development branch: six native
+0.3.0 is the latest release: control flow and the six native
 compiler variants — Linux, Windows, and macOS on x86-64 and ARM64,
-named `zandp-<os>-<arch>` — plus 0.3.0 control flow and the first
-0.4.0 increments: text values, integer lists, dictionaries, and
-`input()` with `int()` conversion. The language itself is still
+named `zandp-<os>-<arch>`. On the development branch, unreleased,
+are the five 0.4.0 increments: text values, integer lists,
+dictionaries, `input()` with `int()` conversion, and `chr()`,
+`str()`, and `substr()`. The language itself is still
 small: integers, text, lists, dictionaries, variables, if/else,
 while, functions with recursion.
 
@@ -27,8 +28,7 @@ Only what writing the compiler in ZandP needs, in order:
 - 0.3.0, control flow: `else if` (parentheses around conditions
   optional), `and`/`or`/`not`, `True`/`False`, `break`/`continue`,
   `for i in range(...)`, augmented assignment, line numbers in errors.
-  Done on the development branch, tested on every variant we can run;
-  it ships with the next monthly release, not before.
+  Released in 0.3.0, the latest release.
 - 0.4.0, data: text variables (first increment done on the
   development branch: literals as values, `len()`, concatenation,
   indexing, `ord()`, comparisons), integer lists (second increment
@@ -37,7 +37,11 @@ Only what writing the compiler in ZandP needs, in order:
   done: text keys, `has()`, missing-key runtime error, insertion
   order with snapshot iteration), and `input()` with `int()`
   conversion (fourth increment done: one line at a time, empty
-  text at EOF, strict parsing with a clean runtime error).
+  text at EOF, strict parsing with a clean runtime error), and
+  `chr()`, `str()`, and `substr()` (fifth increment done). All five
+  are on the development branch and unreleased; they ship in 0.4.0.
+  ARM64, Windows, and macOS variants are structural checks only for
+  the fifth increment so far — not run.
 - 0.5.0, files: `read_file`, `write_file`, `write_bytes`, command-line
   `args`, `exit(code)`. That completes the toolkit a compiler needs.
 - 0.6.0, stage-1: the compiler rewritten in ZandP, compiled by
