@@ -72,7 +72,8 @@ print(double(21))
 ```
 
 More programs in `examples/`. Tests in `tests/` — `tests/run_tests.sh`,
-139 of them, all passing on the development branch. Full docs at
+153 of them, all passing on Linux x86-64 on the development branch
+(see the variant notes below for what hasn't run where). Full docs at
 https://ZandrixLabs.github.io/zandp/ (same MkDocs setup as llmforge),
 source in `docs/`.
 
@@ -105,10 +106,10 @@ Plenty. It's an early language and the limits are real:
   `input()` (one line from stdin, no prompt argument, empty text
   at EOF), `int()` conversion, `chr()`, `str()`, and
   `substr(s, start, count)` with clamping.
-  (0.3.0 control flow is done on the development branch: `else if`
+  (0.3.0, the latest release, added the control flow: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
-  assignment, and line numbers in compile errors. It ships in 0.3.0.)
+  assignment, and line numbers in compile errors.)
 - `/` truncates toward zero, `%` keeps the sign of the left side, so
   `-7 / 2` is `-3` and `-7 % 2` is `-1`. Dividing by zero stops the
   program with exit code 1 and an error message.
@@ -123,10 +124,11 @@ Plenty. It's an early language and the limits are real:
 
 0.1.0 was the stage-0 compiler on Linux: integers, print, if/else,
 while, functions. 0.2.0 took that same language to more operating
-systems without changing the syntax. 0.3.0 control flow is done on the development branch (see above),
-and so are the 0.4.0 increments: text values, integer lists,
-dictionaries, and `input()` with `int()` conversion. Next up is
-file read/write —
+systems without changing the syntax. 0.3.0 is the latest release:
+control flow and the six native variants. All five 0.4.0 increments
+are done on the development branch and unreleased — text values,
+integer lists, dictionaries, `input()` with `int()` conversion, and
+`chr()`/`str()`/`substr()`. Next up is 0.5.0, file read/write —
 enough to write the compiler in ZandP itself and self-host.
 
 ## Operating systems
@@ -141,12 +143,21 @@ the executable format and generated runtime change (ELF, PE with a
 kernel32 import table, or Mach-O). 0.3.0 is the latest release;
 the six-variant layout ships in 0.3.0.
 
-What we've actually run on the development branch for the
-`input()`/`int()` increment, on top of dictionaries (139 tests:
-63 language, 42 compile-error, 34 runtime-error): Linux x86-64
-139/139 native, Linux ARM64 139/139 under qemu-aarch64, and
-Windows x86-64 139/139 under Wine, compiler and generated
-programs in each case. Testing dictionaries turned up three bugs:
+The latest increment on the development branch is
+`chr()`/`str()`/`substr()`, the fifth of the 0.4.0 increments
+(unreleased). The suite is 153 tests now (64 language, 48
+compile-error, 41 runtime-error), and for this increment we've run
+153/153 on Linux x86-64 native. ARM64 and Windows were not run for
+it — no qemu or Wine in that environment — so those variants are
+structural checks only until the next full variant run, and macOS
+x86-64/ARM64 and Windows ARM64 stay structural/unverified as
+before.
+
+The increment before it, `input()`/`int()` on top of dictionaries
+(139 tests: 63 language, 42 compile-error, 34 runtime-error), did
+get the wider run: Linux x86-64 139/139 native, Linux ARM64
+139/139 under qemu-aarch64, and Windows x86-64 139/139 under Wine,
+compiler and generated programs in each case. Testing dictionaries turned up three bugs:
 printing text inside a `for` loop crashed because the loop
 condition left a stale tag behind, an ARM64 stack template popped
 24 bytes instead of 16 after index assignment, and the Windows PE
