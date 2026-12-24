@@ -65,7 +65,18 @@ first byte as a number. Comparisons on text compare by content,
 byte by byte. Text compared with an integer is never equal;
 ordering text against an integer is a runtime type error. Empty
 text is false in a condition, non-empty is true. There are no
-methods and no slicing yet.
+methods yet.
+
+Three more text builtins on the development branch. `chr(n)` is
+the inverse of `ord`: an integer from 0 to 255 becomes one-byte
+text, and anything outside that range is a runtime index error.
+`str(x)` is the inverse of `int()`: text stays itself, an integer
+becomes its decimal text (`str(0 - 7)` is `"-7"`), and a list or
+dictionary is a type error. `substr(s, start, count)` gives the
+slice of `s` beginning at `start` with at most `count` bytes.
+Start and count clamp to the text instead of erroring, so
+`substr("hello", 3, 99)` is `"lo"` and a start past the end gives
+empty text.
 
 Lists hold integers for now — putting text or another list in one
 is a runtime type error. A literal is `[1, 2, 3]`, `[]` is empty,

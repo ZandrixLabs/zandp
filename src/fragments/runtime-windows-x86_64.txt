@@ -272,15 +272,136 @@ runtime_ord:
 c3                                              ; ret
 rt_ord_index:
 e9 @rel32:runtime_index_error                   ; jmp index error
+; chr(n): integer 0-255 to one-byte text, the inverse of ord.
+runtime_chr:
+49 83 fc 00                                     ; cmp r12,0 (int?)
+0f 85 @rel32:runtime_type_error                            ; jne type error
+48 3d ff 00 00 00                               ; cmp rax,255
+77 @rel8:rt_chr_value                           ; ja index error (negative too)
+50                                              ; push rax (byte)
+41 b8 0a 00 00 00                               ; mov r8d,10 (header+byte+terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+59                                              ; pop rcx (byte)
+48 c7 00 01 00 00 00                            ; mov qword [rax],1 (length)
+88 48 08                                        ; mov [rax+8],cl
+c6 40 09 00                                     ; mov byte [rax+9],0
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+c3                                              ; ret
+rt_chr_value:
+e9 @rel32:runtime_index_error                   ; jmp index error
+; str(x): text stays itself; an integer becomes its decimal text,
+; the inverse of int(). Lists and dictionaries are a type error.
+runtime_str:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+0f 84 @rel32:rt_str_ret                             ; je return as-is
+49 83 fc 00                                     ; cmp r12,0 (int?)
+0f 85 @rel32:runtime_type_error                            ; jne type error
+53                                              ; push rbx
+48 83 ec 28                                     ; sub rsp,40 (digit buffer)
+48 8d 74 24 28                                  ; lea rsi,[rsp+40] (buffer end)
+4d 31 c0                                        ; xor r8,r8 (sign flag)
+48 85 c0                                        ; test rax,rax
+75 @rel8:rt_str_nonzero                         ; jne nonzero
+48 ff ce                                        ; dec rsi
+c6 06 30                                        ; mov byte [rsi],'0'
+eb @rel8:rt_str_copy                            ; jmp copy
+rt_str_nonzero:
+79 @rel8:rt_str_digits                          ; jns digits
+49 ff c0                                        ; inc r8
+48 f7 d8                                        ; neg rax
+rt_str_digits:
+48 31 d2                                        ; xor rdx,rdx
+b9 0a 00 00 00                                  ; mov ecx,10
+48 f7 f1                                        ; div rcx
+80 c2 30                                        ; add dl,'0'
+48 ff ce                                        ; dec rsi
+88 16                                           ; mov [rsi],dl
+48 85 c0                                        ; test rax,rax
+75 @rel8:rt_str_digits                          ; jne digits
+4d 85 c0                                        ; test r8,r8
+74 @rel8:rt_str_copy                            ; je copy
+48 ff ce                                        ; dec rsi
+c6 06 2d                                        ; mov byte [rsi],'-'
+rt_str_copy:
+48 8d 54 24 28                                  ; lea rdx,[rsp+40]
+48 29 f2                                        ; sub rdx,rsi (length)
+52                                              ; push rdx (length)
+56                                              ; push rsi (digits)
+49 89 d0                                        ; mov r8,rdx (length)
+49 83 c0 09                                     ; add r8,9 (header+terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (new object)
+5e                                              ; pop rsi (digits)
+59                                              ; pop rcx (length)
+48 89 0b                                        ; mov [rbx],rcx (length)
+48 8d 7b 08                                     ; lea rdi,[rbx+8] (dest bytes)
+e8 @rel32:rt_copy                               ; call copy
+c6 07 00                                        ; mov byte [rdi],0
+48 89 d8                                        ; mov rax,rbx
+48 83 c4 28                                     ; add rsp,40
+5b                                              ; pop rbx
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+rt_str_ret:
+c3                                              ; ret
+; substr(text, start, count): the slice of text beginning at start
+; with at most count bytes. Start and count clamp to the text, so
+; an out-of-range start gives empty text, never an error.
+runtime_substr:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 00                                     ; cmp r13,0 (start int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 f8 00                                     ; cmp r8,0 (count int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+53                                              ; push rbx
+50                                              ; push rax (text)
+48 8b 18                                        ; mov rbx,[rax] (length)
+48 85 c9                                        ; test rcx,rcx (start)
+79 @rel8:rt_sub_start_pos                       ; jns positive
+31 c9                                           ; xor ecx,ecx (clamp to 0)
+rt_sub_start_pos:
+48 39 d9                                        ; cmp rcx,rbx (length)
+7e @rel8:rt_sub_start_ok                        ; jle ok
+48 89 d9                                        ; mov rcx,rbx (clamp to length)
+rt_sub_start_ok:
+48 85 d2                                        ; test rdx,rdx (count)
+79 @rel8:rt_sub_count_pos                       ; jns positive
+31 d2                                           ; xor edx,edx (clamp to 0)
+rt_sub_count_pos:
+48 89 d8                                        ; mov rax,rbx (length)
+48 29 c8                                        ; sub rax,rcx (available)
+48 39 c2                                        ; cmp rdx,rax (count vs available)
+7e @rel8:rt_sub_count_ok                        ; jle ok
+48 89 c2                                        ; mov rdx,rax (clamp count)
+rt_sub_count_ok:
+51                                              ; push rcx (start)
+52                                              ; push rdx (count)
+49 89 d0                                        ; mov r8,rdx (count)
+49 83 c0 09                                     ; add r8,9 (header+terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (new object)
+59                                              ; pop rcx (count)
+48 89 0b                                        ; mov [rbx],rcx (length)
+5e                                              ; pop rsi (start)
+48 03 34 24                                     ; add rsi,[rsp] (text object)
+48 83 c6 08                                     ; add rsi,8 (bytes)
+48 8d 7b 08                                     ; lea rdi,[rbx+8] (dest bytes)
+e8 @rel32:rt_copy                               ; call copy
+c6 07 00                                        ; mov byte [rdi],0
+48 89 d8                                        ; mov rax,rbx
+48 83 c4 08                                     ; add rsp,8 (text, discard)
+5b                                              ; pop rbx
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+c3                                              ; ret
 runtime_index:
 49 83 fc 03                                     ; cmp r12,3 (dict?)
 0f 84 @rel32:rt_index_dict                      ; je dict
 49 83 fd 00                                     ; cmp r13,0 (index int?)
-75 @rel8:rt_len_type                            ; jne type error
+0f 85 @rel32:runtime_type_error                            ; jne type error
 49 83 fc 01                                     ; cmp r12,1 (text?)
 74 @rel8:rt_index_text                          ; je text
 49 83 fc 02                                     ; cmp r12,2 (list?)
-75 @rel8:rt_len_type                            ; jne type error
+0f 85 @rel32:runtime_type_error                            ; jne type error
 48 8b 10                                        ; mov rdx,[rax] (length)
 48 85 c9                                        ; test rcx,rcx (index)
 79 @rel8:rt_list_index_pos                      ; jns positive
@@ -299,7 +420,7 @@ rt_index_text:
 48 01 d1                                        ; add rcx,rdx (negative from end)
 rt_index_pos:
 48 39 d1                                        ; cmp rcx,rdx
-73 @rel8:rt_ord_index                           ; jae index error
+0f 83 @rel32:runtime_index_error                           ; jae index error
 53                                              ; push rbx
 50                                              ; push rax (object)
 51                                              ; push rcx (index)

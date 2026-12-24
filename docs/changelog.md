@@ -165,7 +165,27 @@ x86-64 native, 139/139 on Linux ARM64 under qemu-aarch64, and
 139/139 on Windows x86-64 under Wine, compiler and generated
 programs in each case. macOS x86-64, macOS ARM64, and Windows
 ARM64 build and are structurally checked only — not run. That is
-the last of the 0.4.0 increments on the roadmap; files are 0.5.0.
+the fourth of the 0.4.0 increments on the roadmap.
+
+
+Fifth 0.4.0 increment, also unreleased: `chr()`, `str()`, and
+`substr()`. `chr(n)` turns an integer from 0 to 255 into one-byte
+text, the inverse of `ord()`; outside that range is a runtime
+index error. `str(x)` turns an integer into its decimal text and
+leaves text as itself, the inverse of `int()`; a list or
+dictionary is a type error. `substr(s, start, count)` slices text,
+clamping start and count to the text rather than erroring, so a
+start past the end gives empty text. These are the pieces a
+compiler written in ZandP needs to take source text apart and put
+messages together.
+
+Core compiler is 12,645 bytes. Test suite is 153 programs (64
+language, 48 compile-error, 41 runtime-error): 153/153 on Linux
+x86-64 native. The other five variants build; ARM64 and Windows
+were not run for this increment in the environment where it was
+written (no qemu or Wine there), so they are structural checks
+only until the next full variant run. That closes the 0.4.0
+increments; files are 0.5.0.
 
 ## 0.2.0
 
