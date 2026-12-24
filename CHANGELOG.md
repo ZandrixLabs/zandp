@@ -127,7 +127,7 @@ written (no qemu or Wine there), so they are structural checks
 only until the next full variant run. That closes the 0.4.0
 increments; files are 0.5.0.
 
-## 0.3.0 — 2026-12-24
+## 0.3.0 — 2026-12-23
 
 Control flow and six native variants. Text, lists, dictionaries,
 and input() are not in this release; they follow in 0.4.0.
@@ -195,7 +195,7 @@ only — not run on a Mac yet. macOS ARM64 output needs an ad-hoc
 `codesign` before it'll start. No native ARM64 host compiler, no
 Android or iOS. Original `./zandp` untouched at 4,886 bytes. (The
 host/target variant layout in this release was replaced by the six
-native variants in Unreleased above.)
+native variants in 0.3.0 above.)
 
 ## 0.1.0
 
