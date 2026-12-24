@@ -103,7 +103,7 @@ TPL_LEN_X86 = dict(tpl_exit=None, tpl_prologue=11, tpl_epilogue=5,
                    tpl_imul=4, tpl_neg=3, tpl_mov_rax_rdx=3,
                    tpl_div1=5, tpl_div2=5, tpl_normalize=28,
                    tpl_not=28, tpl_mov_rax_0=5, tpl_mov_rax_1=8,
-                   tpl_push_pair=3, tpl_pop_rdx_pair=3, tpl_tag_int=3, tpl_tag_text=6,
+                   tpl_push_pair=3, tpl_pop_rdx_pair=3, tpl_substr_args=12, tpl_tag_int=3, tpl_tag_text=6,
                    tpl_pop_loop=4, tpl_pop_loop4=4, tpl_for_setup1=19,
                    tpl_for_cond=52, tpl_for_load_counter=8,
                    tpl_for_incr=14, tpl_dict_for_setup=7,
@@ -113,7 +113,7 @@ TPL_LEN_ARM = dict(tpl_prologue=12, tpl_epilogue=12, tpl_ret0=20,
                    tpl_movzx=4, tpl_add=4, tpl_sub=4, tpl_imul=4,
                    tpl_neg=4, tpl_mov_rax_rdx=4, tpl_div1=12, tpl_div2=4,
                    tpl_normalize=36, tpl_not=36, tpl_mov_rax_0=8,
-                   tpl_mov_rax_1=8, tpl_push_pair=4, tpl_pop_rdx_pair=4, tpl_tag_int=4,
+                   tpl_mov_rax_1=8, tpl_push_pair=4, tpl_pop_rdx_pair=4, tpl_substr_args=16, tpl_tag_int=4,
                    tpl_tag_text=4, tpl_pop_loop=4, tpl_pop_loop4=4,
                    tpl_for_setup1=24,
                    tpl_for_cond=64, tpl_for_load_counter=8,
@@ -752,7 +752,8 @@ def build_native_arm(variant, regions):
                              "runtime_index_set", "runtime_dict_new",
                              "runtime_dict_put", "runtime_has",
                              "runtime_dict_snapshot", "runtime_input",
-                             "runtime_int")}
+                             "runtime_int", "runtime_chr", "runtime_str",
+                             "runtime_substr")}
     len32 = {("runtime_template", "runtime_end"):
              offsets["runtime_end"] - offsets["runtime_template"]}
     translated = arm64_host.translate(

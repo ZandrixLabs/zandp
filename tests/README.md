@@ -45,6 +45,10 @@ expectation in words. The error cases are:
 - `input_prompt_arg.zp` / `input_one_arg.zp` — `input` takes no
   arguments; there is no prompt argument
 - `int_no_args.zp` / `int_two_args.zp` — `int` takes exactly one
+- `chr_no_args.zp` / `chr_two_args.zp`, `str_no_args.zp` /
+  `str_two_args.zp` — `chr` and `str` take exactly one
+- `substr_two_args.zp` / `substr_four_args.zp` — `substr` takes
+  exactly three
 - `error_line_deep.zp` / `error_line_in_function.zp` — the reported line
   number counts comments, blank lines, and function bodies correctly
 
@@ -62,7 +66,10 @@ on a non-dictionary or with a non-text key, `for` over a list
 or an integer, and `int()` of text that is not a number (empty,
 a bare sign, junk after the digits, out of the 64-bit range, and
 `int(input())` at end of input or on a non-numeric line, fed
-through `.stdin` files), and `int()` of a list or a dictionary.
+through `.stdin` files), `int()` of a list or a dictionary,
+`chr()` outside 0-255 or of text, `str()` of a list, and
+`substr()` with a non-text first argument or non-integer start
+or count.
 
 The language programs include dictionary coverage
 (`dict_basics`, `dict_values`, `dict_iteration`,
@@ -70,6 +77,8 @@ The language programs include dictionary coverage
 regression test for printing text and assigning through an index
 inside loops, and `input_dict`, which stores `input()` and
 `int(input())` in a dictionary and iterates its keys.
+`chr_str_substr` covers the three text builtins, clamping
+included, and using their names as ordinary variables.
 
 Run everything with:
 

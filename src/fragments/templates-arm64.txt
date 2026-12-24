@@ -77,6 +77,11 @@ tpl_push_pair:
 e0 1f bf a9                                     ; stp x0,x7,[sp,#-16]! (push pair)
 tpl_pop_rdx_pair:
 e2 0f c1 a8                                     ; ldp x2,x3,[sp],#16 (container pair)
+tpl_substr_args:
+e2 03 00 aa                                     ; mov x2,x0 (count word)
+e3 03 07 aa                                     ; mov x3,x7 (count tag)
+e1 23 c1 a8                                     ; ldp x1,x8,[sp],#16 (start pair)
+e0 1f c1 a8                                     ; ldp x0,x7,[sp],#16 (text pair)
 tpl_tag_int:
 07 00 80 d2                                     ; mov x7,#0 (int tag)
 tpl_tag_text:

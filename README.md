@@ -103,7 +103,8 @@ Plenty. It's an early language and the limits are real:
   dictionary literals with text keys, `d[key]`, `d[key] = v`,
   `has(d, key)`, `for k in d:` over the keys in insertion order,
   `input()` (one line from stdin, no prompt argument, empty text
-  at EOF), and `int()` conversion.
+  at EOF), `int()` conversion, `chr()`, `str()`, and
+  `substr(s, start, count)` with clamping.
   (0.3.0 control flow is done on the development branch: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
