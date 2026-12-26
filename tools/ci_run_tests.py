@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Run the full ZandP test suite against one compiler variant.
+
+This is the cross-platform twin of tests/run_tests.sh, used by CI where
+a POSIX shell and diff are not guaranteed (Windows). The checks are the
+same: language programs compile, exit 0, and print exactly their
+.expected file; error programs fail to compile with exit 1, empty
+stdout, and stderr exactly matching .expected_error; runtime programs
+compile, then exit 1 with stderr exactly matching .expected_error.
+A matching .stdin file is fed to the program when present.
+
+Usage: python3 tools/ci_run_tests.py dist/zandp-<variant>[.exe]
+       python3 tools/ci_run_tests.py --structural dist/zandp-<variant>[.exe] ...
+
+--structural only checks the executable format and machine type of the
+given binaries. It does not run them, and its output says so.
+"""
+
+import os
+import platform
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TESTS = ROOT / "tests"
+
+
+def codesign(path):
+    # Unsigned ARM64 code is killed by macOS before it starts, so the
+    # generated program gets the same ad-hoc signature our installation
+    # docs tell users to apply. This changes no bytes of the program.
+    if platform.system() == "Darwin":
+        subprocess.run(
+            ["codesign", "--force", "--sign", "-", str(path)],
+            check=True, capture_output=True,
+        )
+
+
+def compile_program(compiler, src, exe):
+    result = subprocess.run(
+        [str(compiler)], input=src.read_bytes(), capture_output=True,
+    )
+    exe.write_bytes(result.stdout)
+    return result
+
+
+def run_program(exe, stdin_file):
+    data = stdin_file.read_bytes() if stdin_file.exists() else b""
+    return subprocess.run([str(exe)], input=data, capture_output=True)
+
+
+def run_suite(compiler):
+    compiler = Path(compiler).resolve()
+    if not compiler.exists():
+        print(f"FAIL no compiler at {compiler}")
+        return 1
+    print(f"compiler: {compiler} ({compiler.stat().st_size} bytes)")
+    print(f"host: {platform.system()} {platform.release()} "
+          f"{platform.machine()}, python {platform.python_version()}")
+    suffix = ".exe" if platform.system() == "Windows" else ""
+    counts = {}
+    failures = []
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for category in ("language", "error", "runtime"):
+            passed = 0
+            sources = sorted((TESTS / category).glob("*.zp"))
+            for src in sources:
+                name = src.stem
+                exe = tmp / f"{category}-{name}{suffix}"
+                built = compile_program(compiler, src, exe)
+                ok = False
+                detail = ""
+                if category == "error":
+                    expected = (TESTS / category /
+                                f"{name}.expected_error").read_bytes()
+                    ok = (built.returncode == 1 and not built.stdout
+                          and built.stderr == expected)
+                    detail = f"exit {built.returncode}, stderr {built.stderr!r}"
+                elif built.returncode != 0:
+                    detail = (f"compiler exit {built.returncode}, "
+                              f"stderr {built.stderr!r}")
+                else:
+                    exe.chmod(0o755)
+                    codesign(exe)
+                    ran = run_program(exe, TESTS / category / f"{name}.stdin")
+                    if category == "language":
+                        expected = (TESTS / category /
+                                    f"{name}.expected").read_bytes()
+                        ok = ran.returncode == 0 and ran.stdout == expected
+                        detail = (f"exit {ran.returncode}, "
+                                  f"stdout {ran.stdout!r}, "
+                                  f"stderr {ran.stderr!r}")
+                    else:
+                        expected = (TESTS / category /
+                                    f"{name}.expected_error").read_bytes()
+                        ok = ran.returncode == 1 and ran.stderr == expected
+                        detail = (f"exit {ran.returncode}, "
+                                  f"stderr {ran.stderr!r}")
+                if ok:
+                    passed += 1
+                else:
+                    failures.append(f"{category}/{name}: {detail}")
+                    print(f"FAIL {category}/{name} ({detail})")
+            counts[category] = (passed, len(sources))
+            print(f"{category}: {passed}/{len(sources)}")
+
+    total_pass = sum(p for p, _ in counts.values())
+    total = sum(t for _, t in counts.values())
+    print(f"{total_pass} passed, {total - total_pass} failed, {total} total")
+    return 0 if not failures else 1
+
+
+# variant name -> (format, machine value) as stored in the file header
+STRUCTURAL = {
+    "zandp-linux-x86_64": ("ELF", 62),        # EM_X86_64
+    "zandp-linux-arm64": ("ELF", 183),        # EM_AARCH64
+    "zandp-windows-x86_64.exe": ("PE", 0x8664),
+    "zandp-windows-arm64.exe": ("PE", 0xAA64),
+    "zandp-macos-x86_64": ("Mach-O", 0x01000007),
+    "zandp-macos-arm64": ("Mach-O", 0x0100000C),
+}
+
+
+def machine_of(data):
+    if data[:4] == b"\x7fELF":
+        return "ELF", struct.unpack_from("<H", data, 18)[0]
+    if data[:2] == b"MZ":
+        pe = struct.unpack_from("<I", data, 0x3C)[0]
+        if data[pe:pe + 4] != b"PE\0\0":
+            return "PE?", None
+        return "PE", struct.unpack_from("<H", data, pe + 4)[0]
+    if data[:4] in (b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf"):
+        return "Mach-O", struct.unpack_from("<I", data, 4)[0]
+    return "unknown", None
+
+
+def structural(paths):
+    status = 0
+    for path in paths:
+        path = Path(path)
+        expected = STRUCTURAL.get(path.name)
+        if expected is None or not path.exists():
+            print(f"FAIL {path}: missing or not a known variant name")
+            status = 1
+            continue
+        found = machine_of(path.read_bytes())
+        ok = found == expected
+        print(f"{path.name}: {path.stat().st_size} bytes, format/machine "
+              f"{found[0]}/{found[1]:#x} (expected {expected[0]}/"
+              f"{expected[1]:#x}), structural check only, not run here")
+        if not ok:
+            status = 1
+    return status
+
+
+def main(argv):
+    if len(argv) >= 2 and argv[1] == "--structural":
+        return structural(argv[2:])
+    if len(argv) == 2:
+        return run_suite(argv[1])
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
