@@ -143,6 +143,16 @@ def run_suite(compiler):
                 else:
                     failures.append(f"{category}/{name}: {detail}")
                     print(f"FAIL {category}/{name} ({detail})")
+                    # In GitHub Actions, also emit the first few failures
+                    # as annotations so they are visible on the run page
+                    # without opening the job log.
+                    if (os.environ.get("GITHUB_ACTIONS") == "true"
+                            and len(failures) <= 10):
+                        message = (f"{category}/{name}: {detail}"
+                                   .replace("%", "%25")
+                                   .replace("\r", "%0D")
+                                   .replace("\n", "%0A"))
+                        print(f"::error title=ZandP test failure::{message}")
             counts[category] = (passed, len(sources))
             print(f"{category}: {passed}/{len(sources)}")
 
