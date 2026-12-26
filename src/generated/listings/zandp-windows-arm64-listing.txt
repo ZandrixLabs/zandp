@@ -36,7 +36,7 @@ f0 00 22 00                                     ; optional header 240 bytes, exe
 00 10 00 00 00 02 00 00                         ; SectionAlignment 0x1000, FileAlignment 0x200
 06 00 00 00 00 00 00 00 06 00 00 00             ; OS/image/subsystem versions 6.0
 00 00 00 00                                     ; Win32VersionValue
-00 10 21 01                                     ; SizeOfImage 0x1021000 (section RVA 0x1000 + VirtualSize)
+00 10 02 01                                     ; SizeOfImage 0x1021000 (section RVA 0x1000 + VirtualSize)
 00 04 00 00                                     ; SizeOfHeaders 0x400
 00 00 00 00                                     ; CheckSum (not required for console exe)
 03 00 00 00                                     ; subsystem console, DllCharacteristics 0
@@ -319,12 +319,29 @@ f3 03 1f aa                                      ; mov x19,#0 (xor eax,eax)
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
+win_pad_loop:
 09 02 88 d2                                      ; movz x9,#0x4010,lsl #0 (OUTP)
 29 09 a0 f2                                      ; movk x9,#0x49,lsl #16
 33 01 40 f9                                      ; ldr x19,[x9,#0]
-09 00 80 d2                                      ; movz x9,#0x0,lsl #0 (rax,0x450000)
+09 00 80 d2                                      ; movz x9,#0x0,lsl #0 (rax,output buffer)
 a9 08 a0 f2                                      ; movk x9,#0x45,lsl #16
-73 02 09 eb                                      ; sub x19,x19,x9 (rax,0x450000)
+73 02 09 eb                                      ; sub x19,x19,x9 (rax,output buffer)
+73 22 00 f2                                      ; and x19,x19,#0x1ff (rax,0x1ff)
+@armbc:0:win_pad_done                           ; b.je win_pad_done
+f3 03 1f aa                                      ; mov x19,#0 (xor eax,eax)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit1                                     ; bl emit1
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+@armb:win_pad_loop                               ; b win_pad_loop
+win_pad_done:
+09 02 88 d2                                      ; movz x9,#0x4010,lsl #0 (OUTP)
+29 09 a0 f2                                      ; movk x9,#0x49,lsl #16
+33 01 40 f9                                      ; ldr x19,[x9,#0]
+09 00 80 d2                                      ; movz x9,#0x0,lsl #0 (rax,output buffer)
+a9 08 a0 f2                                      ; movk x9,#0x45,lsl #16
+73 02 09 eb                                      ; sub x19,x19,x9 (rax,output buffer)
 09 00 9e d2                                      ; mov x9,#0xf000 (rax,0xf000)
 7f 02 09 eb                                      ; cmp x19,x9 (rax,0xf000)
 @armbc:2:error                                  ; b.jae error
@@ -6601,7 +6618,7 @@ f0 00 22 00                                     ; optional header 240 bytes, exe
 00 10 00 00 00 02 00 00                         ; SectionAlignment 0x1000, FileAlignment 0x200
 06 00 00 00 00 00 00 00 06 00 00 00             ; OS/image/subsystem versions 6.0
 00 00 00 00                                     ; Win32VersionValue
-00 10 21 01                                     ; SizeOfImage 0x1021000 (section RVA 0x1000 + VirtualSize)
+00 10 02 01                                     ; SizeOfImage 0x1021000 (section RVA 0x1000 + VirtualSize)
 00 04 00 00                                     ; SizeOfHeaders 0x400
 00 00 00 00                                     ; CheckSum (not required for console exe)
 03 00 00 00                                     ; subsystem console, DllCharacteristics 0

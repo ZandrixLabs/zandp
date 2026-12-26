@@ -474,6 +474,27 @@ def assemble_main(regions, host_name, target_name, target):
              "mac_pad_done:",
              "48 a1 10 40 49 00 00 00 00 00 ; mov rax,[OUTP]",
              "48 2d 00 00 45 00 ; sub rax,output buffer (output size)"])
+    if target_name.startswith("windows"):
+        # Pad generated PE to a whole number of 512-byte file-alignment
+        # units: SizeOfRawData is rounded up to that alignment, and the
+        # real Windows loader rejects a file shorter than its raw
+        # section (WinError 193; Wine tolerates it). Padding sits after
+        # the exit code. Address constants use the Linux-base
+        # placeholders and are relocated below like the rest of main.
+        main = replace_block(main,
+            ["48 a1 10 40 49 00 00 00 00 00",
+             "48 2d 00 00 45 00"],
+            ["win_pad_loop:",
+             "48 a1 10 40 49 00 00 00 00 00 ; mov rax,[OUTP]",
+             "48 2d 00 00 45 00 ; sub rax,output buffer (output size)",
+             "48 25 ff 01 00 00 ; and rax,0x1ff (size mod 512)",
+             "74 @rel8:win_pad_done ; je done (already aligned)",
+             "31 c0 ; xor eax,eax (pad byte)",
+             "e8 @rel32:emit1 ; call emit1",
+             "eb @rel8:win_pad_loop ; jmp loop",
+             "win_pad_done:",
+             "48 a1 10 40 49 00 00 00 00 00 ; mov rax,[OUTP]",
+             "48 2d 00 00 45 00 ; sub rax,output buffer (output size)"])
     # Patch size fields.
     main = replace_block(main,
         ["48 ba 00 00 45 00 00 00 00 00", "48 89 42 60",
@@ -672,6 +693,11 @@ def build_variant(host_name, target_name, regions, name=None):
                                 hex_path.read_text()))
     bin_path = DIST / (name + (".exe" if host_name.startswith("windows")
                                else ""))
+    if host_name.startswith("windows"):
+        # SizeOfRawData is rounded up to the 512-byte file alignment;
+        # pad the file to match or the Windows loader rejects it.
+        raw = (len(data) - 0x400 + 0x1FF) & ~0x1FF
+        data = data + bytes(0x400 + raw - len(data))
     bin_path.write_bytes(data)
     bin_path.chmod(0o755)
     return bin_path, len(data)
@@ -804,6 +830,9 @@ def build_native_arm(variant, regions):
     data_bytes = bytes.fromhex(re.sub(r"[^0-9a-fA-F]", "",
                                       hex_path.read_text()))
     bin_path = DIST / (name + (".exe" if os_name == "windows" else ""))
+    if os_name == "windows":
+        raw = (len(data_bytes) - 0x400 + 0x1FF) & ~0x1FF
+        data_bytes = data_bytes + bytes(0x400 + raw - len(data_bytes))
     bin_path.write_bytes(data_bytes)
     bin_path.chmod(0o755)
     return bin_path, len(data_bytes)
