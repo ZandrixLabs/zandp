@@ -1,0 +1,6 @@
+# ZandP source, test expectations and compiler fragments are LF files.
+# The compiler treats a carriage return in source as an error, and the
+# test runner compares program output byte for byte, so a CRLF checkout
+# (the Windows Git default) breaks both. Keep every text file LF on
+# every platform.
+* text=auto eol=lf

@@ -27,7 +27,7 @@ f0 00 22 00                                     ; optional header 240 bytes, exe
 00 10 00 00 00 02 00 00                         ; SectionAlignment 0x1000, FileAlignment 0x200
 06 00 00 00 00 00 00 00 06 00 00 00             ; OS/image/subsystem versions 6.0
 00 00 00 00                                     ; Win32VersionValue
-00 10 21 01                                     ; SizeOfImage 0x1021000 (section RVA 0x1000 + VirtualSize)
+00 10 02 01                                     ; SizeOfImage 0x1021000 (section RVA 0x1000 + VirtualSize)
 00 04 00 00                                     ; SizeOfHeaders 0x400
 00 00 00 00                                     ; CheckSum (not required for console exe)
 03 00 00 00                                     ; subsystem console, DllCharacteristics 0

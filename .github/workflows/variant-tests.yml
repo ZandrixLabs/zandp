@@ -1,0 +1,83 @@
+name: Variant tests
+
+# Builds the six native compiler variants from source and runs the full
+# test suite (language + error + runtime) on each variant that has a
+# real runner here: Linux x86-64, Linux ARM64, Windows x86-64, and
+# macOS ARM64.
+#
+# macOS x86-64 and Windows ARM64 have no runner in this workflow, so
+# they get a structural check only (file format and machine type).
+# That check does not run them, and we do not claim those two variants
+# are verified until somebody runs them on the real system.
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  variant:
+    name: ${{ matrix.variant }} (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: linux-x86_64
+            runner: ubuntu-24.04
+            compiler: dist/zandp-linux-x86_64
+          - variant: linux-arm64
+            runner: ubuntu-24.04-arm
+            compiler: dist/zandp-linux-arm64
+          - variant: windows-x86_64
+            runner: windows-2022
+            compiler: dist/zandp-windows-x86_64.exe
+          - variant: macos-arm64
+            runner: macos-14
+            compiler: dist/zandp-macos-arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build variants from source
+        run: |
+          python tools/resolve_labels.py
+          python tools/make_variants.py
+      - name: Show environment
+        shell: bash
+        run: |
+          uname -a || ver
+          python --version
+          ls -l dist
+      # Unsigned ARM64 code is killed by macOS before it starts. The
+      # compiler gets the ad-hoc signature our installation docs tell
+      # users to apply; the test runner does the same for each program
+      # the compiler generates.
+      - name: Ad-hoc sign compiler (macOS)
+        if: runner.os == 'macOS'
+        run: codesign --force --sign - ${{ matrix.compiler }}
+      - name: Run full test suite
+        run: python tools/ci_run_tests.py ${{ matrix.compiler }}
+
+  structural:
+    name: structural only, not run (macos-x86_64, windows-arm64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build variants from source
+        run: |
+          python tools/resolve_labels.py
+          python tools/make_variants.py
+      - name: Structural check only, these two are not run here
+        run: >-
+          python tools/ci_run_tests.py --structural
+          dist/zandp-macos-x86_64 dist/zandp-windows-arm64.exe
