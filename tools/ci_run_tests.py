@@ -27,29 +27,56 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TESTS = ROOT / "tests"
 
+# No single compile or program run should take anywhere near this long.
+# Without a timeout, one hanging program hangs the whole CI job and the
+# per-category counts never print.
+TIMEOUT_SECONDS = 30
+
 
 def codesign(path):
     # Unsigned ARM64 code is killed by macOS before it starts, so the
     # generated program gets the same ad-hoc signature our installation
     # docs tell users to apply. This changes no bytes of the program.
-    if platform.system() == "Darwin":
-        subprocess.run(
+    # Returns None on success (or when not needed), else a failure
+    # detail; a codesign failure fails that one test, not the suite.
+    if platform.system() != "Darwin":
+        return None
+    try:
+        result = subprocess.run(
             ["codesign", "--force", "--sign", "-", str(path)],
-            check=True, capture_output=True,
+            capture_output=True, timeout=TIMEOUT_SECONDS,
         )
+    except subprocess.TimeoutExpired:
+        return f"codesign timed out after {TIMEOUT_SECONDS}s"
+    except OSError as exc:
+        return f"codesign could not run: {exc}"
+    if result.returncode != 0:
+        return (f"codesign exit {result.returncode}, "
+                f"stderr {result.stderr!r}")
+    return None
 
 
 def compile_program(compiler, src, exe):
-    result = subprocess.run(
-        [str(compiler)], input=src.read_bytes(), capture_output=True,
-    )
+    try:
+        result = subprocess.run(
+            [str(compiler)], input=src.read_bytes(), capture_output=True,
+            timeout=TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return None
     exe.write_bytes(result.stdout)
     return result
 
 
 def run_program(exe, stdin_file):
     data = stdin_file.read_bytes() if stdin_file.exists() else b""
-    return subprocess.run([str(exe)], input=data, capture_output=True)
+    try:
+        return subprocess.run(
+            [str(exe)], input=data, capture_output=True,
+            timeout=TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return None
 
 
 def run_suite(compiler):
@@ -75,7 +102,10 @@ def run_suite(compiler):
                 built = compile_program(compiler, src, exe)
                 ok = False
                 detail = ""
-                if category == "error":
+                if built is None:
+                    detail = (f"compiler timed out after "
+                              f"{TIMEOUT_SECONDS}s")
+                elif category == "error":
                     expected = (TESTS / category /
                                 f"{name}.expected_error").read_bytes()
                     ok = (built.returncode == 1 and not built.stdout
@@ -86,21 +116,28 @@ def run_suite(compiler):
                               f"stderr {built.stderr!r}")
                 else:
                     exe.chmod(0o755)
-                    codesign(exe)
-                    ran = run_program(exe, TESTS / category / f"{name}.stdin")
-                    if category == "language":
-                        expected = (TESTS / category /
-                                    f"{name}.expected").read_bytes()
-                        ok = ran.returncode == 0 and ran.stdout == expected
-                        detail = (f"exit {ran.returncode}, "
-                                  f"stdout {ran.stdout!r}, "
-                                  f"stderr {ran.stderr!r}")
+                    sign_error = codesign(exe)
+                    if sign_error is not None:
+                        detail = sign_error
                     else:
-                        expected = (TESTS / category /
-                                    f"{name}.expected_error").read_bytes()
-                        ok = ran.returncode == 1 and ran.stderr == expected
-                        detail = (f"exit {ran.returncode}, "
-                                  f"stderr {ran.stderr!r}")
+                        ran = run_program(
+                            exe, TESTS / category / f"{name}.stdin")
+                        if ran is None:
+                            detail = (f"program timed out after "
+                                      f"{TIMEOUT_SECONDS}s")
+                        elif category == "language":
+                            expected = (TESTS / category /
+                                        f"{name}.expected").read_bytes()
+                            ok = ran.returncode == 0 and ran.stdout == expected
+                            detail = (f"exit {ran.returncode}, "
+                                      f"stdout {ran.stdout!r}, "
+                                      f"stderr {ran.stderr!r}")
+                        else:
+                            expected = (TESTS / category /
+                                        f"{name}.expected_error").read_bytes()
+                            ok = ran.returncode == 1 and ran.stderr == expected
+                            detail = (f"exit {ran.returncode}, "
+                                      f"stderr {ran.stderr!r}")
                 if ok:
                     passed += 1
                 else:
@@ -127,15 +164,20 @@ STRUCTURAL = {
 
 
 def machine_of(data):
-    if data[:4] == b"\x7fELF":
-        return "ELF", struct.unpack_from("<H", data, 18)[0]
-    if data[:2] == b"MZ":
-        pe = struct.unpack_from("<I", data, 0x3C)[0]
-        if data[pe:pe + 4] != b"PE\0\0":
-            return "PE?", None
-        return "PE", struct.unpack_from("<H", data, pe + 4)[0]
-    if data[:4] in (b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf"):
-        return "Mach-O", struct.unpack_from("<I", data, 4)[0]
+    # A truncated or malformed binary is a structural failure to report,
+    # not a crash: every header read is bounds-checked by struct.error.
+    try:
+        if data[:4] == b"\x7fELF":
+            return "ELF", struct.unpack_from("<H", data, 18)[0]
+        if data[:2] == b"MZ":
+            pe = struct.unpack_from("<I", data, 0x3C)[0]
+            if data[pe:pe + 4] != b"PE\0\0":
+                return "PE?", None
+            return "PE", struct.unpack_from("<H", data, pe + 4)[0]
+        if data[:4] in (b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf"):
+            return "Mach-O", struct.unpack_from("<I", data, 4)[0]
+    except struct.error:
+        return "truncated", None
     return "unknown", None
 
 
@@ -150,8 +192,10 @@ def structural(paths):
             continue
         found = machine_of(path.read_bytes())
         ok = found == expected
+        found_machine = (f"{found[1]:#x}" if found[1] is not None
+                         else "none (malformed or unknown binary)")
         print(f"{path.name}: {path.stat().st_size} bytes, format/machine "
-              f"{found[0]}/{found[1]:#x} (expected {expected[0]}/"
+              f"{found[0]}/{found_machine} (expected {expected[0]}/"
               f"{expected[1]:#x}), structural check only, not run here")
         if not ok:
             status = 1
