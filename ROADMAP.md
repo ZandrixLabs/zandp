@@ -17,7 +17,9 @@ compiler variants — Linux, Windows, and macOS on x86-64 and ARM64,
 named `zandp-<os>-<arch>`. On the development branch, unreleased,
 are all five 0.4.0 increments: text values, integer lists,
 dictionaries, `input()` with `int()` conversion, and
-`chr()`/`str()`/`substr()`. Next is 0.5.0, files. The language
+`chr()`/`str()`/`substr()`. Next is 0.5.0, files, and its first
+increment, `exit(code)`, is done on the development branch and
+unreleased. The language
 itself is still small: integers, text, lists, dictionaries,
 variables, if/else, while, functions with recursion.
 
@@ -45,8 +47,14 @@ Only what writing the compiler in ZandP needs, in order:
   fifth increment, with ARM64 and Windows not run for it and
   macOS x86-64/ARM64 and Windows ARM64 structural/unverified
   only.
-- 0.5.0, files (next): `read_file`, `write_file`, `write_bytes`, command-line
-  `args`, `exit(code)`. That completes the toolkit a compiler needs.
+- 0.5.0, files (in progress on the development branch,
+  unreleased): `exit(code)` is done (first increment; ends the
+  program at once with a code from 0 to 255, never returns; 160
+  tests, 160/160 on Linux x86-64 native, ARM64 and Windows not
+  run for it, macOS x86-64/ARM64 and Windows ARM64
+  structural/unverified only). Still to come: `read_file`,
+  `write_file`, `write_bytes`, `file_exists`, command-line
+  `args`. That completes the toolkit a compiler needs.
 - 0.6.0, stage-1: the compiler rewritten in ZandP, compiled by
   stage-0, verified against the full test suite, then compiled by
   itself. That bootstrap check is self-hosting proven.

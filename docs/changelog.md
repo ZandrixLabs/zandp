@@ -187,6 +187,27 @@ written (no qemu or Wine there), so they are structural checks
 only until the next full variant run. That closes the 0.4.0
 increments; files are 0.5.0.
 
+First 0.5.0 increment, also unreleased: `exit(code)`. It ends the
+program right there with the given code, 0 to 255, and never
+returns, so it works as a statement or inside an expression.
+Anything that isn't an integer is the usual type error; a code
+outside 0-255 stops the program with
+`zandp: runtime error: exit code out of range`. Both errors exit
+with code 1, and the wrong number of arguments is a compile
+error, like the other builtins. Output printed before the call is
+already out — print writes straight to stdout, there is no buffer
+to flush. The test harness learned an optional `.expected_exit`
+file for language programs that end with a non-zero code on
+purpose.
+
+Core compiler is 12,817 bytes. Test suite is 160 programs (66
+language, 50 compile-error, 44 runtime-error): 160/160 on Linux
+x86-64 native. The other five variants build; ARM64 and Windows
+were not run for this increment in the environment where it was
+written (no qemu or Wine there), so they are structural checks
+only until the next full variant run. The rest of 0.5.0 — file
+reading and writing, `file_exists`, `args` — is still to come.
+
 ## 0.2.0
 
 More operating systems. Hosts: Linux, Windows, macOS on x86-64.

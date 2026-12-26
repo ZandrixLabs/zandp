@@ -1456,6 +1456,11 @@ b9 06 00 00 00                                  ; mov ecx,6
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:parse_builtin_substr              ; jne maybe substr(
+48 be @addr64:kw_exit                           ; mov rsi,kw_exit
+b9 04 00 00 00                                  ; mov ecx,4
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_exit                 ; jne maybe exit(
 48 be @addr64:kw_input                          ; mov rsi,kw_input
 b9 05 00 00 00                                  ; mov ecx,5
 e8 @rel32:name_eq                               ; call name_eq
@@ -1551,6 +1556,9 @@ e9 @rel32:parse_builtin_common                  ; jmp common
 parse_builtin_substr:
 48 b8 @genaddr64:runtime_substr                 ; mov rax,runtime_substr in generated
 e9 @rel32:parse_builtin_three                   ; jmp common (three arguments)
+parse_builtin_exit:
+48 b8 @genaddr64:runtime_exit                   ; mov rax,runtime_exit in generated
+e9 @rel32:parse_builtin_common                  ; jmp common
 parse_builtin_input:
 48 b8 @genaddr64:runtime_input                  ; mov rax,runtime_input in generated
 50                                              ; push rax (runtime address)
@@ -2028,6 +2036,11 @@ b9 06 00 00 00                                  ; mov ecx,6
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement substr(
+48 be @addr64:kw_exit                           ; mov rsi,kw_exit
+b9 04 00 00 00                                  ; mov ecx,4
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement exit(
 48 be @addr64:kw_input                          ; mov rsi,kw_input
 b9 05 00 00 00                                  ; mov ecx,5
 e8 @rel32:name_eq                               ; call name_eq
@@ -2652,6 +2665,8 @@ kw_str:
 73 74 72                                        ; "str"
 kw_substr:
 73 75 62 73 74 72                               ; "substr"
+kw_exit:
+65 78 69 74                                     ; "exit"
 msg_error:
 7a 61 6e 64 70 3a 20 65 72 72 6f 72 3a 20 6c 69 ; "zandp: error: li"
 6e 65 20                                        ; "ne "
@@ -3132,6 +3147,21 @@ c6 07 00                                        ; mov byte [rdi],0
 5b                                              ; pop rbx
 41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
 c3                                              ; ret
+; exit(code): end the program now with code 0-255. Never returns.
+; print writes straight to stdout, so earlier output is already out.
+runtime_exit:
+49 83 fc 00                                     ; cmp r12,0 (int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 3d ff 00 00 00                               ; cmp rax,255
+77 @rel8:rt_exit_value                          ; ja exit-code error (negative too)
+48 89 c1                                        ; mov rcx,rax (exit code)
+48 83 e4 f0                                     ; and rsp,-16
+48 83 ec 20                                     ; sub rsp,32 (shadow space)
+48 b8 68 10 40 00 00 00 00 00                   ; mov rax,0x401068 (IAT ExitProcess)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+rt_exit_value:
+e9 @rel32:runtime_exit_error                    ; jmp exit-code error
 runtime_index:
 49 83 fc 03                                     ; cmp r12,3 (dict?)
 0f 84 @rel32:rt_index_dict                      ; je dict
@@ -3708,6 +3738,10 @@ rt_int_pos:
 45 31 e4                                        ; xor r12d,r12d (int tag)
 rt_int_ret:
 c3                                              ; ret
+runtime_exit_error:
+48 8d 35 @rel32:rt_exit_msg                     ; lea rsi,[rip+msg]
+ba 2d 00 00 00                                  ; mov edx,45
+e9 @rel32:rt_error_write                        ; jmp error write
 runtime_value_error:
 48 8d 35 @rel32:rt_value_msg                    ; lea rsi,[rip+msg]
 ba 26 00 00 00                                  ; mov edx,38
@@ -3747,6 +3781,10 @@ rt_value_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
 72 72 6f 72 3a 20 69 6e 76 61 6c 69 64 20 69 6e  ; 'rror: invalid in'
 74 65 67 65 72 0a                               ; 'teger\n'
+rt_exit_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; 'zandp: runtime e'
+72 72 6f 72 3a 20 65 78 69 74 20 63 6f 64 65 20 ; 'rror: exit code '
+6f 75 74 20 6f 66 20 72 61 6e 67 65 0a          ; 'out of range\n'
 runtime_end:
 gen_header_template:
 ; ---- header: Windows PE32+ (1536 bytes, code at file offset 0x600, RVA 0x1200) ----

@@ -72,7 +72,7 @@ print(double(21))
 ```
 
 More programs in `examples/`. Tests in `tests/` — `tests/run_tests.sh`,
-153 of them, all passing on Linux x86-64 on the development branch
+160 of them, all passing on Linux x86-64 on the development branch
 (see the variant notes below for what hasn't run where). Full docs at
 https://ZandrixLabs.github.io/zandp/ (same MkDocs setup as llmforge),
 source in `docs/`.
@@ -105,7 +105,10 @@ Plenty. It's an early language and the limits are real:
   `has(d, key)`, `for k in d:` over the keys in insertion order,
   `input()` (one line from stdin, no prompt argument, empty text
   at EOF), `int()` conversion, `chr()`, `str()`, and
-  `substr(s, start, count)` with clamping.
+  `substr(s, start, count)` with clamping. `exit(code)` is the
+  first 0.5.0 increment, also on the development branch and
+  unreleased: it ends the program at once with a code from 0 to
+  255 and never returns.
   (0.3.0, the latest release, added the control flow: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
@@ -128,8 +131,10 @@ systems without changing the syntax. 0.3.0 is the latest release:
 control flow and the six native variants. All five 0.4.0 increments
 are done on the development branch and unreleased — text values,
 integer lists, dictionaries, `input()` with `int()` conversion, and
-`chr()`/`str()`/`substr()`. Next up is 0.5.0, file read/write —
-enough to write the compiler in ZandP itself and self-host.
+`chr()`/`str()`/`substr()`. 0.5.0 is next, and its first
+increment, `exit(code)`, is done on the development branch and
+unreleased. File read/write follows — enough to write the
+compiler in ZandP itself and self-host.
 
 ## Operating systems
 
@@ -138,20 +143,22 @@ Six native variants, named `zandp-<os>-<arch>` (`.exe` on Windows):
 `zandp-macos-x86_64`, `zandp-linux-arm64`, `zandp-windows-arm64.exe`,
 `zandp-macos-arm64`. Pick the one matching your computer. Each runs
 there and builds programs for that same system. On the development
-branch they are 12,085 to 25,442 bytes. Same language everywhere; only
+branch they are 12,978 to 26,730 bytes. Same language everywhere; only
 the executable format and generated runtime change (ELF, PE with a
 kernel32 import table, or Mach-O). 0.3.0 is the latest release;
 the six-variant layout ships in 0.3.0.
 
-The latest increment on the development branch is
-`chr()`/`str()`/`substr()`, the fifth of the 0.4.0 increments
-(unreleased). The suite is 153 tests now (64 language, 48
-compile-error, 41 runtime-error), and for this increment we've run
-153/153 on Linux x86-64 native. ARM64 and Windows were not run for
-it — no qemu or Wine in that environment — so those variants are
-structural checks only until the next full variant run, and macOS
-x86-64/ARM64 and Windows ARM64 stay structural/unverified as
-before.
+The latest increment on the development branch is `exit(code)`,
+the first of the 0.5.0 increments (unreleased; 0.4.0 is still
+unreleased too, and 0.3.0 is the latest release). The suite is
+160 tests now (66 language, 50 compile-error, 44 runtime-error),
+and for this increment we've run 160/160 on Linux x86-64 native.
+ARM64 and Windows were not run for it — no qemu or Wine in that
+environment — so those variants are structural checks only until
+the next full variant run, and macOS x86-64/ARM64 and Windows
+ARM64 stay structural/unverified as before. The increment before
+it, `chr()`/`str()`/`substr()` (153 tests), was run the same way:
+153/153 on Linux x86-64 native, the rest structural.
 
 The increment before it, `input()`/`int()` on top of dictionaries
 (139 tests: 63 language, 42 compile-error, 34 runtime-error), did

@@ -3,7 +3,9 @@
 Each `.zp` file in this directory is a test program, and the matching
 `.expected` file holds its exact expected standard output. A test passes
 when the program compiles, runs with exit code 0, and prints exactly what
-the `.expected` file contains. A matching `.stdin` file, when present,
+the `.expected` file contains. A language program that ends with a
+non-zero code on purpose (an `exit()` test) records that code as a
+number in a matching `.expected_exit` file instead. A matching `.stdin` file, when present,
 is fed to the program when it runs; without one the program reads from
 `/dev/null`, so `input()` sees end of input.
 
@@ -49,6 +51,7 @@ expectation in words. The error cases are:
   `str_two_args.zp` — `chr` and `str` take exactly one
 - `substr_two_args.zp` / `substr_four_args.zp` — `substr` takes
   exactly three
+- `exit_no_args.zp` / `exit_two_args.zp` — `exit` takes exactly one
 - `error_line_deep.zp` / `error_line_in_function.zp` — the reported line
   number counts comments, blank lines, and function bodies correctly
 
@@ -67,9 +70,9 @@ or an integer, and `int()` of text that is not a number (empty,
 a bare sign, junk after the digits, out of the 64-bit range, and
 `int(input())` at end of input or on a non-numeric line, fed
 through `.stdin` files), `int()` of a list or a dictionary,
-`chr()` outside 0-255 or of text, `str()` of a list, and
+`chr()` outside 0-255 or of text, `str()` of a list,
 `substr()` with a non-text first argument or non-integer start
-or count.
+or count, and `exit()` of text or with a code outside 0-255.
 
 The language programs include dictionary coverage
 (`dict_basics`, `dict_values`, `dict_iteration`,
@@ -79,6 +82,9 @@ inside loops, and `input_dict`, which stores `input()` and
 `int(input())` in a dictionary and iterates its keys.
 `chr_str_substr` covers the three text builtins, clamping
 included, and using their names as ordinary variables.
+`exit_zero` and `exit_code` cover `exit()`: output before the
+call, nothing after it, and the exit code itself (3, recorded in
+`exit_code.expected_exit`, reached through an expression).
 
 Run everything with:
 
