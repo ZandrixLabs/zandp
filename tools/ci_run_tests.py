@@ -64,6 +64,14 @@ def compile_program(compiler, src, exe):
         )
     except subprocess.TimeoutExpired:
         return None
+    except OSError as exc:
+        # e.g. Windows refusing to start the compiler at all. Report it
+        # as this test's failure instead of crashing the whole suite.
+        class Failed:
+            returncode = -1
+            stdout = b""
+            stderr = f"compiler could not run: {exc}".encode()
+        return Failed()
     exe.write_bytes(result.stdout)
     return result
 
@@ -77,6 +85,14 @@ def run_program(exe, stdin_file):
         )
     except subprocess.TimeoutExpired:
         return None
+    except OSError as exc:
+        # e.g. Windows WinError 193 when the generated program is not a
+        # valid executable. One bad program fails one test, not the run.
+        class Failed:
+            returncode = -1
+            stdout = b""
+            stderr = f"program could not run: {exc}".encode()
+        return Failed()
 
 
 def run_suite(compiler):
@@ -159,6 +175,10 @@ def run_suite(compiler):
     total_pass = sum(p for p, _ in counts.values())
     total = sum(t for _, t in counts.values())
     print(f"{total_pass} passed, {total - total_pass} failed, {total} total")
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        level = "notice" if not failures else "error"
+        print(f"::{level} title=ZandP variant result::"
+              f"{total_pass}/{total} passed on {compiler.name}")
     return 0 if not failures else 1
 
 
