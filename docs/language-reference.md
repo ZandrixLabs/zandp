@@ -147,8 +147,9 @@ same as lists, and a dictionary compared with another kind is
 never equal. `print(d)`, `d + d`, and ordering dictionaries with
 `<` are runtime type errors.
 
-`len`, `ord`, `append`, `pop`, `has`, `int`, and `input` are
-builtin names when followed by `(`. Without the parenthesis
+`len`, `ord`, `append`, `pop`, `has`, `int`, `input`, `chr`,
+`str`, `substr`, and `exit` are builtin names when followed by
+`(`. Without the parenthesis
 they're ordinary variables, so `append = 5` works; a function
 with one of those names can't be called, the builtin wins.
 
@@ -196,6 +197,31 @@ separate boolean type, so `print(True)` prints `1`, `True + True`
 is 2, and they combine with comparisons and `and`/`or`/`not` like
 any other integer. Both words are reserved; `Truex` and lowercase
 `true` are ordinary names. (New in 0.3.0.)
+
+## Ending a program
+
+On the development branch (first 0.5.0 increment, unreleased),
+`exit(code)` ends the program right there with the given exit
+code. The code is an integer from 0 to 255. `exit` never returns,
+so it works as a statement or inside an expression, and nothing
+after it runs:
+
+```zandp
+print("before")
+exit(3)
+print("after")   # never printed; the program exits with code 3
+```
+
+Output printed before the call is already out — print writes
+straight to stdout, there is no buffer to flush. A code that
+isn't an integer is a runtime type error, and a code outside
+0-255 stops the program with
+`zandp: runtime error: exit code out of range`; both errors exit
+with code 1. The wrong number of arguments, `exit()` or
+`exit(1, 2)`, is a compile error like the other builtins. There
+is no separate boolean type, so `exit(True)` exits with code 1,
+same as `exit(1)`. Reaching the end of the program without
+calling `exit` still exits with code 0.
 
 ## Variables
 

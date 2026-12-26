@@ -334,6 +334,15 @@ f3 13 40 f9                                      ; ldr x19,[sp,#32]
 fe 17 40 f9                                      ; ldr x30,[sp,#40]
 ff c3 00 91                                      ; add sp,sp,#48
 c0 03 5f d6                                      ; ret
+; exit(code): end the program now with code 0-255. Never returns.
+; print writes straight to stdout, so earlier output is already out.
+runtime_exit:
+ff 00 00 f1                                      ; cmp x7,#0 (int?)
+@armbc:1:runtime_type_error                      ; b.ne type error
+1f fc 03 f1                                      ; cmp x0,#255
+@armbc:8:runtime_exit_error                      ; b.hi exit-code error (negative too)
+30 00 80 d2                                      ; mov x16,#1 (exit)
+01 10 00 d4                                      ; svc #0x80
 runtime_index:
 ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
 @armbc:0:rt_index_dict                          ; b.eq dict
@@ -996,4 +1005,13 @@ rt_value_msg:
 72 72 6f 72 3a 20 69 6e 76 61 6c 69 64 20 69 6e  ; 'rror: invalid in'
 74 65 67 65 72 0a                               ; 'teger\n'
 00 00                                           ; pad: compiled code must start 4-aligned
+runtime_exit_error:
+@armadr:1:rt_exit_msg                           ; adr x1,rt_exit_msg
+a2 05 80 d2                                     ; mov x2,#45
+@armb:rt_error_write                            ; b error write
+rt_exit_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; 'zandp: runtime e'
+72 72 6f 72 3a 20 65 78 69 74 20 63 6f 64 65 20 ; 'rror: exit code '
+6f 75 74 20 6f 66 20 72 61 6e 67 65 0a          ; 'out of range\n'
+00 00 00                                        ; pad: compiled code must start 4-aligned
 runtime_end:
