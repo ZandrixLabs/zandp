@@ -56,9 +56,8 @@ printing odd/even for 1 to 10 and then `42`.
 
 ## Reading input
 
-`input.zp` reads a name and a number (development branch, next
-monthly release). `input()` takes no prompt argument, so the
-program prints its own prompts; at end of input it returns empty
+`input.zp` reads a name and a number (0.4.0). `input()` takes no
+prompt argument, so the program prints its own prompts; at end of input it returns empty
 text, and `int()` of that is a runtime error rather than a made-up
 number:
 
@@ -94,8 +93,7 @@ def grade(score):
 ## For loops, break, and continue
 
 `for_range.zp` sums 1 to 100 with `for` and `+=`, skips odd numbers
-with `continue`, and stops a search with `break` (development
-branch, next monthly release).
+with `continue`, and stops a search with `break` (0.4.0).
 
 ## Dictionaries
 

@@ -12,12 +12,11 @@ is self-hosting: the ZandP compiler written in ZandP itself.
 
 ## Where we are
 
-0.3.0 is the latest release: control flow and the six native
-compiler variants — Linux, Windows, and macOS on x86-64 and ARM64,
-named `zandp-<os>-<arch>`. On the development branch, unreleased,
-are all five 0.4.0 increments: text values, integer lists,
+0.4.0 is the latest release: text values, integer lists,
 dictionaries, `input()` with `int()` conversion, and
-`chr()`/`str()`/`substr()`. Next is 0.5.0, files. The language
+`chr()`/`str()`/`substr()`, on the six native compiler variants —
+Linux, Windows, and macOS on x86-64 and ARM64, named
+`zandp-<os>-<arch>`. Next is 0.5.0 (unreleased), files. The language
 itself is still small: integers, text, lists, dictionaries,
 variables, if/else, while, functions with recursion.
 
@@ -28,7 +27,7 @@ Only what writing the compiler in ZandP needs, in order:
 - 0.3.0, control flow: `else if` (parentheses around conditions
   optional), `and`/`or`/`not`, `True`/`False`, `break`/`continue`,
   `for i in range(...)`, augmented assignment, line numbers in errors.
-  Done and released in 0.3.0, the latest release.
+  Done and released in 0.3.0.
 - 0.4.0, data: text variables (first increment done on the
   development branch: literals as values, `len()`, concatenation,
   indexing, `ord()`, comparisons), integer lists (second increment
@@ -40,12 +39,9 @@ Only what writing the compiler in ZandP needs, in order:
   text at EOF, strict parsing with a clean runtime error), and
   `chr()`/`str()`/`substr()` (fifth increment done: one-byte text
   from a code, integers to decimal text, clamped slicing). All
-  five increments are done on the development branch and
-  unreleased; 153 tests, 153/153 on Linux x86-64 native for the
-  fifth increment, with ARM64 and Windows not run for it and
-  macOS x86-64/ARM64 and Windows ARM64 structural/unverified
-  only.
-- 0.5.0, files (next): `read_file`, `write_file`, `write_bytes`, command-line
+  five increments are done and released in 0.4.0, the latest
+  release; 153 tests. zandp-macos-arm64 is included but unverified: it has not run on macOS ARM64 hardware or CI (the macos-14 runner was retired before it started). zandp-macos-x86_64 and zandp-windows-arm64.exe are structural checks only, not run. Linux x86-64, Linux ARM64 and Windows x86-64 passed 153/153.
+- 0.5.0, files (next, unreleased): `read_file`, `write_file`, `write_bytes`, command-line
   `args`, `exit(code)`. That completes the toolkit a compiler needs.
 - 0.6.0, stage-1: the compiler rewritten in ZandP, compiled by
   stage-0, verified against the full test suite, then compiled by
