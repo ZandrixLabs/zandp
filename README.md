@@ -3,7 +3,12 @@
 A small programming language with Python-like syntax, built from scratch.
 No Python underneath. No C, no assembler either — the first compiler was
 written by hand in x86-64 machine code, byte by byte, and it's 4,886
-bytes. We're at 0.3.0 now. Still small. It works, though.
+bytes. Latest release is 0.3.0. Still small. It works, though.
+
+If you write Python and want a program that runs as a standalone
+native executable — no interpreter to install, no runtime to ship
+— that is the gap ZandP is aimed at. It is not there for large
+programs yet, and the limits below are real.
 
 The compiler reads source on standard input and writes a standalone
 executable on standard output. 0.2.0 took it to Windows and macOS.
@@ -191,3 +196,11 @@ ZandP and Zandrix. ZandP isn't affiliated with or endorsed by the
 Python Software Foundation.
 
 Copyright (c) 2026 Zandrix.
+
+## Contributing
+
+Issues and pull requests are welcome. A small `.zp` program that
+shows the bug helps more than a long description. We read the
+whole diff and run the suite before merging into `dev`; `main`
+is exactly the released version. Docs live at
+https://zandrixlabs.github.io/zandp/ and ship with each release.
