@@ -1,0 +1,5 @@
+input = 5
+int = 3
+print(input)
+print(int)
+print(input + int)

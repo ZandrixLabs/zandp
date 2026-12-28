@@ -54,6 +54,22 @@ while i < 15:
 `count.zp` is the README program: loop, condition, and a function,
 printing odd/even for 1 to 10 and then `42`.
 
+## Reading input
+
+`input.zp` reads a name and a number (0.4.0). `input()` takes no
+prompt argument, so the program prints its own prompts; at end of input it returns empty
+text, and `int()` of that is a runtime error rather than a made-up
+number:
+
+```zandp
+print("name?")
+name = input()
+print("number?")
+n = int(input())
+print("hello " + name)
+print(n * 2)
+```
+
 ## Grades with else if
 
 `grades.zp` chains conditions with `else if`, with an `or` guard
@@ -77,5 +93,20 @@ def grade(score):
 ## For loops, break, and continue
 
 `for_range.zp` sums 1 to 100 with `for` and `+=`, skips odd numbers
-with `continue`, and stops a search with `break` (development
-branch, next monthly release).
+with `continue`, and stops a search with `break` (0.4.0).
+
+## Dictionaries
+
+`dicts.zp` builds a dictionary of scores, updates and adds entries,
+then walks the keys in insertion order with `for k in scores:`
+(development branch, next monthly release):
+
+```
+scores = {"ada": 95, "grace": 88, "alan": 72}
+scores["grace"] = 91
+scores["edsger"] = 85
+
+for name in scores:
+    print(name)
+    print(scores[name])
+```

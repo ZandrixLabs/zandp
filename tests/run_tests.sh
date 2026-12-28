@@ -3,7 +3,11 @@
 # Usage: run_tests.sh [compiler]   (default: ../dist/zandp-linux-x86_64)
 #
 # Each tests/language/*.zp must compile, exit 0, and print exactly its .expected
-# file. Each tests/error/*.zp must fail to compile with exit code 1,
+# file. Each tests/runtime/*.zp must compile, then exit 1 when run
+# with stderr exactly matching its .expected_error file. A matching
+# .stdin file, when present, is fed to the program; otherwise the
+# program reads from /dev/null, so input() sees EOF. Each
+# tests/error/*.zp must fail to compile with exit code 1,
 # nothing on stdout, and stderr exactly matching its .expected_error
 # file, line number included.
 
@@ -31,7 +35,9 @@ for src in "$script_dir"/language/*.zp; do
         continue
     fi
     chmod +x "$exe"
-    if ! "$exe" > "$out" 2> "$err"; then
+    stdin_file="$script_dir/language/$name.stdin"
+    [ -e "$stdin_file" ] || stdin_file=/dev/null
+    if ! "$exe" < "$stdin_file" > "$out" 2> "$err"; then
         echo "FAIL $name (program exited non-zero)"
         cat "$err"
         fail=$((fail + 1))
@@ -71,6 +77,36 @@ for src in "$script_dir"/error/*.zp; do
     else
         echo "FAIL error/$name (stderr differs from $name.expected_error)"
         cat "$tmp/error-$name.diff"
+        fail=$((fail + 1))
+    fi
+done
+
+for src in "$script_dir"/runtime/*.zp; do
+    [ -e "$src" ] || continue
+    name=$(basename "$src" .zp)
+    exe="$tmp/runtime-$name"
+    out="$tmp/runtime-$name.out"
+    err="$tmp/runtime-$name.err"
+    if ! "$compiler" < "$src" > "$exe" 2> "$err"; then
+        echo "FAIL runtime/$name (compiler exited non-zero)"
+        cat "$err"
+        fail=$((fail + 1))
+        continue
+    fi
+    chmod +x "$exe"
+    stdin_file="$script_dir/runtime/$name.stdin"
+    [ -e "$stdin_file" ] || stdin_file=/dev/null
+    "$exe" < "$stdin_file" > "$out" 2> "$err"
+    status=$?
+    if [ "$status" -ne 1 ]; then
+        echo "FAIL runtime/$name (exit code $status, expected 1)"
+        fail=$((fail + 1))
+    elif diff -u "$script_dir/runtime/$name.expected_error" "$err" > "$tmp/runtime-$name.diff"; then
+        echo "PASS runtime/$name"
+        pass=$((pass + 1))
+    else
+        echo "FAIL runtime/$name (stderr differs)"
+        cat "$tmp/runtime-$name.diff"
         fail=$((fail + 1))
     fi
 done

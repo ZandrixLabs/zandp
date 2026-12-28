@@ -1,0 +1,8 @@
+d = {}
+d["name"] = input()
+d["n"] = int(input())
+print(d["name"])
+print(d["n"] + 1)
+print(has(d, "n"))
+for k in d:
+    print(k)

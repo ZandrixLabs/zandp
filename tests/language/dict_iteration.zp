@@ -1,0 +1,32 @@
+d = {"b": 2, "a": 1, "c": 3}
+d["a"] = 10
+for k in d:
+    print(k)
+    print(d[k])
+    d["new"] = 99
+    d["c"] = 30
+print(len(d))
+print(d["new"])
+for k in d:
+    if k == "a":
+        continue
+    if k == "new":
+        break
+    print(k)
+k = "keep"
+for k in {}:
+    print("bad")
+print(k)
+for k in {"x": 1, "y": 2}:
+    print(k)
+def first_key(d):
+    for k in d:
+        return k
+    return "none"
+print(first_key(d))
+print(first_key({}))
+outer = {"o1": 1, "o2": 2}
+inner = {"i1": 3, "i2": 4}
+for a in outer:
+    for b in inner:
+        print(a + b)

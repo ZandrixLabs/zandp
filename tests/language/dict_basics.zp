@@ -1,0 +1,25 @@
+d = {"b": 2, "a": 1}
+print(len(d))
+print(d["b"])
+print(d["a"])
+d["c"] = 3
+d["b"] = 20
+print(len(d))
+print(d["b"])
+print(has(d, "a"))
+print(has(d, "zz"))
+has(d, "a")
+print(len({}))
+print({"x": 7}["x"])
+e = {"k": 1, "k": 2,}
+print(len(e))
+print(e["k"])
+key = "a"
+print(d[key])
+d[key] = 100
+print(d["a"])
+f = {}
+f["n"] = 1 + 2 * 3
+print(f["n"])
+has = 5
+print(has)

@@ -1,0 +1,26 @@
+if {}:
+    print(1)
+else:
+    print(0)
+if {"a": 0}:
+    print(1)
+print(not {})
+print(not {"a": 1})
+print({} or {"a": 1})
+print({"a": 1} and {})
+d = {"a": 1}
+e = d
+print(d == e)
+print(d == {"a": 1})
+print(d != {"a": 1})
+print(d == 1)
+print(d != "a")
+print(1 == d)
+xs = [1]
+ys = xs
+print(xs == ys)
+print(xs == [1])
+print(xs != [1])
+d["self"] = d
+print(d["self"] == d)
+print(len(d))

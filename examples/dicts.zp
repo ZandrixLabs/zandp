@@ -1,0 +1,13 @@
+# A dictionary maps text keys to values. Iteration walks the
+# keys in the order they were first inserted.
+scores = {"ada": 95, "grace": 88, "alan": 72}
+scores["grace"] = 91
+scores["edsger"] = 85
+
+for name in scores:
+    print(name)
+    print(scores[name])
+
+print(len(scores))
+print(has(scores, "ada"))
+print(has(scores, "barbara"))

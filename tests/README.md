@@ -3,7 +3,9 @@
 Each `.zp` file in this directory is a test program, and the matching
 `.expected` file holds its exact expected standard output. A test passes
 when the program compiles, runs with exit code 0, and prints exactly what
-the `.expected` file contains.
+the `.expected` file contains. A matching `.stdin` file, when present,
+is fed to the program when it runs; without one the program reads from
+`/dev/null`, so `input()` sees end of input.
 
 The programs in `error/` are the opposite: each one is invalid, and
 compiling it must fail with exit code 1, nothing on stdout, and
@@ -26,13 +28,57 @@ expectation in words. The error cases are:
 - `break_outside_loop.zp` / `continue_outside_loop.zp` — outside any loop
 - `break_after_loop.zp` — after the loop has ended, still an error
 - `break_as_variable.zp` — `break` is a reserved word
-- `for_missing_in.zp` / `for_not_range.zp` / `for_missing_colon.zp` — malformed `for`
+- `for_missing_in.zp` / `for_missing_colon.zp` — malformed `for`
+- `dict_missing_close.zp` / `dict_missing_colon.zp` /
+  `dict_missing_value.zp` — malformed dictionary literals
+- `dict_for_missing_colon.zp` — dictionary `for` with no colon
+- `has_one_arg.zp` / `has_three_args.zp` — `has` takes exactly
+  two arguments
 - `for_no_args.zp` / `for_too_many_args.zp` — `range` takes 1 to 3 arguments
 - `range_as_variable.zp` — `range` is a reserved word
 - `aug_missing_operand.zp` / `aug_bad_operator.zp` / `aug_chained.zp` — malformed `+=`
 - `aug_true.zp` — augmented assignment to `True`
+- `list_missing_close.zp` — a list literal with no closing `]`
+- `append_one_arg.zp` / `append_three_args.zp` — `append` takes
+  exactly two arguments
+- `pop_two_args.zp` — `pop` takes exactly one
+- `input_prompt_arg.zp` / `input_one_arg.zp` — `input` takes no
+  arguments; there is no prompt argument
+- `int_no_args.zp` / `int_two_args.zp` — `int` takes exactly one
+- `chr_no_args.zp` / `chr_two_args.zp`, `str_no_args.zp` /
+  `str_two_args.zp` — `chr` and `str` take exactly one
+- `substr_two_args.zp` / `substr_four_args.zp` — `substr` takes
+  exactly three
 - `error_line_deep.zp` / `error_line_in_function.zp` — the reported line
   number counts comments, blank lines, and function bodies correctly
+
+The programs in `runtime/` compile fine and then must fail when
+run: exit code 1, stderr exactly matching the matching
+`.expected_error` file. Those cover the text, list, and
+dictionary runtime errors so far — index out of bounds (text and
+list, read and write, negative included), text plus integer,
+`len()` of an integer, popping an empty list, appending text to
+a list or anything to an integer, printing a list or dictionary,
+list plus list, dictionary plus dictionary, ordering lists or
+dictionaries, assigning text into a list, a missing dictionary
+key, non-text dictionary keys (literal, read, and write), `has()`
+on a non-dictionary or with a non-text key, `for` over a list
+or an integer, and `int()` of text that is not a number (empty,
+a bare sign, junk after the digits, out of the 64-bit range, and
+`int(input())` at end of input or on a non-numeric line, fed
+through `.stdin` files), `int()` of a list or a dictionary,
+`chr()` outside 0-255 or of text, `str()` of a list, and
+`substr()` with a non-text first argument or non-integer start
+or count.
+
+The language programs include dictionary coverage
+(`dict_basics`, `dict_values`, `dict_iteration`,
+`dict_truthiness_compare`, `dict_growth`), `for_print_text`, a
+regression test for printing text and assigning through an index
+inside loops, and `input_dict`, which stores `input()` and
+`int(input())` in a dictionary and iterates its keys.
+`chr_str_substr` covers the three text builtins, clamping
+included, and using their names as ordinary variables.
 
 Run everything with:
 

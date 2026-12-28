@@ -1,4 +1,4 @@
-# ZandP language reference (0.3.0)
+# ZandP language reference (0.4.0, latest release; next 0.5.0 unreleased)
 
 What the stage-0 compiler implements in 0.2.0. The language didn't
 change from 0.1.0 — 0.2.0 added operating systems, not syntax. It's a
@@ -39,9 +39,156 @@ print(x)
 
 ## Values
 
-Two kinds. Signed 64-bit integers, which go in variables and
-expressions. And text literals in double quotes, which for now can
-only be printed — you can't store one in a variable yet.
+Four kinds. Signed 64-bit integers, text in double quotes, lists
+of integers, and dictionaries with text keys. In 0.2.0 there are
+only integers and text literals you can print. Text, lists, and
+dictionaries are values like any other in 0.4.0: store
+them in variables, pass them to functions, return them.
+
+```
+s = "hello"
+print(s)
+print(len(s))      # 5
+print(s + " world")
+print(s[1])        # e
+print(s[-1])       # o
+print(ord(s))      # 104
+```
+
+`len(s)` is the byte length. `s + t` concatenates; adding text to
+an integer is a runtime type error. Indexing is 0-based, negative
+indexes count from the end, and an out-of-bounds index stops the
+program with `zandp: runtime error: index out of bounds` and exit
+code 1. Indexing gives a one-character text; `ord(s)` gives the
+first byte as a number. Comparisons on text compare by content,
+byte by byte. Text compared with an integer is never equal;
+ordering text against an integer is a runtime type error. Empty
+text is false in a condition, non-empty is true. There are no
+methods yet.
+
+Three more text builtins on the development branch. `chr(n)` is
+the inverse of `ord`: an integer from 0 to 255 becomes one-byte
+text, and anything outside that range is a runtime index error.
+`str(x)` is the inverse of `int()`: text stays itself, an integer
+becomes its decimal text (`str(0 - 7)` is `"-7"`), and a list or
+dictionary is a type error. `substr(s, start, count)` gives the
+slice of `s` beginning at `start` with at most `count` bytes.
+Start and count clamp to the text instead of erroring, so
+`substr("hello", 3, 99)` is `"lo"` and a start past the end gives
+empty text.
+
+Lists hold integers for now — putting text or another list in one
+is a runtime type error. A literal is `[1, 2, 3]`, `[]` is empty,
+and a trailing comma is allowed. Elements are evaluated left to
+right.
+
+```
+xs = [10, 20, 30]
+print(len(xs))     # 3
+print(xs[0])       # 10
+print(xs[-1])      # 30
+xs[1] = 99
+append(xs, 40)
+print(pop(xs))     # 40
+```
+
+Indexing works the way text indexing does: 0-based, negative from
+the end, out of bounds is the same runtime error. `xs[i] = v`
+assigns through the index; only a named variable can be assigned
+that way, and `xs[i] += v` doesn't work yet. `append(xs, v)` adds
+to the end in place and returns the list, so it works as a
+statement or inside an expression. `pop(xs)` removes and returns
+the last element; popping an empty list is an index error.
+Assignment aliases: `ys = xs` makes both names point at the same
+list, so appending through `ys` or assigning `ys[0]` is visible
+through `xs`, and the same goes for a list passed to a function.
+An empty list is false in a condition, a non-empty one is true,
+even `[0]`.
+
+What lists don't do yet: `print(xs)` is a runtime type error
+(print elements, or `len(xs)`), `xs + ys` doesn't concatenate,
+and ordering two lists with `<` is a type error. Comparing lists
+with `==` compares identity, not contents: `xs == xs` is 1, two
+separate `[1]` literals are not equal. A list compared with an
+integer or text is never equal, same as text against an integer.
+There's no slicing and no iterating over a list directly — `for`
+takes `range(...)` or a dictionary (below), so walk list indexes
+with `while` for now.
+
+Dictionaries map text keys to values of any kind. A literal is
+`{"b": 2, "a": 1}`, `{}` is empty, and a trailing comma is
+allowed. Keys and values are expressions, evaluated left to
+right; a key that isn't text is a runtime type error. Writing the
+same key twice in a literal keeps the last value.
+
+```
+d = {"b": 2, "a": 1}
+print(len(d))      # 2
+print(d["b"])      # 2
+d["c"] = 3
+d["b"] = 20
+print(has(d, "a")) # 1
+print(has(d, "zz")) # 0
+```
+
+`d[key]` reads and `d[key] = v` writes; as with lists, only a
+named variable can be assigned through an index, so
+`d["nested"]["x"] = v` doesn't work — pull the nested value into a
+variable first. Reading a key that isn't there stops the program
+with `zandp: runtime error: missing key` and exit code 1; use
+`has(d, key)` when a key might be absent. Keys compare by
+content, so a key built by concatenation finds the same entry as
+the literal. Assignment aliases like lists: two names, or a
+function parameter, share one dictionary and see each other's
+changes, including when it grows. An empty dictionary is false in
+a condition, a non-empty one is true. `==` compares identity,
+same as lists, and a dictionary compared with another kind is
+never equal. `print(d)`, `d + d`, and ordering dictionaries with
+`<` are runtime type errors.
+
+`len`, `ord`, `append`, `pop`, `has`, `int`, and `input` are
+builtin names when followed by `(`. Without the parenthesis
+they're ordinary variables, so `append = 5` works; a function
+with one of those names can't be called, the builtin wins.
+
+## Input and conversion
+
+In 0.4.0, `input()`
+reads one line from standard input and returns it as text, without
+the newline at the end. It takes no arguments — there is no prompt
+argument, so print a prompt yourself first if you want one, and
+`input("name")` is a compile error. A carriage return before the
+newline is stripped too, so CRLF input reads the same as LF. At
+end of input, `input()` returns empty text instead of stopping
+the program; it keeps returning empty text if you call it again. A
+final line with no newline is returned as-is. Lines can be long —
+the buffer doubles as it fills — and nothing past the newline is
+consumed, so consecutive calls read consecutive lines.
+
+```zandp
+name = input()
+print("hello " + name)
+```
+
+`int(x)` converts a value to an integer. An integer converts to
+itself. Text is parsed strictly: spaces or tabs may surround it,
+then an optional `+` or `-`, then one or more digits, and nothing
+else. So `int("42")` is 42, `int("  -7 ")` is -7, and
+`int("9223372036854775807")` and `int("-9223372036854775808")`
+are the ends of the range. Empty text, a bare sign, junk after the
+digits (`int("12a")`, `int("4 2")`), and values outside the signed
+64-bit range stop the program with
+`zandp: runtime error: invalid integer` and exit code 1. A list
+or a dictionary is a type error, the same as `len(5)`. That makes
+the usual read-a-number pattern:
+
+```zandp
+n = int(input())
+print(n * 2)
+```
+
+At end of input that is `int("")`, so it stops with the
+invalid-integer error rather than inventing a number.
 
 `True` and `False` are integer literals, 1 and 0. There is no
 separate boolean type, so `print(True)` prints `1`, `True + True`
@@ -240,8 +387,29 @@ top level, local inside a function unless a parameter already has
 the name — assigned at the top of every pass. Assigning to it in
 the body does not affect the next pass, and an empty range leaves
 it untouched, which also means it keeps its last value after the
-loop. Only `range(...)` can follow `in` for now; iterating over
-lists comes with lists.
+loop.
+
+`for` also walks a dictionary's keys, in insertion order —
+overwriting a key keeps its original position (development
+branch):
+
+```
+d = {"b": 2, "a": 1}
+d["a"] = 10
+for k in d:        # b, then a
+    print(k)
+    print(d[k])
+```
+
+The keys are snapshotted when the loop starts. Adding keys in the
+body doesn't change which keys get visited, and overwriting a
+value doesn't either, but reading `d[k]` in the body sees the
+current value. `break` and `continue` work, the loop variable
+keeps its last value after the loop, and an empty dictionary
+leaves it untouched. The iterable can be any expression that
+evaluates to a dictionary. Anything else — a list, an integer,
+text — is a runtime type error; iterating over a list directly
+isn't supported yet.
 
 ## Functions
 
@@ -290,7 +458,7 @@ output. Seriously, that one bites people. There is still only one
 message for every error — the line number is the whole diagnosis
 for now.
 
-## Limitations in 0.3.0
+## Limitations in 0.4.0
 
 - Six native variants: Linux, Windows, and
   macOS on x86-64 and ARM64. Android and iOS aren't supported, and
@@ -300,8 +468,8 @@ for now.
   x86-64 under Wine, Windows ARM64 through a qemu PE harness with
   kernel32 stubs, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
-- No floats, lists, dicts, classes, imports, `elif`, or string
-  variables. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
+- No floats, classes, imports, or `elif` yet; files are 0.5.0
+  (unreleased, next). (0.3.0 control flow — `else if`, `and`/`or`/`not`,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
   assignment, error line numbers — ships in 0.3.0.)
 - Functions must be defined before use, at the top level only.

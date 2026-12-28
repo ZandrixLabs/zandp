@@ -110,8 +110,8 @@ macOS, each on x86-64 and ARM64. Each compiler runs on that system
 and builds programs for that same system — pick the file matching
 your computer, no host/target matrix to decode. Built by
 `tools/make_variants.py` into `dist/`, listings in
-`src/generated/listings/`. On the development branch they are 7,952
-to 18,854 bytes. The cross-compilation templates remain in the
+`src/generated/listings/`. On the development branch they are
+12,085 to 25,442 bytes. The cross-compilation templates remain in the
 compiler internals; bringing cross-compiling back as a `--target`
 flag is a post-self-hosting item.
 
@@ -125,9 +125,10 @@ headers, templates, and runtimes.
 Per variant:
 
 - **Linux x86-64** is the original. `./zandp` itself is untouched
-  and still 4,886 bytes; the development-branch variant is 7,952
-  bytes after the 0.3.0 control flow increments. Full suite native:
-  38/38 compile+run, 29/29 error.
+  and still 4,886 bytes; the development-branch variant is 12,085
+  bytes after the 0.3.0 control flow and the 0.4.0 text, list,
+  dictionary, and input increments. Full suite native: 139/139
+  (63 language, 42 error, 34 runtime-error).
 - **Windows x86-64** is a PE32+ console executable, image base
   `0x400000`, no ASLR (the code uses absolute addresses), one RWX
   `.text` section whose zero-filled tail holds the buffers and
@@ -211,6 +212,103 @@ ARM64 under qemu-aarch64, and Windows x86-64 under Wine; Windows
 ARM64 the same numbers through the qemu PE harness described
 above; macOS x86-64 and ARM64 compile-checked and structurally
 inspected only. Not released yet.
+
+## 0.4.0 text, lists, and dictionaries (development branch, not released)
+
+Values are a tag-and-word pair now: tag 0 integer, 1 text, 2 list,
+3 dictionary. Text objects are a length followed by bytes. A list
+is a 24-byte header — length, capacity, element-array pointer —
+over a separate array of 64-bit integers that doubles when it
+fills. A dictionary reuses that header shape over an array of
+32-byte entries: key text pointer, value tag, value word, and a
+reserved word. Lookup is a linear scan comparing keys by content;
+insertion order is entry order, overwriting keeps the entry's
+position, and growth doubles the entry array from capacity 4.
+`for k in d` copies the key pointers into a snapshot array before
+the loop starts, which is what makes adding keys in the body safe
+and invisible to the iteration. All of it lives in a 16 MiB bump
+arena in the generated program; there is no garbage collector, and
+running out is a runtime error. Updating the header in place on
+growth is what makes aliasing work: every name holding the list or
+dictionary points at the same header. Equality is by value for
+integers, by content for text, and by identity for lists and
+dictionaries; ordering only works for integer/integer and
+text/text, everything else is a runtime type error.
+
+Verification for the lists increment was 94/94 native on Linux
+x86-64 and 94/94 under qemu-aarch64 for Linux ARM64, compiler and
+generated programs. The ARM64 run is what caught the text
+increment's leftovers — runtime messages not padded to a 4-byte
+boundary (compiled code started misaligned and died with an
+illegal instruction), an allocator align shift encoded as a
+bitfield extract, text printing taking its newline address from
+the zero register, and a stale division-by-zero message address.
+
+Verification for the dictionaries increment: 116/116 on Linux
+x86-64 native, 116/116 on Linux ARM64 under qemu-aarch64, and
+116/116 on Windows x86-64 under Wine, compiler and generated
+programs each time. macOS x86-64, macOS ARM64, and Windows ARM64
+are structural checks only, not run. Three bugs came out of it.
+The `for` condition template left the previous value's tag in the
+tag register, so printing text in a loop crashed the next
+condition test; it now resets the tag to integer. The ARM64
+container-pair pop template popped 24 bytes instead of 16, so
+index assignment inside a loop shifted the stack and corrupted
+the loop slots. And the PE header's `SizeOfImage` (0x101000)
+didn't cover the section `VirtualSize` (0x1020000), so Wine
+refused the Windows compiler as a bad executable format — that
+predated dictionaries and is why the lists increment couldn't run
+under Wine. It is 0x1021000 now. The ARM64 runtime message
+addresses are label-resolved through a new `@armadr` token in the
+resolver — the same kind of displacement computation it already
+did for jumps, disclosed here; it still does not encode
+instructions.
+
+## 0.4.0 input and int conversion (development branch, not released)
+
+`input()` is a zero-argument builtin; `int(x)` reuses the
+one-argument builtin path `len`/`ord`/`pop` already had. The
+runtime work is per operating system, in each runtime fragment,
+because reading stdin is where the systems differ: a `read`
+syscall on Linux, the BSD-numbered one with its carry-flag error
+check on macOS, `ReadFile` on the standard input handle through
+the kernel32 import table on Windows. All of them read a byte at
+a time into an arena buffer that starts at 64 bytes of capacity
+and doubles when it fills, copying the line so far. Byte at a
+time is slow; it is also the simplest way to never consume past
+the newline, which is what makes consecutive `input()` calls read
+consecutive lines with no buffered state to keep between calls.
+EOF, and a failed read, both end the line: empty text if nothing
+was read yet. A trailing CR is stripped, so CRLF and LF input
+agree.
+
+`int()` parses in the runtime too. It accumulates the magnitude
+as an unsigned value and checks it against 922337203685477580
+(the limit divided by ten) before each multiply, with the last
+digit capped at 7, or 8 when a minus sign was seen. That is what
+lets `-9223372036854775808` parse while
+`9223372036854775808` is the invalid-integer runtime error
+instead of wrapping. The ARM64 copies of both functions sit
+after the runtime message data, so the hand-computed `adr`
+offsets in the older error paths did not move; the new error
+message is addressed with an `adr` whose offset is the three
+instructions in front of it.
+
+Verification for this increment, rebased onto the dictionaries
+increment: 139/139 native on Linux x86-64, 139/139 under
+qemu-aarch64 for Linux ARM64, and 139/139 under Wine for Windows
+x86-64, compiler and generated programs. Before dictionaries
+landed, the Windows run was 113/115: `for_range` and
+`for_in_function` crashed printing inside a `for` loop, a
+pre-existing bug the dictionaries increment fixed. The Wine run
+also needed the PE `SizeOfImage` corrected first (it did not
+cover the section `VirtualSize`, and Wine rejected the
+executables); both PE headers carry the fix. The new ARM64 and
+x86-64 runtime blocks were also checked by disassembly
+(llvm-objdump/objdump, inspection only), which caught two
+encoding mistakes before the suite did. macOS x86-64, macOS
+ARM64, and Windows ARM64 are built and structurally checked
+only, not run.
 
 ## Next step
 

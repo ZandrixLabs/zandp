@@ -26,9 +26,10 @@ To rebuild everything:
 
 That writes the six compiler binaries to `dist/` (gitignored; they ship
 as release assets). The 0.2.0 core compiler is 4,886 bytes; on the
-0.3.0 development branch the core is 7,793 bytes after the control
-flow increments. It does not change unless the core listing changes
-on purpose.
+development branch the core is 11,924 bytes after the 0.3.0 control
+flow and the 0.4.0 text, integer-list, dictionary, and input
+increments. It does not change
+unless the core listing changes on purpose.
 
 The long version, including what mechanical help was used and what
 was verified where, is in `docs/stage0-internals.md`.

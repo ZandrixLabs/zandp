@@ -36,9 +36,11 @@ run_variant() {
     for src in "$script_dir"/language/*.zp; do
         total=$((total + 1))
         name=$(basename "$src" .zp)
+        stdin_file="$script_dir/language/$name.stdin"
+        [ -e "$stdin_file" ] || stdin_file=/dev/null
         if $runner "$compiler" < "$src" > "$tmp/prog" 2> "$tmp/err" && \
            chmod +x "$tmp/prog" && \
-           $runner "$tmp/prog" > "$tmp/out" 2> "$tmp/err" && \
+           $runner "$tmp/prog" < "$stdin_file" > "$tmp/out" 2> "$tmp/err" && \
            diff -q "$script_dir/language/$name.expected" "$tmp/out" > /dev/null; then
             pass=$((pass + 1))
         else
@@ -65,6 +67,32 @@ run_variant() {
         fi
     done
     echo "$variant error: $pass/$total"
+    pass=0
+    total=0
+    for src in "$script_dir"/runtime/*.zp; do
+        total=$((total + 1))
+        name=$(basename "$src" .zp)
+        if $runner "$compiler" < "$src" > "$tmp/prog" 2> "$tmp/err" && \
+           chmod +x "$tmp/prog"; then
+            stdin_file="$script_dir/runtime/$name.stdin"
+            [ -e "$stdin_file" ] || stdin_file=/dev/null
+            $runner "$tmp/prog" < "$stdin_file" > "$tmp/out" 2> "$tmp/err"
+            status=$?
+            if [ "$status" -eq 1 ] && \
+               diff -q "$script_dir/runtime/$name.expected_error" "$tmp/err" > /dev/null; then
+                pass=$((pass + 1))
+            else
+                echo "FAIL $variant runtime/$name (exit $status)"
+                cat "$tmp/err"
+                fail=1
+            fi
+        else
+            echo "FAIL $variant runtime/$name (compile)"
+            cat "$tmp/err"
+            fail=1
+        fi
+    done
+    echo "$variant runtime: $pass/$total"
 }
 
 run_variant linux-x86_64 "$root/dist/zandp-linux-x86_64" ""

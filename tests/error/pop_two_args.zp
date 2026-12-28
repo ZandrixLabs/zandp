@@ -1,0 +1,2 @@
+xs = [1]
+print(pop(xs, 2))

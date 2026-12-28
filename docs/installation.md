@@ -10,8 +10,8 @@ compiles stand on their own.
 There are six native compiler variants — Linux, Windows, and macOS,
 each on x86-64 and ARM64 — named `zandp-<os>-<arch>`. Pick the one
 matching your computer. It runs there and builds programs for that
-same system. 0.3.0 is the latest release; the six-variant
-layout ships in 0.3.0.
+same system. 0.4.0 is the latest release; the six-variant
+layout shipped in 0.3.0. zandp-macos-arm64 is included but unverified: it has not run on macOS ARM64 hardware or CI (the macos-14 runner was retired before it started). zandp-macos-x86_64 and zandp-windows-arm64.exe are structural checks only, not run. Linux x86-64, Linux ARM64 and Windows x86-64 passed 153/153.
 
 | Variant | System |
 | --- | --- |
@@ -133,7 +133,8 @@ tests/run_tests.sh ./zandp
 tests/run_variants_tests.sh
 ```
 
-67 tests in the first suite (38 language, 29 error), all passing.
+139 tests in the first suite (63 language, 42 compile-error,
+34 runtime-error) on the development branch, all passing.
 The second runs the same suite through each variant your machine
 has a runner for — Linux natively, Linux ARM64 under qemu-aarch64,
 Windows x86-64 under Wine — and checks the rest structurally.

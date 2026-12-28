@@ -1,0 +1,8 @@
+print("abc" == "abc")
+print("abc" != "abd")
+print("abc" < "abd")
+print("b" > "abc")
+print("abc" <= "abc")
+print("abc" >= "abd")
+print("abc" == 5)
+print(5 != "abc")

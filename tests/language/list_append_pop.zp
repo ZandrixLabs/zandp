@@ -1,0 +1,20 @@
+xs = []
+append(xs, 1)
+append(xs, 2)
+print(len(append(xs, 3)))
+print(xs[2])
+print(pop(xs))
+print(pop(xs))
+print(len(xs))
+i = 0
+while i < 100:
+    append(xs, i * i)
+    i += 1
+print(len(xs))
+print(xs[99])
+s = 0
+i = 0
+while i < len(xs):
+    s += xs[i]
+    i += 1
+print(s)
