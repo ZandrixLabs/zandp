@@ -3,7 +3,12 @@
 A small programming language with Python-like syntax, built from scratch.
 No Python underneath. No C, no assembler either — the first compiler was
 written by hand in x86-64 machine code, byte by byte, and it's 4,886
-bytes. We're at 0.3.0 now. Still small. It works, though.
+bytes. Latest release is 0.3.0. Still small. It works, though.
+
+If you write Python and want a program that runs as a standalone
+native executable — no interpreter to install, no runtime to ship
+— that is the gap ZandP is aimed at. It is not there for large
+programs yet, and the limits below are real.
 
 The compiler reads source on standard input and writes a standalone
 executable on standard output. 0.2.0 took it to Windows and macOS.
@@ -72,7 +77,8 @@ print(double(21))
 ```
 
 More programs in `examples/`. Tests in `tests/` — `tests/run_tests.sh`,
-67 of them, all passing on the development branch. Full docs at
+153 of them, all passing on Linux x86-64 on the development branch
+(see the variant notes below for what hasn't run where). Full docs at
 https://ZandrixLabs.github.io/zandp/ (same MkDocs setup as llmforge),
 source in `docs/`.
 
@@ -95,12 +101,20 @@ Plenty. It's an early language and the limits are real:
   iOS, and no 32-bit. Cross-compiling to another system from one
   machine isn't offered; that comes back as a `--target` flag after
   self-hosting.
-- Integers only. No floats, lists, dicts, classes, imports,
-  `elif`, or string variables. Text can be printed, not stored.
-  (0.3.0 control flow is done on the development branch: `else if`
+- No floats, classes, imports, or `elif` yet. Text variables,
+  integer lists, dictionaries, and `input()`/`int()` are on the
+  development branch (0.4.0 increments, unreleased): store text,
+  `len()`, `+` to concatenate, `s[i]` indexing, `ord()`, text
+  comparisons, list literals, `append()`, `pop()`, `xs[i] = v`,
+  dictionary literals with text keys, `d[key]`, `d[key] = v`,
+  `has(d, key)`, `for k in d:` over the keys in insertion order,
+  `input()` (one line from stdin, no prompt argument, empty text
+  at EOF), `int()` conversion, `chr()`, `str()`, and
+  `substr(s, start, count)` with clamping.
+  (0.3.0, the latest release, added the control flow: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
-  assignment, and line numbers in compile errors. It ships in 0.3.0.)
+  assignment, and line numbers in compile errors.)
 - `/` truncates toward zero, `%` keeps the sign of the left side, so
   `-7 / 2` is `-3` and `-7 % 2` is `-1`. Dividing by zero stops the
   program with exit code 1 and an error message.
@@ -115,10 +129,12 @@ Plenty. It's an early language and the limits are real:
 
 0.1.0 was the stage-0 compiler on Linux: integers, print, if/else,
 while, functions. 0.2.0 took that same language to more operating
-systems without changing the syntax. 0.3.0 control flow is done on
-the development branch (see above). Next up is text, lists, and
-dictionaries, then file read/write — enough to write the compiler
-in ZandP itself and self-host.
+systems without changing the syntax. 0.3.0 is the latest release:
+control flow and the six native variants. All five 0.4.0 increments
+are done on the development branch and unreleased — text values,
+integer lists, dictionaries, `input()` with `int()` conversion, and
+`chr()`/`str()`/`substr()`. Next up is 0.5.0, file read/write —
+enough to write the compiler in ZandP itself and self-host.
 
 ## Operating systems
 
@@ -127,13 +143,33 @@ Six native variants, named `zandp-<os>-<arch>` (`.exe` on Windows):
 `zandp-macos-x86_64`, `zandp-linux-arm64`, `zandp-windows-arm64.exe`,
 `zandp-macos-arm64`. Pick the one matching your computer. Each runs
 there and builds programs for that same system. On the development
-branch they are 7,952 to 18,854 bytes. Same language everywhere; only
+branch they are 12,085 to 25,442 bytes. Same language everywhere; only
 the executable format and generated runtime change (ELF, PE with a
 kernel32 import table, or Mach-O). 0.3.0 is the latest release;
 the six-variant layout ships in 0.3.0.
 
-What we've actually run on the development branch (67 tests: 38
-language, 29 error):
+The latest increment on the development branch is
+`chr()`/`str()`/`substr()`, the fifth of the 0.4.0 increments
+(unreleased). The suite is 153 tests now (64 language, 48
+compile-error, 41 runtime-error), and for this increment we've run
+153/153 on Linux x86-64 native. ARM64 and Windows were not run for
+it — no qemu or Wine in that environment — so those variants are
+structural checks only until the next full variant run, and macOS
+x86-64/ARM64 and Windows ARM64 stay structural/unverified as
+before.
+
+The increment before it, `input()`/`int()` on top of dictionaries
+(139 tests: 63 language, 42 compile-error, 34 runtime-error), did
+get the wider run: Linux x86-64 139/139 native, Linux ARM64
+139/139 under qemu-aarch64, and Windows x86-64 139/139 under Wine,
+compiler and generated programs in each case. Testing dictionaries turned up three bugs:
+printing text inside a `for` loop crashed because the loop
+condition left a stale tag behind, an ARM64 stack template popped
+24 bytes instead of 16 after index assignment, and the Windows PE
+header's `SizeOfImage` didn't cover the section, which Wine
+rejected outright. All fixed. macOS and Windows ARM64 are
+structural checks only, as before — not run.
+Earlier 0.3.0 verification (67 tests) was:
 
 | Variant | Verified |
 | --- | --- |
@@ -160,3 +196,11 @@ ZandP and Zandrix. ZandP isn't affiliated with or endorsed by the
 Python Software Foundation.
 
 Copyright (c) 2026 Zandrix.
+
+## Contributing
+
+Issues and pull requests are welcome. A small `.zp` program that
+shows the bug helps more than a long description. We read the
+whole diff and run the suite before merging into `dev`; `main`
+is exactly the released version. Docs live at
+https://zandrixlabs.github.io/zandp/ and ship with each release.
