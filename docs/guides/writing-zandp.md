@@ -113,8 +113,7 @@ if x > 0 and x < 10:
 ```
 
 (The `else if` chain, `and`/`or`/`not`, `for`, `break`/`continue`,
-`True`/`False`, and augmented assignment are on the development
-branch, landing in the next monthly release. Compile errors there
+`True`/`False`, and augmented assignment shipped in 0.3.0. Compile errors
 also name the line: `zandp: error: line 12`.)
 
 ## Functions
@@ -135,9 +134,8 @@ end without a `return` and you get 0.
 
 ## What isn't there yet
 
-Floats, classes, and imports are still to come. Text variables,
-integer lists, dictionaries, and `input()`/`int()` exist on the
-development branch,
-unreleased. The
+Floats, classes, and imports are still to come; files are 0.5.0
+(unreleased, next). Text variables, integer lists, dictionaries,
+and `input()`/`int()` shipped in 0.4.0, the latest release. The
 [reference](../language-reference.md) lists the exact limits. Read
 them there rather than discovering them the hard way.

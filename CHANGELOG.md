@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased (0.4.0 in development)
+## 0.4.0 — 2026-12-28
 
-The five 0.4.0 increments below are on the development branch and
-not in any release yet. 0.3.0 is the latest release. Files are
-0.5.0.
+0.4.0 is the latest release: the five increments below — text
+values, integer lists, dictionaries, `input()`/`int()`, and
+`chr()`/`str()`/`substr()`. Next is 0.5.0 (unreleased): files.
 
-First 0.4.0 increment, also unreleased: text values. A text literal
+First 0.4.0 increment: text values. A text literal
 is now an expression — store it, pass it, return it, `print(s)`.
 `len(s)`, `s + t` concatenation, `s[i]` indexing (0-based, negative
 from the end, out of bounds is a runtime error), `ord(s)`, and
@@ -15,7 +15,7 @@ content comparisons. Values became a tag-and-word pair (tag 0 int,
 compiler 9,090 bytes, 75 tests, 75/75 on Linux x86-64 native; the
 other variants built but weren't run for that increment.
 
-Second 0.4.0 increment, also unreleased: integer lists. Literals
+Second 0.4.0 increment: integer lists. Literals
 (`[1, 2, 3]`, `[]`, trailing comma allowed), `len(xs)`, indexing
 with the same rules as text (0-based, negative from the end, out
 of bounds is a runtime error), index assignment `xs[i] = v`,
@@ -43,7 +43,7 @@ is missing), so Windows x86-64 wasn't run for this increment;
 macOS and Windows ARM64 build and are structurally checked only.
 Dicts and `input()` are what's left of 0.4.0.
 
-Third 0.4.0 increment, also unreleased: dictionaries. A literal is
+Third 0.4.0 increment: dictionaries. A literal is
 `{"b": 2, "a": 1}` (empty `{}`, trailing comma allowed), keys are
 text compared by content, and values can be any value — integer,
 text, list, or another dictionary. `d[key]` reads, `d[key] = v`
@@ -79,7 +79,7 @@ Windows PE header's `SizeOfImage` didn't cover the section's
 one was already on the development branch before dictionaries.
 All three are fixed, with regression tests.
 
-Fourth 0.4.0 increment, also unreleased: `input()` and `int()`.
+Fourth 0.4.0 increment: `input()` and `int()`.
 `input()` takes no arguments — there is no prompt argument, print
 one yourself first if you want one — and reads one line from stdin,
 returning it as text without the newline. A CR before the newline
@@ -108,7 +108,7 @@ ARM64 build and are structurally checked only — not run. That is
 the fourth of the 0.4.0 increments on the roadmap.
 
 
-Fifth 0.4.0 increment, also unreleased: `chr()`, `str()`, and
+Fifth 0.4.0 increment: `chr()`, `str()`, and
 `substr()`. `chr(n)` turns an integer from 0 to 255 into one-byte
 text, the inverse of `ord()`; outside that range is a runtime
 index error. `str(x)` turns an integer into its decimal text and
@@ -120,12 +120,8 @@ compiler written in ZandP needs to take source text apart and put
 messages together.
 
 Core compiler is 12,645 bytes. Test suite is 153 programs (64
-language, 48 compile-error, 41 runtime-error): 153/153 on Linux
-x86-64 native. The other five variants build; ARM64 and Windows
-were not run for this increment in the environment where it was
-written (no qemu or Wine there), so they are structural checks
-only until the next full variant run. That closes the 0.4.0
-increments; files are 0.5.0.
+language, 48 compile-error, 41 runtime-error). zandp-macos-arm64 is included but unverified: it has not run on macOS ARM64 hardware or CI (the macos-14 runner was retired before it started). zandp-macos-x86_64 and zandp-windows-arm64.exe are structural checks only, not run. Linux x86-64, Linux ARM64 and Windows x86-64 passed 153/153.
+That closes the 0.4.0 increments; files are 0.5.0 (unreleased, next).
 
 ## 0.3.0 — 2026-12-23
 

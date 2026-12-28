@@ -1,4 +1,4 @@
-# ZandP language reference (0.3.0)
+# ZandP language reference (0.4.0, latest release; next 0.5.0 unreleased)
 
 What the stage-0 compiler implements in 0.2.0. The language didn't
 change from 0.1.0 — 0.2.0 added operating systems, not syntax. It's a
@@ -39,11 +39,10 @@ print(x)
 
 ## Values
 
-Four kinds on the development branch. Signed 64-bit integers,
-text in double quotes, lists of integers, and dictionaries with
-text keys. In 0.2.0 there are only integers and text literals you
-can print. Text, lists, and dictionaries are values like any other
-on the development branch (0.4.0 increments, unreleased): store
+Four kinds. Signed 64-bit integers, text in double quotes, lists
+of integers, and dictionaries with text keys. In 0.2.0 there are
+only integers and text literals you can print. Text, lists, and
+dictionaries are values like any other in 0.4.0: store
 them in variables, pass them to functions, return them.
 
 ```
@@ -154,7 +153,7 @@ with one of those names can't be called, the builtin wins.
 
 ## Input and conversion
 
-On the development branch (0.4.0 increment, unreleased), `input()`
+In 0.4.0, `input()`
 reads one line from standard input and returns it as text, without
 the newline at the end. It takes no arguments — there is no prompt
 argument, so print a prompt yourself first if you want one, and
@@ -459,7 +458,7 @@ output. Seriously, that one bites people. There is still only one
 message for every error — the line number is the whole diagnosis
 for now.
 
-## Limitations in 0.3.0
+## Limitations in 0.4.0
 
 - Six native variants: Linux, Windows, and
   macOS on x86-64 and ARM64. Android and iOS aren't supported, and
@@ -469,9 +468,8 @@ for now.
   x86-64 under Wine, Windows ARM64 through a qemu PE harness with
   kernel32 stubs, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
-- No floats, classes, imports, or `elif` yet. Text variables,
-  integer lists, dictionaries, and `input()`/`int()` are on the
-  development branch, unreleased. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
+- No floats, classes, imports, or `elif` yet; files are 0.5.0
+  (unreleased, next). (0.3.0 control flow — `else if`, `and`/`or`/`not`,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
   assignment, error line numbers — ships in 0.3.0.)
 - Functions must be defined before use, at the top level only.
