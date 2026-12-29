@@ -3,7 +3,7 @@
 A small programming language with Python-like syntax, built from scratch.
 No Python underneath. No C, no assembler either — the first compiler was
 written by hand in x86-64 machine code, byte by byte, and it's 4,886
-bytes. We're at 0.4.0 now. Still small. It works, though.
+bytes. We're at 0.5.0 now. Still small. It works, though.
 
 If you write Python and want a program that runs as a standalone
 native executable — no interpreter to install, no runtime to ship
@@ -103,14 +103,15 @@ Plenty. It's an early language and the limits are real:
   self-hosting.
 - No floats, classes, imports, or `elif` yet. Text variables,
   integer lists, dictionaries, and `input()`/`int()` shipped in
-  0.4.0, the latest release: store text,
+  0.4.0: store text,
   `len()`, `+` to concatenate, `s[i]` indexing, `ord()`, text
   comparisons, list literals, `append()`, `pop()`, `xs[i] = v`,
   dictionary literals with text keys, `d[key]`, `d[key] = v`,
   `has(d, key)`, `for k in d:` over the keys in insertion order,
   `input()` (one line from stdin, no prompt argument, empty text
   at EOF), `int()` conversion, `chr()`, `str()`, and
-  `substr(s, start, count)` with clamping.
+  `substr(s, start, count)` with clamping. 0.5.0, the latest
+  release, adds `exit(code)` and `file_exists(path)`.
   (0.3.0 added the control flow: `else if`
   chains, `and`/`or`/`not` with short-circuit evaluation,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
@@ -130,10 +131,13 @@ Plenty. It's an early language and the limits are real:
 0.1.0 was the stage-0 compiler on Linux: integers, print, if/else,
 while, functions. 0.2.0 took that same language to more operating
 systems without changing the syntax. 0.3.0 added control flow and
-the six native variants. 0.4.0 is the latest release: text values,
+the six native variants. 0.4.0 added text values,
 integer lists, dictionaries, `input()` with `int()` conversion, and
-`chr()`/`str()`/`substr()`. Next up is 0.5.0 (unreleased), file read/write —
-enough to write the compiler in ZandP itself and self-host.
+`chr()`/`str()`/`substr()`. 0.5.0 is the latest release: `exit(code)`
+and `file_exists(path)`. We pulled it forward a day and cut the rest
+of the planned file work — `read_file`, `write_file`, `write_bytes`,
+and `args` are not in 0.5.0. They land next, as the first work of
+self-hosting: writing the stage-1 compiler in ZandP itself.
 
 ## Operating systems
 
@@ -141,14 +145,18 @@ Six native variants, named `zandp-<os>-<arch>` (`.exe` on Windows):
 `zandp-linux-x86_64`, `zandp-windows-x86_64.exe`,
 `zandp-macos-x86_64`, `zandp-linux-arm64`, `zandp-windows-arm64.exe`,
 `zandp-macos-arm64`. Pick the one matching your computer. Each runs
-there and builds programs for that same system. In 0.4.0 they are
-12,085 to 25,442 bytes. Same language everywhere; only
+there and builds programs for that same system. In 0.5.0 they are
+13,099 to 26,810 bytes. Same language everywhere; only
 the executable format and generated runtime change (ELF, PE with a
-kernel32 import table, or Mach-O). 0.4.0 is the latest release;
+kernel32 import table, or Mach-O). 0.5.0 is the latest release;
 the six-variant layout shipped in 0.3.0.
 
-The suite is 153 tests now (64 language, 48 compile-error, 41
-runtime-error). zandp-macos-arm64 is included but unverified: it has not run on macOS ARM64 hardware or CI (the macos-14 runner was retired before it started). zandp-macos-x86_64 and zandp-windows-arm64.exe are structural checks only, not run. Linux x86-64, Linux ARM64 and Windows x86-64 passed 153/153.
+The suite is 164 tests now (67 language, 52 compile-error, 45
+runtime-error). For 0.5.0, Linux x86-64 passed 164/164 natively.
+Linux ARM64 and Windows x86-64 were not re-run for this release
+(qemu and Wine were not available in the release environment), and
+zandp-macos-x86_64, zandp-macos-arm64 and zandp-windows-arm64.exe
+are structural checks only, not run. We are not claiming otherwise.
 
 The increment before it, `input()`/`int()` on top of dictionaries
 (139 tests: 63 language, 42 compile-error, 34 runtime-error), did

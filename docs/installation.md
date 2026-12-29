@@ -10,7 +10,7 @@ compiles stand on their own.
 There are six native compiler variants — Linux, Windows, and macOS,
 each on x86-64 and ARM64 — named `zandp-<os>-<arch>`. Pick the one
 matching your computer. It runs there and builds programs for that
-same system. 0.4.0 is the latest release; the six-variant
+same system. 0.5.0 is the latest release; the six-variant
 layout shipped in 0.3.0. zandp-macos-arm64 is included but unverified: it has not run on macOS ARM64 hardware or CI (the macos-14 runner was retired before it started). zandp-macos-x86_64 and zandp-windows-arm64.exe are structural checks only, not run. Linux x86-64, Linux ARM64 and Windows x86-64 passed 153/153.
 
 | Variant | System |

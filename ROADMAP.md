@@ -12,11 +12,11 @@ is self-hosting: the ZandP compiler written in ZandP itself.
 
 ## Where we are
 
-0.4.0 is the latest release: text values, integer lists,
+0.5.0 is the latest release (exit(code) and file_exists; read/write/args cut to self-hosting work). 0.4.0 was: text values, integer lists,
 dictionaries, `input()` with `int()` conversion, and
 `chr()`/`str()`/`substr()`, on the six native compiler variants —
 Linux, Windows, and macOS on x86-64 and ARM64, named
-`zandp-<os>-<arch>`. Next is 0.5.0 (unreleased), files. The language
+`zandp-<os>-<arch>`. Next is self-hosting, starting 30 Dec 2026. The language
 itself is still small: integers, text, lists, dictionaries,
 variables, if/else, while, functions with recursion.
 
@@ -39,10 +39,12 @@ Only what writing the compiler in ZandP needs, in order:
   text at EOF, strict parsing with a clean runtime error), and
   `chr()`/`str()`/`substr()` (fifth increment done: one-byte text
   from a code, integers to decimal text, clamped slicing). All
-  five increments are done and released in 0.4.0, the latest
+  five increments are done and released in 0.4.0
   release; 153 tests. zandp-macos-arm64 is included but unverified: it has not run on macOS ARM64 hardware or CI (the macos-14 runner was retired before it started). zandp-macos-x86_64 and zandp-windows-arm64.exe are structural checks only, not run. Linux x86-64, Linux ARM64 and Windows x86-64 passed 153/153.
-- 0.5.0, files (next, unreleased): `read_file`, `write_file`, `write_bytes`, command-line
-  `args`, `exit(code)`. That completes the toolkit a compiler needs.
+- 0.5.0, released 29 Dec 2026: `exit(code)` and `file_exists(path)`.
+  `read_file`, `write_file`, `write_bytes`, and command-line `args`
+  were cut from 0.5.0 when the date moved forward; they land first
+  in the self-hosting work, since the stage-1 compiler needs them.
 - 0.6.0, stage-1: the compiler rewritten in ZandP, compiled by
   stage-0, verified against the full test suite, then compiled by
   itself. That bootstrap check is self-hosting proven.
