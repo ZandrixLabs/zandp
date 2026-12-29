@@ -1,0 +1,8 @@
+print(file_exists("."))
+print(file_exists("zandp-no-such-file-xyz"))
+print(file_exists(""))
+if file_exists("."):
+    print("yes")
+file_exists(".")
+file_exists = 7
+print(file_exists)

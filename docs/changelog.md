@@ -1,85 +1,40 @@
----
-title: Changelog
----
-
 # Changelog
 
-## 0.3.0 — 2026-12-24
+## 0.5.0 — 2026-12-29
 
-Control flow and six native variants. Text, lists, dictionaries,
-and input() are not in this release; they follow in 0.4.0.
+0.5.0 is the latest release. We pulled it forward from 30 Dec, and
+that meant cutting scope rather than moving the date or skipping
+tests: `exit(code)` and `file_exists(path)` ship; `read_file`,
+`write_file`, `write_bytes`, and `args` do not. They are next, as
+the first work of self-hosting.
 
-`else if` chains, spelled out instead of `elif` (writing `elif` is a
-compile error), and optional parentheses around conditions:
-`if (x > 0):`, `else if (x == 0):`, `while (i < 10):`. The core
-compiler grew from 4,886 to 5,052 bytes, still hand-encoded.
+`exit(code)` ends the program with the given code and never
+returns. One integer argument from 0 to 255; wrong arity is a
+compile error, anything else is a runtime error and the program
+exits 1. `file_exists(path)` returns 1 when the path exists and 0
+when it does not.
 
-Then `and` / `or` / `not`, with short-circuit evaluation: the right
-side of `and`/`or` is skipped when the left side decides it, so
-`x != 0 and 10 / x > 1` is safe at `x = 0`. Results are 1 or 0,
-like comparisons. Precedence is comparisons, then `not`, then
-`and`, then `or`. The three words are reserved names now; names
-containing them (`android`, `nothing`) still work. Core compiler
-is 5,625 bytes. Test suite is 44
-programs now (33 language, 11 error).
-
-Then the rest of 0.3.0, one increment at a time, each tested before
-the next started. `True` and `False` as integer literals 1 and 0
-(reserved words; `print(True)` prints `1`). `break` and `continue`
-in `while` loops, innermost loop only, a compile error outside a
-loop. `for i in range(...)` with one, two, or three arguments,
-negative steps included; the arguments are evaluated once, a step
-of 0 is an empty loop, and `break`/`continue` work inside. Augmented
-assignment `+= -= *= /= %=` for globals, locals, and parameters.
-And compile errors now report the source line:
-`zandp: error: line 12`, still exit code 1 with nothing on stdout,
-on every host including the Windows shim. The error tests assert
-the exact message, line number included.
-
-Core compiler is 7,793 bytes, still hand-encoded. Test suite is 67
-programs (38 language, 29 error).
-
-Then the variant layout changed. Instead of a host/target matrix,
-there are six native variants — Linux, Windows, and macOS on x86-64
-and ARM64, named `zandp-<os>-<arch>` — each running on that system
-and building for that same system. Windows ARM64 is new. The ARM64
-compilers run the translated core (tools/arm64_host.py, a disclosed
-mechanical aid) with hand-encoded ARM64 host shims, headers,
-templates, and runtimes. Sizes are 7,952 to 18,854 bytes.
-Verification: 38/38 compile+run and 29/29 error on Linux x86-64
-native, Linux ARM64 under qemu-aarch64, and Windows x86-64 under
-Wine; Windows ARM64 38/38 and 29/29 through a qemu PE harness with
-kernel32 stubs, which is not real Windows; macOS x86-64 and ARM64
-compile-checked and structurally inspected only, still not run on
-a Mac. Cross-compiling returns as a `--target` flag after
-self-hosting. 
+Tests: Linux x86-64 suite 164/164 (67 language, 52 compile-error,
+45 runtime), tool tests 6/6, all six variants rebuild with the
+right format. Linux ARM64 and Windows x86-64 were not re-run for
+this release (no qemu/Wine in the release environment); macOS
+x86-64, macOS ARM64, and Windows ARM64 are structural only,
+runtime unverified.
 
 ## 0.4.0 — 2026-12-28
 
-0.4.0 is the latest release: the five increments below — text
+0.4.0 was: the five increments below — text
 values, integer lists, dictionaries, `input()`/`int()`, and
 `chr()`/`str()`/`substr()`. Next is 0.5.0 (unreleased): files.
 
 First 0.4.0 increment: text values. A text literal
-is now an expression, so it can be stored in a variable, passed to
-and returned from functions, and printed with `print(s)`. `len(s)`
-gives the byte length, `s + t` concatenates, `s[i]` gives a
-one-character text (0-based, negative indexes count from the end,
-out of bounds is a runtime error), and `ord(s)` gives the first
-byte as a number. Comparisons work on text by content; comparing
-text with an integer gives 0 for `==` and 1 for `!=`, and ordering
-across types is a runtime type error. Empty text is false in a
-condition. Underneath, values are now a tag-and-word pair (tag 0
-int, 1 text) and generated programs get a 16 MiB bump arena for
-concatenation and indexing results; there is still no garbage
-collector, and running out of arena is a runtime error, not a
-crash. Lists, dicts, and `input()` are the next 0.4.0 increments,
-not in yet. Core compiler is 9,090 bytes. Test suite is 75 programs
-(43 language, 29 compile-error, 3 runtime-error), 75/75 on Linux
-x86-64 native; the other five variants build and are structurally
-checked here, but qemu and Wine were not available for this
-increment, so ARM64 and Windows runtime behaviour for text is not
-verified yet and macOS remains unverified on real hardware.
+is now an expression — store it, pass it, return it, `print(s)`.
+`len(s)`, `s + t` concatenation, `s[i]` indexing (0-based, negative
+from the end, out of bounds is a runtime error), `ord(s)`, and
+content comparisons. Values became a tag-and-word pair (tag 0 int,
+1 text) with a 16 MiB bump arena in generated programs. Core
+compiler 9,090 bytes, 75 tests, 75/75 on Linux x86-64 native; the
+other variants built but weren't run for that increment.
 
 Second 0.4.0 increment: integer lists. Literals
 (`[1, 2, 3]`, `[]`, trailing comma allowed), `len(xs)`, indexing
@@ -187,7 +142,57 @@ messages together.
 
 Core compiler is 12,645 bytes. Test suite is 153 programs (64
 language, 48 compile-error, 41 runtime-error). zandp-macos-arm64 is included but unverified: it has not run on macOS ARM64 hardware or CI (the macos-14 runner was retired before it started). zandp-macos-x86_64 and zandp-windows-arm64.exe are structural checks only, not run. Linux x86-64, Linux ARM64 and Windows x86-64 passed 153/153.
-That closes the 0.4.0 increments; files are 0.5.0 (unreleased, next).
+That closes the 0.4.0 increments; files followed in 0.5.0.
+
+## 0.3.0 — 2026-12-23
+
+Control flow and six native variants. Text, lists, dictionaries,
+and input() are not in this release; they follow in 0.4.0.
+
+`else if` chains, spelled out instead of `elif` (writing `elif` is a
+compile error), and optional parentheses around conditions:
+`if (x > 0):`, `else if (x == 0):`, `while (i < 10):`. The core
+compiler grew from 4,886 to 5,052 bytes, still hand-encoded.
+
+Then `and` / `or` / `not`, with short-circuit evaluation: the right
+side of `and`/`or` is skipped when the left side decides it, so
+`x != 0 and 10 / x > 1` is safe at `x = 0`. Results are 1 or 0,
+like comparisons. Precedence is comparisons, then `not`, then
+`and`, then `or`. The three words are reserved names now; names
+containing them (`android`, `nothing`) still work. Core compiler
+is 5,625 bytes. Test suite is 44
+programs now (33 language, 11 error).
+
+Then the rest of 0.3.0, one increment at a time, each tested before
+the next started. `True` and `False` as integer literals 1 and 0
+(reserved words; `print(True)` prints `1`). `break` and `continue`
+in `while` loops, innermost loop only, a compile error outside a
+loop. `for i in range(...)` with one, two, or three arguments,
+negative steps included; the arguments are evaluated once, a step
+of 0 is an empty loop, and `break`/`continue` work inside. Augmented
+assignment `+= -= *= /= %=` for globals, locals, and parameters.
+And compile errors now report the source line:
+`zandp: error: line 12`, still exit code 1 with nothing on stdout,
+on every host including the Windows shim. The error tests assert
+the exact message, line number included.
+
+Core compiler is 7,793 bytes, still hand-encoded. Test suite is 67
+programs (38 language, 29 error).
+
+Then the variant layout changed. Instead of a host/target matrix,
+there are six native variants — Linux, Windows, and macOS on x86-64
+and ARM64, named `zandp-<os>-<arch>` — each running on that system
+and building for that same system. Windows ARM64 is new. The ARM64
+compilers run the translated core (tools/arm64_host.py, a disclosed
+mechanical aid) with hand-encoded ARM64 host shims, headers,
+templates, and runtimes. Sizes are 7,952 to 18,854 bytes.
+Verification: 38/38 compile+run and 29/29 error on Linux x86-64
+native, Linux ARM64 under qemu-aarch64, and Windows x86-64 under
+Wine; Windows ARM64 38/38 and 29/29 through a qemu PE harness with
+kernel32 stubs, which is not real Windows; macOS x86-64 and ARM64
+compile-checked and structurally inspected only, still not run on
+a Mac. Cross-compiling returns as a `--target` flag after
+self-hosting.
 
 ## 0.2.0
 

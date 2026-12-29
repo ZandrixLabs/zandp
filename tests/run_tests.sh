@@ -2,8 +2,9 @@
 # Run the ZandP test programs against a compiler.
 # Usage: run_tests.sh [compiler]   (default: ../dist/zandp-linux-x86_64)
 #
-# Each tests/language/*.zp must compile, exit 0, and print exactly its .expected
-# file. Each tests/runtime/*.zp must compile, then exit 1 when run
+# Each tests/language/*.zp must compile, exit 0 (or with the code in
+# its optional .expected_exit file, for exit() tests), and print
+# exactly its .expected file. Each tests/runtime/*.zp must compile, then exit 1 when run
 # with stderr exactly matching its .expected_error file. A matching
 # .stdin file, when present, is fed to the program; otherwise the
 # program reads from /dev/null, so input() sees EOF. Each
@@ -37,8 +38,14 @@ for src in "$script_dir"/language/*.zp; do
     chmod +x "$exe"
     stdin_file="$script_dir/language/$name.stdin"
     [ -e "$stdin_file" ] || stdin_file=/dev/null
-    if ! "$exe" < "$stdin_file" > "$out" 2> "$err"; then
-        echo "FAIL $name (program exited non-zero)"
+    expected_exit=0
+    if [ -e "$script_dir/language/$name.expected_exit" ]; then
+        expected_exit=$(cat "$script_dir/language/$name.expected_exit")
+    fi
+    "$exe" < "$stdin_file" > "$out" 2> "$err"
+    status=$?
+    if [ "$status" -ne "$expected_exit" ]; then
+        echo "FAIL $name (program exited $status, expected $expected_exit)"
         cat "$err"
         fail=$((fail + 1))
         continue

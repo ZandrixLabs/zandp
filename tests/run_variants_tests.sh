@@ -3,7 +3,8 @@
 #
 # Runnable here: Linux x86-64 natively, Linux ARM64 under
 # qemu-aarch64, Windows x86-64 under Wine. For each, every
-# tests/language/*.zp program must compile with that variant and
+# tests/language/*.zp program must compile with that variant, exit
+# 0 (or with the code in its optional .expected_exit file), and
 # print exactly its .expected file when run the same way, and every
 # tests/error/*.zp program must be rejected with exit 1, empty
 # stdout, and the exact expected stderr.
@@ -38,11 +39,22 @@ run_variant() {
         name=$(basename "$src" .zp)
         stdin_file="$script_dir/language/$name.stdin"
         [ -e "$stdin_file" ] || stdin_file=/dev/null
+        expected_exit=0
+        if [ -e "$script_dir/language/$name.expected_exit" ]; then
+            expected_exit=$(cat "$script_dir/language/$name.expected_exit")
+        fi
         if $runner "$compiler" < "$src" > "$tmp/prog" 2> "$tmp/err" && \
-           chmod +x "$tmp/prog" && \
-           $runner "$tmp/prog" < "$stdin_file" > "$tmp/out" 2> "$tmp/err" && \
-           diff -q "$script_dir/language/$name.expected" "$tmp/out" > /dev/null; then
-            pass=$((pass + 1))
+           chmod +x "$tmp/prog"; then
+            $runner "$tmp/prog" < "$stdin_file" > "$tmp/out" 2> "$tmp/err"
+            status=$?
+            if [ "$status" -eq "$expected_exit" ] && \
+               diff -q "$script_dir/language/$name.expected" "$tmp/out" > /dev/null; then
+                pass=$((pass + 1))
+            else
+                echo "FAIL $variant run $name (exit $status, expected $expected_exit)"
+                cat "$tmp/err"
+                fail=1
+            fi
         else
             echo "FAIL $variant run $name"
             cat "$tmp/err"
