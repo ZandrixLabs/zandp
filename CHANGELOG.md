@@ -1,8 +1,29 @@
 # Changelog
 
+## 0.5.0 — 2026-12-29
+
+0.5.0 is the latest release. We pulled it forward from 30 Dec, and
+that meant cutting scope rather than moving the date or skipping
+tests: `exit(code)` and `file_exists(path)` ship; `read_file`,
+`write_file`, `write_bytes`, and `args` do not. They are next, as
+the first work of self-hosting.
+
+`exit(code)` ends the program with the given code and never
+returns. One integer argument from 0 to 255; wrong arity is a
+compile error, anything else is a runtime error and the program
+exits 1. `file_exists(path)` returns 1 when the path exists and 0
+when it does not.
+
+Tests: Linux x86-64 suite 164/164 (67 language, 52 compile-error,
+45 runtime), tool tests 6/6, all six variants rebuild with the
+right format. Linux ARM64 and Windows x86-64 were not re-run for
+this release (no qemu/Wine in the release environment); macOS
+x86-64, macOS ARM64, and Windows ARM64 are structural only,
+runtime unverified.
+
 ## 0.4.0 — 2026-12-28
 
-0.4.0 is the latest release: the five increments below — text
+0.4.0 was: the five increments below — text
 values, integer lists, dictionaries, `input()`/`int()`, and
 `chr()`/`str()`/`substr()`. Next is 0.5.0 (unreleased): files.
 
@@ -121,7 +142,7 @@ messages together.
 
 Core compiler is 12,645 bytes. Test suite is 153 programs (64
 language, 48 compile-error, 41 runtime-error). zandp-macos-arm64 is included but unverified: it has not run on macOS ARM64 hardware or CI (the macos-14 runner was retired before it started). zandp-macos-x86_64 and zandp-windows-arm64.exe are structural checks only, not run. Linux x86-64, Linux ARM64 and Windows x86-64 passed 153/153.
-That closes the 0.4.0 increments; files are 0.5.0 (unreleased, next).
+That closes the 0.4.0 increments; files followed in 0.5.0.
 
 ## 0.3.0 — 2026-12-23
 

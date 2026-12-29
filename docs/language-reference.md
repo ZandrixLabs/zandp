@@ -1,4 +1,4 @@
-# ZandP language reference (0.4.0, latest release; next 0.5.0 unreleased)
+# ZandP language reference (0.5.0)
 
 What the stage-0 compiler implements in 0.2.0. The language didn't
 change from 0.1.0 — 0.2.0 added operating systems, not syntax. It's a
@@ -39,10 +39,11 @@ print(x)
 
 ## Values
 
-Four kinds. Signed 64-bit integers, text in double quotes, lists
-of integers, and dictionaries with text keys. In 0.2.0 there are
-only integers and text literals you can print. Text, lists, and
-dictionaries are values like any other in 0.4.0: store
+Four kinds on the development branch. Signed 64-bit integers,
+text in double quotes, lists of integers, and dictionaries with
+text keys. In 0.2.0 there are only integers and text literals you
+can print. Text, lists, and dictionaries are values like any other
+in 0.4.0: store
 them in variables, pass them to functions, return them.
 
 ```
@@ -66,7 +67,7 @@ ordering text against an integer is a runtime type error. Empty
 text is false in a condition, non-empty is true. There are no
 methods yet.
 
-Three more text builtins on the development branch. `chr(n)` is
+Three more text builtins shipped in 0.4.0. `chr(n)` is
 the inverse of `ord`: an integer from 0 to 255 becomes one-byte
 text, and anything outside that range is a runtime index error.
 `str(x)` is the inverse of `int()`: text stays itself, an integer
@@ -146,8 +147,10 @@ same as lists, and a dictionary compared with another kind is
 never equal. `print(d)`, `d + d`, and ordering dictionaries with
 `<` are runtime type errors.
 
-`len`, `ord`, `append`, `pop`, `has`, `int`, and `input` are
-builtin names when followed by `(`. Without the parenthesis
+`len`, `ord`, `append`, `pop`, `has`, `int`, `input`, `chr`,
+`str`, `substr`, `exit`, and `file_exists` are builtin names when
+followed by
+`(`. Without the parenthesis
 they're ordinary variables, so `append = 5` works; a function
 with one of those names can't be called, the builtin wins.
 
@@ -195,6 +198,56 @@ separate boolean type, so `print(True)` prints `1`, `True + True`
 is 2, and they combine with comparisons and `and`/`or`/`not` like
 any other integer. Both words are reserved; `Truex` and lowercase
 `true` are ordinary names. (New in 0.3.0.)
+
+## Ending a program
+
+In 0.5.0,
+`exit(code)` ends the program right there with the given exit
+code. The code is an integer from 0 to 255. `exit` never returns,
+so it works as a statement or inside an expression, and nothing
+after it runs:
+
+```zandp
+print("before")
+exit(3)
+print("after")   # never printed; the program exits with code 3
+```
+
+Output printed before the call is already out — print writes
+straight to stdout, there is no buffer to flush. A code that
+isn't an integer is a runtime type error, and a code outside
+0-255 stops the program with
+`zandp: runtime error: exit code out of range`; both errors exit
+with code 1. The wrong number of arguments, `exit()` or
+`exit(1, 2)`, is a compile error like the other builtins. There
+is no separate boolean type, so `exit(True)` exits with code 1,
+same as `exit(1)`. Reaching the end of the program without
+calling `exit` still exits with code 0.
+
+## Checking whether a file is there
+
+In 0.5.0,
+`file_exists(path)` returns 1 when the path exists and 0 when it
+does not. A directory counts as existing, so this answers "is
+something there", not "is it a regular file". An empty path and a
+path the operating system cannot check also give 0; there is no
+separate error for those. The path is handed to the operating
+system as a C string, so a NUL byte inside the text ends the path
+there — `file_exists("a" + chr(0) + "b")` checks `"a"`. Anything
+that isn't text is a runtime type error, and the wrong number of
+arguments is a compile error, like the other builtins.
+
+```zandp
+if file_exists("input.zp"):
+    print("found it")
+else:
+    print("not there")
+```
+
+Reading and writing files (`read_file`, `write_file`,
+`write_bytes`) and `args` were cut from 0.5.0 and land next, as
+the first work of self-hosting. For now `file_exists` is the only
+file builtin.
 
 ## Variables
 
@@ -458,7 +511,7 @@ output. Seriously, that one bites people. There is still only one
 message for every error — the line number is the whole diagnosis
 for now.
 
-## Limitations in 0.4.0
+## Limitations in 0.3.0
 
 - Six native variants: Linux, Windows, and
   macOS on x86-64 and ARM64. Android and iOS aren't supported, and
@@ -468,8 +521,8 @@ for now.
   x86-64 under Wine, Windows ARM64 through a qemu PE harness with
   kernel32 stubs, macOS structurally checked only, never run on a Mac.
 - Integers are signed 64-bit.
-- No floats, classes, imports, or `elif` yet; files are 0.5.0
-  (unreleased, next). (0.3.0 control flow — `else if`, `and`/`or`/`not`,
+- No floats, classes, imports, or `elif` yet. Text variables,
+  integer lists, dictionaries, and `input()`/`int()` shipped in 0.4.0. (0.3.0 control flow — `else if`, `and`/`or`/`not`,
   `True`/`False`, `break`/`continue`, `for` over `range`, augmented
   assignment, error line numbers — ships in 0.3.0.)
 - Functions must be defined before use, at the top level only.
