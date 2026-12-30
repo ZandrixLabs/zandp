@@ -50,9 +50,22 @@ run on a Mac.
 
 First stage-1 slice is in too: `src/stage1/lexer.zp`, a lexer
 written in ZandP using `args()` and `read_file`, compiled by
-stage-0 and checked on a sample program. It prints NAME, INT,
-TEXT, and SYM tokens, one per line. Indentation tokens come
-with the parser slice; this is a start, not a compiler yet.
+stage-0. It prints NAME, INT, TEXT, and SYM tokens, one per
+line. The second slice adds what a parser needs from it:
+NEWLINE at the end of each logical line, INDENT and DEDENT
+for blocks (exactly 4 spaces per level, as stage-0 accepts;
+anything else is an ERROR token), and the augmented
+assignment operators `+=`, `-=`, `*=`, `/=`, `%=` as single
+SYM tokens. Blank lines and comment-only lines produce
+nothing. There is no bracket continuation, because statements
+are one per line. An unterminated text literal is an ERROR
+token instead of running past the end of the line. The lexer
+runs over every `.zp` file in the repo in the tool tests
+(191 files); the only ERROR tokens in that corpus come from
+the two error tests for bad indentation and unterminated
+text. Eight lexer tests in `tests/test_stage1_lexer.py`
+cover this; the native suite is unchanged at 182/182. This
+is still a start, not a compiler yet.
 
 ## 0.5.0 — 2026-12-29
 
