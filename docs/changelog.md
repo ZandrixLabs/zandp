@@ -63,17 +63,24 @@ indented to exits 1 instead of guessing. Augmented assignment
 Second stage-1 slice: `src/stage1/parser.zp`, a recursive-descent
 parser written in ZandP, compiled by stage-0. It reads a lexer
 token dump and prints an S-expression tree; it stores no AST
-yet. It covers `def`, `if`/`else if`/`else`, `while`, `return`,
-assignment and augmented assignment, and expression statements,
-with `or`/`and`/`not`, one comparison, `+ -`, `* / %`, unary
-`-`, calls, indexing, and INT/TEXT/NAME atoms. `for`,
-`break`/`continue`, list and dict literals, and index assignment
-are the next slice, so files using them fail loud for now, as
-error-corpus files should. One self-recursive `parse(mode)`
-function does the work, because stage-0 requires functions to be
-defined before use and mutually recursive rule functions do not
-compile. Errors name the token index, kind, and text; tokens
-carry no line numbers yet.
+yet. It covers `def`, `if`/`else if`/`else`, `while`, `for`,
+`break`/`continue`, `return`, assignment and augmented assignment
+(including index targets like `xs[0] = 9` and `d["k"] += 1`),
+and expression statements, with `or`/`and`/`not`, one comparison,
+`+ -`, `* / %`, unary `-`, calls, indexing, list and dict
+literals (trailing comma included, as stage-0 accepts), and
+INT/TEXT/NAME atoms. One self-recursive `parse(mode)` function
+does the work, because stage-0 requires functions to be defined
+before use and mutually recursive rule functions do not compile.
+Errors name the token index, kind, and text; tokens carry no
+line numbers yet. Whether `break`/`continue` sit inside a loop
+is not checked at this stage. Over the 191-file corpus the
+parser now accepts 173 files (up from 123 in the first slice);
+the 18 it rejects are all compile-error test files, which
+should fail loud. Parser tests 13/13 and the stage-0 suite
+182/182 on Linux x86-64; other variants were not run for this
+increment, and macOS/Windows ARM64 stay structural only,
+runtime unverified.
 
 ## 0.5.0 — 2026-12-29
 

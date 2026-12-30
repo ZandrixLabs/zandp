@@ -1,4 +1,4 @@
-# Stage-1 parser, first slice. Written in ZandP, compiled by
+# Stage-1 parser. Written in ZandP, compiled by
 # stage-0. Reads a token dump in the lexer format (KIND text
 # per line, bare NEWLINE/INDENT/DEDENT) and prints an
 # S-expression parse tree. It builds no AST storage yet:
@@ -9,12 +9,15 @@
 # later increment; tokens carry no line numbers yet, so
 # errors name the token index, kind and text.
 #
-# Grammar covered: def/if/else if/else/while/return, assignment
-# and augmented assignment, expression statements; expressions
+# Grammar covered: def/if/else if/else/while/for/return,
+# break/continue, assignment and augmented assignment (plain
+# name and index targets), expression statements; expressions
 # with or/and/not, one comparison, + -, * / %, unary -, calls,
-# indexing, INT/TEXT/NAME atoms, parenthesised expressions.
-# for/break/continue, list/dict literals and index assignment
-# are the next slice. Anything else fails loud, exit 1.
+# indexing, list and dict literals, INT/TEXT/NAME atoms,
+# parenthesised expressions. Anything else fails loud, exit 1.
+# Whether break/continue sit inside a loop is not checked here;
+# that is a later semantic pass, same as stage-0 compile errors
+# for break outside a loop staying a compile-time check.
 #
 # One parse(mode) function, not one function per rule: stage-0
 # requires functions defined before use, so mutually recursive
@@ -77,6 +80,38 @@ def parse(mode):
             return "(text " + adv() + ")"
         if kind() == "NAME":
             return "(name " + adv() + ")"
+        if is_sym("["):
+            adv()
+            items = ""
+            if not is_sym("]"):
+                items = parse(4)
+                while is_sym(","):
+                    adv()
+                    if is_sym("]"):
+                        break
+                    items = items + " " + parse(4)
+            expect_sym("]")
+            if len(items) > 0:
+                return "(list " + items + ")"
+            return "(list)"
+        if is_sym("{"):
+            adv()
+            pairs = ""
+            if not is_sym("}"):
+                k = parse(4)
+                expect_sym(":")
+                pairs = "(pair " + k + " " + parse(4) + ")"
+                while is_sym(","):
+                    adv()
+                    if is_sym("}"):
+                        break
+                    k = parse(4)
+                    expect_sym(":")
+                    pairs = pairs + " (pair " + k + " " + parse(4) + ")"
+            expect_sym("}")
+            if len(pairs) > 0:
+                return "(dict " + pairs + ")"
+            return "(dict)"
         if is_sym("("):
             adv()
             e = parse(4)
@@ -188,6 +223,23 @@ def parse(mode):
         cond = parse(4)
         expect_sym(":")
         return "(while " + cond + " (suite " + parse(1) + "))"
+    if is_name("for"):
+        adv()
+        name = expect_kind("NAME")
+        if not is_name("in"):
+            return fail("NAME in")
+        adv()
+        it = parse(4)
+        expect_sym(":")
+        return "(for " + name + " " + it + " (suite " + parse(1) + "))"
+    if is_name("break"):
+        adv()
+        expect_kind("NEWLINE")
+        return "(break)"
+    if is_name("continue"):
+        adv()
+        expect_kind("NEWLINE")
+        return "(continue)"
     if is_name("return"):
         adv()
         if kind() == "NEWLINE":
@@ -196,18 +248,21 @@ def parse(mode):
         e = parse(4)
         expect_kind("NEWLINE")
         return "(return " + e + ")"
-    if kind() == "NAME" and st["pos"] + 1 < st["count"]:
-        if tk[str(st["pos"] + 1)] == "SYM":
-            op = tt[str(st["pos"] + 1)]
-            if op == "=" or op == "+=" or op == "-=" or op == "*=" or op == "/=" or op == "%=":
-                name = adv()
-                adv()
-                e = parse(4)
-                expect_kind("NEWLINE")
-                if op == "=":
-                    return "(assign " + name + " " + e + ")"
-                return "(augassign " + op + " " + name + " " + e + ")"
     e = parse(4)
+    if is_sym("=") or is_sym("+=") or is_sym("-=") or is_sym("*=") or is_sym("/=") or is_sym("%="):
+        op = adv()
+        v = parse(4)
+        expect_kind("NEWLINE")
+        if substr(e, 0, 6) == "(name ":
+            name = substr(e, 6, len(e) - 7)
+            if op == "=":
+                return "(assign " + name + " " + v + ")"
+            return "(augassign " + op + " " + name + " " + v + ")"
+        if substr(e, 0, 7) == "(index ":
+            if op == "=":
+                return "(indexassign " + e + " " + v + ")"
+            return "(indexaugassign " + op + " " + e + " " + v + ")"
+        return fail("assignment target")
     expect_kind("NEWLINE")
     return "(expr " + e + ")"
 
