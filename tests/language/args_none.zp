@@ -1,0 +1,5 @@
+print(len(args()))
+if args():
+    print("some")
+else:
+    print("none")

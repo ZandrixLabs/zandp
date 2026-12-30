@@ -7,7 +7,11 @@ the `.expected` file contains. A language program that ends with a
 non-zero code on purpose (an `exit()` test) records that code as a
 number in a matching `.expected_exit` file instead. A matching `.stdin` file, when present,
 is fed to the program when it runs; without one the program reads from
-`/dev/null`, so `input()` sees end of input.
+`/dev/null`, so `input()` sees end of input. A matching `.args` file,
+when present, holds whitespace-separated words passed as the
+program's command-line arguments, for `args()` tests. A few language
+tests write files; they use `zandp-test-*.txt` names in the working
+directory (gitignored) and read them back in the same program.
 
 The programs in `error/` are the opposite: each one is invalid, and
 compiling it must fail with exit code 1, nothing on stdout, and
@@ -90,7 +94,12 @@ call, nothing after it, and the exit code itself (3, recorded in
 `exit_code.expected_exit`, reached through an expression).
 `file_exists` covers an existing path (`.`), a missing one, the
 empty path, use in a condition and as a statement, and the name
-as an ordinary variable without parentheses.
+as an ordinary variable without parentheses. `file_io` covers
+write/read round-trip, truncation, and empty files; `write_bytes`
+covers raw bytes including 0 and 255; `args` and `args_none` cover
+the argument list with and without arguments. The runtime cases
+add a missing `read_file`, a bad `write_file` directory, an
+out-of-range byte, and appending to the `args()` list.
 
 Run everything with:
 

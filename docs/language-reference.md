@@ -148,7 +148,8 @@ never equal. `print(d)`, `d + d`, and ordering dictionaries with
 `<` are runtime type errors.
 
 `len`, `ord`, `append`, `pop`, `has`, `int`, `input`, `chr`,
-`str`, `substr`, `exit`, and `file_exists` are builtin names when
+`str`, `substr`, `exit`, `file_exists`, `read_file`,
+`write_file`, `write_bytes`, and `args` are builtin names when
 followed by
 `(`. Without the parenthesis
 they're ordinary variables, so `append = 5` works; a function
@@ -244,10 +245,78 @@ else:
     print("not there")
 ```
 
-Reading and writing files (`read_file`, `write_file`,
-`write_bytes`) and `args` were cut from 0.5.0 and land next, as
-the first work of self-hosting. For now `file_exists` is the only
-file builtin.
+## Reading and writing files
+
+These four builtins were cut from 0.5.0 and are on the
+development branch, unreleased, as the first work of
+self-hosting. 0.5.0 is still the latest release.
+
+`read_file(path)` returns the whole file as text, byte for
+byte, NUL bytes included, so `len` of the result is the file
+size. A missing or unreadable file stops the program with
+`zandp: runtime error: cannot read file` and exit code 1; a
+directory counts as unreadable. Check first with `file_exists`
+if a missing file is expected rather than an error.
+
+`write_file(path, text)` creates the file if it is not there
+and truncates it if it is, writes the text, and returns the
+number of bytes written. `write_bytes(path, list)` does the
+same from an integer list, one byte per element, which is how
+a program writes binary output. Every element is checked to be
+0-255 before the file is opened: an element outside that range
+stops the program with
+`zandp: runtime error: byte out of range` and exit code 1, and
+an existing file at that path is left untouched. A file that
+cannot be created or written is
+`zandp: runtime error: cannot write file`, exit code 1; a
+write that fails partway can leave a partial file. New files
+are created mode 0644 where the system has file modes.
+
+```zandp
+n = write_file("out.txt", "hello\n")
+print(n)                 # 6
+print(read_file("out.txt"))
+m = write_bytes("out.bin", [72, 105, 0, 255])
+print(m)                 # 4
+```
+
+Paths go to the operating system as C strings, same as
+`file_exists`, so a NUL byte in the text ends the path there.
+Anything that isn't text for the path, text for `write_file`'s
+second argument, or an integer list for `write_bytes`'s is a
+runtime type error. The wrong number of arguments is a compile
+error, like the other builtins.
+
+## Command-line arguments
+
+`args()` returns the arguments the program was run with, the
+program name excluded, as a list of text:
+
+```zandp
+xs = args()
+print(len(xs))
+if len(xs) > 0:
+    print(xs[0])
+```
+
+Integer lists only hold integers, so this is its own kind of
+list. `len(xs)`, `xs[i]` (0-based, negative from the end, out
+of bounds is a runtime error), and `pop(xs)` work and give
+back text, and an empty argument list is false in a condition.
+`append` and index assignment on it are runtime type errors,
+printing the list itself is a type error, and `==` compares
+identity, same as the other lists. Each `args()` call builds a
+fresh list of fresh texts, so popping one call's list does not
+change another's. `args` takes no arguments; `args(1)` is a
+compile error.
+
+On Linux and macOS the arguments are the operating system's,
+exactly as passed, empty strings included. On Windows the
+command line is one string and we split it ourselves: spaces
+and tabs separate tokens, a token that starts with a double
+quote runs to the closing quote with the quotes left out, and
+backslashes are ordinary characters. That covers the usual
+cases but is not the full Windows quoting rules.
 
 ## Variables
 

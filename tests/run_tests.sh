@@ -7,7 +7,9 @@
 # exactly its .expected file. Each tests/runtime/*.zp must compile, then exit 1 when run
 # with stderr exactly matching its .expected_error file. A matching
 # .stdin file, when present, is fed to the program; otherwise the
-# program reads from /dev/null, so input() sees EOF. Each
+# program reads from /dev/null, so input() sees EOF. A matching
+# .args file holds command-line arguments for args(), split on
+# whitespace; without one the program runs with no arguments. Each
 # tests/error/*.zp must fail to compile with exit code 1,
 # nothing on stdout, and stderr exactly matching its .expected_error
 # file, line number included.
@@ -42,7 +44,12 @@ for src in "$script_dir"/language/*.zp; do
     if [ -e "$script_dir/language/$name.expected_exit" ]; then
         expected_exit=$(cat "$script_dir/language/$name.expected_exit")
     fi
-    "$exe" < "$stdin_file" > "$out" 2> "$err"
+    prog_args=""
+    if [ -e "$script_dir/language/$name.args" ]; then
+        prog_args=$(cat "$script_dir/language/$name.args")
+    fi
+    # shellcheck disable=SC2086 # .args words are split on purpose
+    "$exe" $prog_args < "$stdin_file" > "$out" 2> "$err"
     status=$?
     if [ "$status" -ne "$expected_exit" ]; then
         echo "FAIL $name (program exited $status, expected $expected_exit)"

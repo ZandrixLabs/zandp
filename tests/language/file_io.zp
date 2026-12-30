@@ -1,0 +1,7 @@
+print(write_file("zandp-test-file-io.txt", "hello"))
+print(read_file("zandp-test-file-io.txt"))
+print(write_file("zandp-test-file-io.txt", "hi"))
+print(read_file("zandp-test-file-io.txt"))
+print(write_file("zandp-test-file-io.txt", ""))
+print(len(read_file("zandp-test-file-io.txt")))
+print(file_exists("zandp-test-file-io.txt"))

@@ -14,6 +14,8 @@ generated files clearly separated from them.
   `header-pe-arm64`, `header-macho-arm64`, ...), generated-program
   runtimes, host I/O shims for Windows and ARM64, and the ARM64
   templates and emit helpers.
+- `stage1/` — the compiler rewritten in ZandP itself, starting
+  with `lexer.zp`. Compiled by stage-0 for now.
 - `generated/` — output of `tools/make_variants.py`: the listing and
   hex for each of the six native compiler variants
   (`zandp-<os>-<arch>`). Checked in so anyone can read exactly what
@@ -26,10 +28,11 @@ To rebuild everything:
 
 That writes the six compiler binaries to `dist/` (gitignored; they ship
 as release assets). The 0.2.0 core compiler is 4,886 bytes; on the
-development branch the core is 12,938 bytes after the 0.3.0 control
+development branch the core is 14,270 bytes after the 0.3.0 control
 flow, the 0.4.0 text, integer-list, dictionary, and input
-increments, and the first two 0.5.0 increments, `exit(code)` and
-`file_exists(path)`. It does not change
+increments, the 0.5.0 increments `exit(code)` and
+`file_exists(path)`, and the unreleased self-hosting builtins
+`read_file`, `write_file`, `write_bytes`, and `args`. It does not change
 unless the core listing changes on purpose.
 
 The long version, including what mechanical help was used and what

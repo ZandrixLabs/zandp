@@ -1,5 +1,59 @@
 # Changelog
 
+## Unreleased
+
+The four builtins cut from 0.5.0 are on the development branch
+now, as the first work of self-hosting. They are not in a release
+yet; 0.5.0 below is still the latest release.
+
+`read_file(path)` returns the whole file as text, byte for byte,
+NUL bytes included. A missing or unreadable file, a directory
+included, stops the program with
+`zandp: runtime error: cannot read file` and exit code 1.
+`write_file(path, text)` creates the file or truncates it,
+writes the text, and returns the number of bytes written; a
+failure is `zandp: runtime error: cannot write file`, exit 1.
+`write_bytes(path, list)` writes an integer list as raw bytes.
+Every element is checked to be 0-255 before the file is opened,
+so a bad element (`zandp: runtime error: byte out of range`,
+exit 1) leaves an existing file untouched. That is the builtin
+the stage-1 compiler will emit executables with.
+
+`args()` returns the command-line arguments, program name
+excluded, as a list of text. Integer lists only hold integers,
+so this is a separate kind of list: `len`, indexing (negative
+from the end), and `pop` work and give back text; `append` and
+index assignment are type errors, and printing the list itself
+is a type error too. Each call builds a fresh list. On Windows
+the command line is split on spaces and tabs, and a token that
+starts with a double quote runs to the closing quote, quotes
+not included; backslashes are ordinary characters. That is
+simpler than the full Windows quoting rules, and it is what we
+document rather than pretend otherwise.
+
+Paths are handed to the operating system as C strings, same as
+`file_exists`, so a NUL byte in the text ends the path there.
+New files are created mode 0644 where the system has modes.
+
+Tests: Linux x86-64 suite 182/182 (71 language, 59
+compile-error, 52 runtime), tool tests 6/6, all six variants
+rebuild with the right format (14,431 to 28,989 bytes; core
+compiler 14,270 bytes). Linux ARM64 and Windows x86-64 were not
+run for this increment (no qemu/Wine in this environment);
+macOS x86-64, macOS ARM64, and Windows ARM64 are structural
+only, runtime unverified. The new ARM64 and Windows/macOS x86-64
+runtime code was checked by disassembling it and comparing
+against the listing comments, which also caught a wrong
+add-immediate encoding in the macOS ARM64 allocator that
+predates this work; that is fixed here, but it has still never
+run on a Mac.
+
+First stage-1 slice is in too: `src/stage1/lexer.zp`, a lexer
+written in ZandP using `args()` and `read_file`, compiled by
+stage-0 and checked on a sample program. It prints NAME, INT,
+TEXT, and SYM tokens, one per line. Indentation tokens come
+with the parser slice; this is a start, not a compiler yet.
+
 ## 0.5.0 — 2026-12-29
 
 0.5.0 is the latest release. We pulled it forward from 30 Dec, and

@@ -1,0 +1,7 @@
+print(write_bytes("zandp-test-bytes.txt", [72, 105, 10]))
+print(read_file("zandp-test-bytes.txt"))
+s = read_file("zandp-test-bytes.txt")
+print(len(s))
+print(ord(substr(s, 0, 1)))
+print(write_bytes("zandp-test-bytes.txt", []))
+print(len(read_file("zandp-test-bytes.txt")))

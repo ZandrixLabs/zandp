@@ -45,7 +45,12 @@ run_variant() {
         fi
         if $runner "$compiler" < "$src" > "$tmp/prog" 2> "$tmp/err" && \
            chmod +x "$tmp/prog"; then
-            $runner "$tmp/prog" < "$stdin_file" > "$tmp/out" 2> "$tmp/err"
+            prog_args=""
+            if [ -e "$script_dir/language/$name.args" ]; then
+                prog_args=$(cat "$script_dir/language/$name.args")
+            fi
+            # shellcheck disable=SC2086 # .args words are split on purpose
+            $runner "$tmp/prog" $prog_args < "$stdin_file" > "$tmp/out" 2> "$tmp/err"
             status=$?
             if [ "$status" -eq "$expected_exit" ] && \
                diff -q "$script_dir/language/$name.expected" "$tmp/out" > /dev/null; then

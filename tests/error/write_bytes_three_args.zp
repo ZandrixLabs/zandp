@@ -1,0 +1,1 @@
+x = write_bytes("a.txt", [1], [2])

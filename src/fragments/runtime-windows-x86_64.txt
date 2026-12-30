@@ -12,6 +12,174 @@ tpl_exit:
 48 8b 00                                        ; mov rax,[rax]
 ff d0                                           ; call rax
 runtime_template:
+; args(): the command-line arguments as a text list (tag 4),
+; program name excluded. Each call builds a fresh list of fresh
+; text values, so pop() on one result does not affect the next
+; call. len(), indexing, and pop() work as on a list and give
+; text; append() and index assignment are type errors, because
+; integer lists (tag 2) stay integer-only. tpl_args_init runs as
+; the first generated instruction and captures argc/argv (or the
+; Windows command line) into the cells past the heap-top slot,
+; before user code can move the stack.
+tpl_args_init:
+55                                              ; push rbp
+48 89 e5                                        ; mov rbp,rsp
+48 83 e4 f0                                     ; and rsp,-16 (align for Win64 calls)
+48 83 ec 20                                     ; sub rsp,32 (shadow space)
+48 b8 88 10 40 00 00 00 00 00                   ; mov rax,0x401088 (IAT GetCommandLineA)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax (GetCommandLineA)
+48 a3 08 11 41 00 00 00 00 00                   ; mov [0x411108],rax (command line cell)
+48 8d 65 00                                     ; lea rsp,[rbp]
+5d                                              ; pop rbp
+c3                                              ; ret
+; The Windows command line is one string. Tokens are split on
+; spaces and tabs; a token that starts with a double quote runs
+; to the closing quote and the quotes are not part of the value.
+; Backslashes are ordinary bytes. That covers paths and flags;
+; it is not the full CommandLineToArgvW quoting rules.
+rt_cmd_skip_spaces:
+41 0f b6 06                                     ; movzx rax,byte [r14]
+3c 20                                           ; cmp al,32 (space)
+74 @rel8:rt_cmd_space_adv                       ; je advance
+3c 09                                           ; cmp al,9 (tab)
+74 @rel8:rt_cmd_space_adv                       ; je advance
+c3                                              ; ret
+rt_cmd_space_adv:
+49 ff c6                                        ; inc r14 (cursor)
+e9 @rel32:rt_cmd_skip_spaces                    ; jmp skip spaces
+rt_cmd_skip_token:
+41 80 3e 22                                     ; cmp byte [r14],34 (quote?)
+74 @rel8:rt_cmd_skip_quoted                     ; je quoted token
+rt_cmd_skip_plain:
+41 0f b6 06                                     ; movzx rax,byte [r14]
+48 85 c0                                        ; test rax,rax
+74 @rel8:rt_cmd_skip_done                       ; je done (end of string)
+3c 20                                           ; cmp al,32 (space)
+74 @rel8:rt_cmd_skip_done                       ; je done
+3c 09                                           ; cmp al,9 (tab)
+74 @rel8:rt_cmd_skip_done                       ; je done
+49 ff c6                                        ; inc r14 (cursor)
+e9 @rel32:rt_cmd_skip_plain                     ; jmp plain token
+rt_cmd_skip_quoted:
+49 ff c6                                        ; inc r14 (past opening quote)
+rt_cmd_skip_qloop:
+41 0f b6 06                                     ; movzx rax,byte [r14]
+48 85 c0                                        ; test rax,rax
+74 @rel8:rt_cmd_skip_done                       ; je done (unterminated quote)
+3c 22                                           ; cmp al,34 (closing quote)
+74 @rel8:rt_cmd_skip_qdone                      ; je quoted done
+49 ff c6                                        ; inc r14 (cursor)
+e9 @rel32:rt_cmd_skip_qloop                     ; jmp quoted token
+rt_cmd_skip_qdone:
+49 ff c6                                        ; inc r14 (past closing quote)
+rt_cmd_skip_done:
+c3                                              ; ret
+runtime_args:
+53                                              ; push rbx
+41 56                                           ; push r14
+41 57                                           ; push r15
+41 b8 18 00 00 00                               ; mov r8d,24 (header size)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (header)
+48 c7 03 00 00 00 00                            ; mov qword [rbx],0 (length)
+48 c7 43 08 04 00 00 00                         ; mov qword [rbx+8],4 (capacity)
+41 b8 20 00 00 00                               ; mov r8d,32 (4 elements)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 43 10                                     ; mov [rbx+16],rax (element array)
+4c 8b 34 25 08 11 41 00                         ; mov r14,[0x411108] (command line)
+e8 @rel32:rt_cmd_skip_spaces                    ; call skip spaces
+41 80 3e 00                                     ; cmp byte [r14],0
+0f 84 @rel32:rt_args_done                       ; je done (empty command line)
+e8 @rel32:rt_cmd_skip_token                     ; call skip program name
+rt_args_loop:
+e8 @rel32:rt_cmd_skip_spaces                    ; call skip spaces
+41 80 3e 00                                     ; cmp byte [r14],0
+0f 84 @rel32:rt_args_done                       ; je done
+41 80 3e 22                                     ; cmp byte [r14],34 (quote?)
+0f 84 @rel32:rt_args_quoted                     ; je quoted token
+4d 89 f7                                        ; mov r15,r14 (token start)
+rt_args_scan:
+41 0f b6 06                                     ; movzx rax,byte [r14]
+48 85 c0                                        ; test rax,rax
+0f 84 @rel32:rt_args_tok_done                   ; je token done
+3c 20                                           ; cmp al,32 (space)
+0f 84 @rel32:rt_args_tok_done                   ; je token done
+3c 09                                           ; cmp al,9 (tab)
+0f 84 @rel32:rt_args_tok_done                   ; je token done
+49 ff c6                                        ; inc r14 (cursor)
+e9 @rel32:rt_args_scan                          ; jmp scan
+rt_args_quoted:
+49 ff c6                                        ; inc r14 (past opening quote)
+4d 89 f7                                        ; mov r15,r14 (token start)
+rt_args_qscan:
+41 0f b6 06                                     ; movzx rax,byte [r14]
+48 85 c0                                        ; test rax,rax
+0f 84 @rel32:rt_args_tok_done                   ; je token done (unterminated quote)
+3c 22                                           ; cmp al,34 (closing quote)
+0f 84 @rel32:rt_args_qtok_done                  ; je quoted token done
+49 ff c6                                        ; inc r14 (cursor)
+e9 @rel32:rt_args_qscan                         ; jmp quoted scan
+rt_args_qtok_done:
+4c 89 f0                                        ; mov rax,r14 (cursor)
+4c 29 f8                                        ; sub rax,r15 (token length)
+49 ff c6                                        ; inc r14 (past closing quote)
+e9 @rel32:rt_args_have_len                      ; jmp have length
+rt_args_tok_done:
+4c 89 f0                                        ; mov rax,r14 (cursor)
+4c 29 f8                                        ; sub rax,r15 (token length)
+rt_args_have_len:
+41 56                                           ; push r14 (cursor)
+41 57                                           ; push r15 (token start)
+50                                              ; push rax (token length)
+4c 8b 04 24                                     ; mov r8,[rsp] (length)
+49 83 c0 09                                     ; add r8,9 (header + terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+50                                              ; push rax (object)
+48 8b 4c 24 08                                  ; mov rcx,[rsp+8] (length)
+48 89 08                                        ; mov [rax],rcx (length)
+48 8d 78 08                                     ; lea rdi,[rax+8] (dest bytes)
+48 8b 74 24 10                                  ; mov rsi,[rsp+16] (token start)
+e8 @rel32:rt_copy                               ; call copy
+c6 07 00                                        ; mov byte [rdi],0 (terminator)
+58                                              ; pop rax (object)
+48 83 c4 10                                     ; add rsp,16 (length and start, discard)
+50                                              ; push rax (object)
+48 8b 03                                        ; mov rax,[rbx] (length)
+48 3b 43 08                                     ; cmp rax,[rbx+8] (capacity)
+0f 82 @rel32:rt_args_store                      ; jb store (room left)
+48 8b 43 08                                     ; mov rax,[rbx+8] (capacity)
+48 01 c0                                        ; add rax,rax (double it)
+50                                              ; push rax (new capacity)
+49 89 c0                                        ; mov r8,rax
+49 c1 e0 03                                     ; shl r8,3 (array bytes)
+e8 @rel32:runtime_alloc                         ; call alloc
+50                                              ; push rax (new array)
+48 8b 73 10                                     ; mov rsi,[rbx+16] (old array)
+48 89 c7                                        ; mov rdi,rax (new array)
+48 8b 0b                                        ; mov rcx,[rbx] (length)
+48 c1 e1 03                                     ; shl rcx,3 (bytes to copy)
+e8 @rel32:rt_copy                               ; call copy
+58                                              ; pop rax (new array)
+48 89 43 10                                     ; mov [rbx+16],rax (array)
+58                                              ; pop rax (new capacity)
+48 89 43 08                                     ; mov [rbx+8],rax (capacity)
+rt_args_store:
+48 8b 03                                        ; mov rax,[rbx] (length)
+48 8b 4b 10                                     ; mov rcx,[rbx+16] (array)
+48 8b 14 24                                     ; mov rdx,[rsp] (object)
+48 89 14 c1                                     ; mov [rcx+rax*8],rdx (element)
+48 ff 03                                        ; inc qword [rbx] (length)
+48 83 c4 08                                     ; add rsp,8 (object, discard)
+41 5e                                           ; pop r14 (cursor)
+e9 @rel32:rt_args_loop                          ; jmp loop
+rt_args_done:
+48 89 d8                                        ; mov rax,rbx (the text list)
+41 bc 04 00 00 00                               ; mov r12d,4 (text list tag)
+41 5f                                           ; pop r15
+41 5e                                           ; pop r14
+5b                                              ; pop rbx
+c3                                              ; ret
 runtime_print_int:
 55                                              ; push rbp
 48 89 e5                                        ; mov rbp,rsp
@@ -255,7 +423,7 @@ c3                                              ; ret
 runtime_len:
 49 83 fc 00                                     ; cmp r12,0 (int?)
 74 @rel8:rt_len_type                            ; je type error
-49 83 fc 03                                     ; cmp r12,3 (text, list, or dict?)
+49 83 fc 04                                     ; cmp r12,4 (text, list, dict, or args?)
 77 @rel8:rt_len_type                            ; ja type error
 48 8b 00                                        ; mov rax,[rax] (length)
 45 31 e4                                        ; xor r12d,r12d
@@ -430,6 +598,219 @@ ff d0                                           ; call rax
 48 8d 65 00                                     ; lea rsp,[rbp]
 5d                                              ; pop rbp
 c3                                              ; ret
+; read_file(path): the whole file as text, byte for byte. A
+; missing or unreadable file (a directory counts) is the runtime
+; error "cannot read file", exit 1. The buffer starts at 4096
+; bytes of capacity and doubles in the arena when it fills.
+runtime_read_file:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+55                                              ; push rbp
+48 89 e5                                        ; mov rbp,rsp
+53                                              ; push rbx
+41 56                                           ; push r14
+41 57                                           ; push r15
+48 8d 48 08                                     ; lea rcx,[rax+8] (path bytes)
+ba 00 00 00 80                                  ; mov edx,0x80000000 (GENERIC_READ)
+41 b8 03 00 00 00                               ; mov r8d,3 (share read and write)
+45 31 c9                                        ; xor r9d,r9d (no security attributes)
+48 83 e4 f0                                     ; and rsp,-16 (align for Win64 calls)
+48 83 ec 40                                     ; sub rsp,64 (shadow space, args 5-7)
+48 c7 44 24 20 03 00 00 00                      ; mov qword [rsp+32],3 (OPEN_EXISTING)
+48 c7 44 24 28 80 00 00 00                      ; mov qword [rsp+40],0x80 (FILE_ATTRIBUTE_NORMAL)
+48 c7 44 24 30 00 00 00 00                      ; mov qword [rsp+48],0 (no template)
+48 b8 78 10 40 00 00 00 00 00                   ; mov rax,0x401078 (IAT CreateFileA)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 83 f8 ff                                     ; cmp rax,-1 (INVALID_HANDLE_VALUE)
+0f 84 @rel32:runtime_read_error                 ; je cannot read file
+49 89 c6                                        ; mov r14,rax (handle)
+48 8d 65 e8                                     ; lea rsp,[rbp-24] (restore frame stack)
+41 56                                           ; push r14 (handle)
+41 b8 09 10 00 00                               ; mov r8d,4105 (4096 capacity + header + terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (object)
+45 31 f6                                        ; xor r14d,r14d (length)
+41 bf 00 10 00 00                               ; mov r15d,4096 (capacity)
+rt_read_loop:
+4d 39 fe                                        ; cmp r14,r15 (length vs capacity)
+0f 82 @rel32:rt_read_read                       ; jb read (room left)
+4d 01 ff                                        ; add r15,r15 (double capacity)
+4d 89 f8                                        ; mov r8,r15
+49 83 c0 09                                     ; add r8,9 (header + terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+50                                              ; push rax (new object)
+48 8d 73 08                                     ; lea rsi,[rbx+8] (old bytes)
+48 8d 78 08                                     ; lea rdi,[rax+8] (new bytes)
+4c 89 f1                                        ; mov rcx,r14 (length)
+e8 @rel32:rt_copy                               ; call copy
+5b                                              ; pop rbx (new object)
+e9 @rel32:rt_read_loop                          ; jmp loop
+rt_read_read:
+48 83 e4 f0                                     ; and rsp,-16 (align for Win64 calls)
+48 83 ec 30                                     ; sub rsp,48 (shadow space, arg5, bytes read)
+48 8b 4d e0                                     ; mov rcx,[rbp-32] (handle)
+4a 8d 54 33 08                                  ; lea rdx,[rbx+r14+8] (free bytes)
+4d 89 f8                                        ; mov r8,r15 (capacity)
+4d 29 f0                                        ; sub r8,r14 (room)
+4c 8d 4c 24 28                                  ; lea r9,[rsp+40] (bytes read)
+48 c7 44 24 20 00 00 00 00                      ; mov qword [rsp+32],0 (overlapped NULL)
+48 b8 58 10 40 00 00 00 00 00                   ; mov rax,0x401058 (IAT ReadFile)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 85 c0                                        ; test rax,rax (ReadFile result)
+0f 84 @rel32:runtime_read_error                 ; je cannot read file
+8b 44 24 28                                     ; mov eax,[rsp+40] (bytes read)
+48 85 c0                                        ; test rax,rax
+0f 84 @rel32:rt_read_done                       ; je done (EOF)
+49 01 c6                                        ; add r14,rax (length)
+48 8d 65 e0                                     ; lea rsp,[rbp-32] (restore frame stack)
+e9 @rel32:rt_read_loop                          ; jmp loop
+rt_read_done:
+48 83 e4 f0                                     ; and rsp,-16
+48 83 ec 20                                     ; sub rsp,32 (shadow space)
+48 8b 4d e0                                     ; mov rcx,[rbp-32] (handle)
+48 b8 80 10 40 00 00 00 00 00                   ; mov rax,0x401080 (IAT CloseHandle)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+4c 89 33                                        ; mov [rbx],r14 (length)
+42 c6 44 33 08 00                               ; mov byte [rbx+r14+8],0 (terminator)
+48 89 d8                                        ; mov rax,rbx (the text)
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+48 8d 65 e8                                     ; lea rsp,[rbp-24]
+41 5f                                           ; pop r15
+41 5e                                           ; pop r14
+5b                                              ; pop rbx
+5d                                              ; pop rbp
+c3                                              ; ret
+; write_file(path, text): create or truncate path and write the
+; text byte for byte, returning the number of bytes written. A
+; file that cannot be opened or written is the runtime error
+; "cannot write file", exit 1; a write that fails part way may
+; leave a partial file. New files get mode 0644 where the OS has
+; modes. The path is a C string, as in file_exists.
+runtime_write_file:
+49 83 fc 01                                     ; cmp r12,1 (path text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 01                                     ; cmp r13,1 (text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 8d 71 08                                     ; lea rsi,[rcx+8] (text bytes)
+48 8b 11                                        ; mov rdx,[rcx] (length)
+e9 @rel32:rt_write_file_bytes                   ; jmp write helper
+; rt_write_file_bytes: rax = path text, rsi = bytes, rdx = length.
+; Returns rax = length, tag 0. Shared with write_bytes.
+rt_write_file_bytes:
+55                                              ; push rbp
+48 89 e5                                        ; mov rbp,rsp
+53                                              ; push rbx
+41 56                                           ; push r14
+41 57                                           ; push r15
+48 89 f3                                        ; mov rbx,rsi (bytes)
+49 89 d7                                        ; mov r15,rdx (remaining)
+52                                              ; push rdx (total)
+48 8d 48 08                                     ; lea rcx,[rax+8] (path bytes)
+ba 00 00 00 40                                  ; mov edx,0x40000000 (GENERIC_WRITE)
+41 b8 03 00 00 00                               ; mov r8d,3 (share read and write)
+45 31 c9                                        ; xor r9d,r9d (no security attributes)
+48 83 e4 f0                                     ; and rsp,-16 (align for Win64 calls)
+48 83 ec 40                                     ; sub rsp,64 (shadow space, args 5-7)
+48 c7 44 24 20 02 00 00 00                      ; mov qword [rsp+32],2 (CREATE_ALWAYS)
+48 c7 44 24 28 80 00 00 00                      ; mov qword [rsp+40],0x80 (FILE_ATTRIBUTE_NORMAL)
+48 c7 44 24 30 00 00 00 00                      ; mov qword [rsp+48],0 (no template)
+48 b8 78 10 40 00 00 00 00 00                   ; mov rax,0x401078 (IAT CreateFileA)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 83 f8 ff                                     ; cmp rax,-1 (INVALID_HANDLE_VALUE)
+0f 84 @rel32:runtime_write_error                ; je cannot write file
+49 89 c6                                        ; mov r14,rax (handle)
+48 8d 65 e0                                     ; lea rsp,[rbp-32] (restore frame stack)
+rt_write_loop:
+4d 85 ff                                        ; test r15,r15 (remaining)
+0f 84 @rel32:rt_write_done                      ; je done
+48 83 e4 f0                                     ; and rsp,-16 (align for Win64 calls)
+48 83 ec 30                                     ; sub rsp,48 (shadow space, arg5, bytes written)
+4c 89 f1                                        ; mov rcx,r14 (handle)
+48 89 da                                        ; mov rdx,rbx (bytes)
+4d 89 f8                                        ; mov r8,r15 (remaining)
+4c 8d 4c 24 28                                  ; lea r9,[rsp+40] (bytes written)
+48 c7 44 24 20 00 00 00 00                      ; mov qword [rsp+32],0 (overlapped NULL)
+48 b8 60 10 40 00 00 00 00 00                   ; mov rax,0x401060 (IAT WriteFile)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 85 c0                                        ; test rax,rax (WriteFile result)
+0f 84 @rel32:runtime_write_error                ; je cannot write file
+8b 44 24 28                                     ; mov eax,[rsp+40] (bytes written)
+48 85 c0                                        ; test rax,rax
+0f 84 @rel32:runtime_write_error                ; je cannot write file (no progress)
+48 01 c3                                        ; add rbx,rax (bytes)
+49 29 c7                                        ; sub r15,rax (remaining)
+48 8d 65 e0                                     ; lea rsp,[rbp-32] (restore frame stack)
+e9 @rel32:rt_write_loop                         ; jmp loop
+rt_write_done:
+48 83 e4 f0                                     ; and rsp,-16
+48 83 ec 20                                     ; sub rsp,32 (shadow space)
+4c 89 f1                                        ; mov rcx,r14 (handle)
+48 b8 80 10 40 00 00 00 00 00                   ; mov rax,0x401080 (IAT CloseHandle)
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax
+48 8b 45 e0                                     ; mov rax,[rbp-32] (total written)
+45 31 e4                                        ; xor r12d,r12d (int tag)
+48 8d 65 e8                                     ; lea rsp,[rbp-24]
+41 5f                                           ; pop r15
+41 5e                                           ; pop r14
+5b                                              ; pop rbx
+5d                                              ; pop rbp
+c3                                              ; ret
+; write_bytes(path, list): like write_file, but the bytes come
+; from an integer list, one byte per element. Every element is
+; checked to be 0-255 before the file is opened, so a bad element
+; is the runtime error "byte out of range", exit 1, and leaves
+; any existing file untouched. This is how a compiler written in
+; ZandP emits a binary. Returns the number of bytes written.
+runtime_write_bytes:
+49 83 fc 01                                     ; cmp r12,1 (path text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 02                                     ; cmp r13,2 (list?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+53                                              ; push rbx
+41 56                                           ; push r14
+41 57                                           ; push r15
+49 89 c6                                        ; mov r14,rax (path)
+48 89 cb                                        ; mov rbx,rcx (list)
+4c 8b 3b                                        ; mov r15,[rbx] (length)
+31 c9                                           ; xor ecx,ecx (index)
+rt_bytes_check:
+4c 39 f9                                        ; cmp rcx,r15 (index vs length)
+0f 83 @rel32:rt_bytes_checked                   ; jae checked
+48 8b 43 10                                     ; mov rax,[rbx+16] (array)
+48 8b 04 c8                                     ; mov rax,[rax+rcx*8] (element)
+48 3d ff 00 00 00                               ; cmp rax,255
+0f 87 @rel32:runtime_byte_error                 ; ja byte out of range (negative too)
+48 ff c1                                        ; inc rcx (index)
+e9 @rel32:rt_bytes_check                        ; jmp check
+rt_bytes_checked:
+4d 89 f8                                        ; mov r8,r15 (length)
+49 83 c0 10                                     ; add r8,16 (buffer slack)
+e8 @rel32:runtime_alloc                         ; call alloc
+50                                              ; push rax (buffer)
+31 c9                                           ; xor ecx,ecx (index)
+rt_bytes_fill:
+4c 39 f9                                        ; cmp rcx,r15 (index vs length)
+0f 83 @rel32:rt_bytes_filled                    ; jae filled
+48 8b 43 10                                     ; mov rax,[rbx+16] (array)
+48 8b 04 c8                                     ; mov rax,[rax+rcx*8] (element)
+48 8b 14 24                                     ; mov rdx,[rsp] (buffer)
+88 04 0a                                        ; mov [rdx+rcx],al (byte)
+48 ff c1                                        ; inc rcx (index)
+e9 @rel32:rt_bytes_fill                         ; jmp fill
+rt_bytes_filled:
+5e                                              ; pop rsi (buffer)
+4c 89 f0                                        ; mov rax,r14 (path)
+4c 89 fa                                        ; mov rdx,r15 (length)
+41 5f                                           ; pop r15
+41 5e                                           ; pop r14
+5b                                              ; pop rbx
+e9 @rel32:rt_write_file_bytes                   ; jmp write helper
 runtime_index:
 49 83 fc 03                                     ; cmp r12,3 (dict?)
 0f 84 @rel32:rt_index_dict                      ; je dict
@@ -438,7 +819,21 @@ runtime_index:
 49 83 fc 01                                     ; cmp r12,1 (text?)
 74 @rel8:rt_index_text                          ; je text
 49 83 fc 02                                     ; cmp r12,2 (list?)
-0f 85 @rel32:runtime_type_error                            ; jne type error
+0f 84 @rel32:rt_index_list                      ; je list
+49 83 fc 04                                     ; cmp r12,4 (args text list?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 8b 10                                        ; mov rdx,[rax] (length)
+48 85 c9                                        ; test rcx,rcx (index)
+79 @rel8:rt_args_index_pos                      ; jns positive
+48 01 d1                                        ; add rcx,rdx (negative from end)
+rt_args_index_pos:
+48 39 d1                                        ; cmp rcx,rdx (length)
+0f 83 @rel32:runtime_index_error                ; jae index error
+48 8b 40 10                                     ; mov rax,[rax+16] (array)
+48 8b 04 c8                                     ; mov rax,[rax+rcx*8] (element text)
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+c3                                              ; ret
+rt_index_list:
 48 8b 10                                        ; mov rdx,[rax] (length)
 48 85 c9                                        ; test rcx,rcx (index)
 79 @rel8:rt_list_index_pos                      ; jns positive
@@ -547,7 +942,18 @@ rt_append_store:
 c3                                              ; ret
 runtime_pop:
 49 83 fc 02                                     ; cmp r12,2 (list?)
+0f 84 @rel32:rt_pop_list                        ; je list
+49 83 fc 04                                     ; cmp r12,4 (args text list?)
 0f 85 @rel32:runtime_type_error                 ; jne type error
+48 83 38 00                                     ; cmp qword [rax],0 (empty?)
+0f 84 @rel32:runtime_index_error                ; je index error
+48 ff 08                                        ; dec qword [rax] (length)
+48 8b 08                                        ; mov rcx,[rax] (new length)
+48 8b 40 10                                     ; mov rax,[rax+16] (array)
+48 8b 04 c8                                     ; mov rax,[rax+rcx*8] (last element text)
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+c3                                              ; ret
+rt_pop_list:
 48 83 38 00                                     ; cmp qword [rax],0 (empty?)
 0f 84 @rel32:runtime_index_error                ; je index error
 48 ff 08                                        ; dec qword [rax] (length)
@@ -1010,6 +1416,18 @@ runtime_exit_error:
 48 8d 35 @rel32:rt_exit_msg                     ; lea rsi,[rip+msg]
 ba 2d 00 00 00                                  ; mov edx,45
 e9 @rel32:rt_error_write                        ; jmp error write
+runtime_read_error:
+48 8d 35 @rel32:rt_read_msg                     ; lea rsi,[rip+msg]
+ba 27 00 00 00                                  ; mov edx,39
+e9 @rel32:rt_error_write                        ; jmp error write
+runtime_write_error:
+48 8d 35 @rel32:rt_write_msg                    ; lea rsi,[rip+msg]
+ba 28 00 00 00                                  ; mov edx,40
+e9 @rel32:rt_error_write                        ; jmp error write
+runtime_byte_error:
+48 8d 35 @rel32:rt_byte_msg                     ; lea rsi,[rip+msg]
+ba 28 00 00 00                                  ; mov edx,40
+e9 @rel32:rt_error_write                        ; jmp error write
 runtime_value_error:
 48 8d 35 @rel32:rt_value_msg                    ; lea rsi,[rip+msg]
 ba 26 00 00 00                                  ; mov edx,38
@@ -1053,4 +1471,16 @@ rt_exit_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; 'zandp: runtime e'
 72 72 6f 72 3a 20 65 78 69 74 20 63 6f 64 65 20 ; 'rror: exit code '
 6f 75 74 20 6f 66 20 72 61 6e 67 65 0a          ; 'out of range\n'
+rt_read_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 63 61 6e 6e 6f 74 20 72 65 61  ; 'rror: cannot rea'
+64 20 66 69 6c 65 0a                            ; 'd file\n'
+rt_write_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 63 61 6e 6e 6f 74 20 77 72 69  ; 'rror: cannot wri'
+74 65 20 66 69 6c 65 0a                         ; 'te file\n'
+rt_byte_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 62 79 74 65 20 6f 75 74 20 6f  ; 'rror: byte out o'
+66 20 72 61 6e 67 65 0a                         ; 'f range\n'
 runtime_end:

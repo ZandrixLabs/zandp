@@ -77,7 +77,7 @@ print(double(21))
 ```
 
 More programs in `examples/`. Tests in `tests/` — `tests/run_tests.sh`,
-153 of them, all passing on Linux x86-64
+182 of them, all passing on Linux x86-64
 (see the variant notes below for what hasn't run where). Full docs at
 https://ZandrixLabs.github.io/zandp/ (same MkDocs setup as llmforge),
 source in `docs/`.
@@ -136,8 +136,9 @@ integer lists, dictionaries, `input()` with `int()` conversion, and
 `chr()`/`str()`/`substr()`. 0.5.0 is the latest release: `exit(code)`
 and `file_exists(path)`. We pulled it forward a day and cut the rest
 of the planned file work — `read_file`, `write_file`, `write_bytes`,
-and `args` are not in 0.5.0. They land next, as the first work of
-self-hosting: writing the stage-1 compiler in ZandP itself.
+and `args` are not in 0.5.0. They are on the development branch
+now, unreleased, as the first work of self-hosting: writing the
+stage-1 compiler in ZandP itself.
 
 ## Operating systems
 
@@ -151,10 +152,12 @@ the executable format and generated runtime change (ELF, PE with a
 kernel32 import table, or Mach-O). 0.5.0 is the latest release;
 the six-variant layout shipped in 0.3.0.
 
-The suite is 164 tests now (67 language, 52 compile-error, 45
-runtime-error). For 0.5.0, Linux x86-64 passed 164/164 natively.
-Linux ARM64 and Windows x86-64 were not re-run for this release
-(qemu and Wine were not available in the release environment), and
+The suite is 182 tests now (71 language, 59 compile-error, 52
+runtime-error). For 0.5.0, Linux x86-64 passed 164/164 natively;
+the unreleased file/args work on the development branch passes
+182/182 the same way. Linux ARM64 and Windows x86-64 were not
+re-run for either (qemu and Wine were not available in the
+environment), and
 zandp-macos-x86_64, zandp-macos-arm64 and zandp-windows-arm64.exe
 are structural checks only, not run. We are not claiming otherwise.
 
