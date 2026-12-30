@@ -50,9 +50,16 @@ run on a Mac.
 
 First stage-1 slice is in too: `src/stage1/lexer.zp`, a lexer
 written in ZandP using `args()` and `read_file`, compiled by
-stage-0 and checked on a sample program. It prints NAME, INT,
-TEXT, and SYM tokens, one per line. Indentation tokens come
-with the parser slice; this is a start, not a compiler yet.
+stage-0. It prints NAME, INT, TEXT, and SYM tokens, one per
+line, plus NEWLINE, INDENT, and DEDENT from an indent stack:
+blank and comment-only lines emit none of those, brackets
+suppress them across continuation lines, closing DEDENTs are
+emitted at end of file, and a dedent to a level that was never
+indented to exits 1 instead of guessing. Augmented assignment
+(`+= -= *= /= %=`) is one SYM token. Checked over the whole
+191-file corpus (182 tests, 8 examples, the lexer itself):
+191/191 exit 0. This is a lexer, not a compiler yet; the
+parser is the next slice.
 
 ## 0.5.0 — 2026-12-29
 
