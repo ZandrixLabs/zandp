@@ -1,0 +1,249 @@
+# Stage-1 parser, first slice. Written in ZandP, compiled by
+# stage-0. Reads a token dump in the lexer format (KIND text
+# per line, bare NEWLINE/INDENT/DEDENT) and prints an
+# S-expression parse tree. It builds no AST storage yet:
+# printing the tree validates the grammar, precedence and
+# suite handling first. When codegen needs storage, the AST
+# is a flat node table (parallel dicts by node id), decided
+# 30 Dec 2026. Merging lexer and parser into one file is a
+# later increment; tokens carry no line numbers yet, so
+# errors name the token index, kind and text.
+#
+# Grammar covered: def/if/else if/else/while/return, assignment
+# and augmented assignment, expression statements; expressions
+# with or/and/not, one comparison, + -, * / %, unary -, calls,
+# indexing, INT/TEXT/NAME atoms, parenthesised expressions.
+# for/break/continue, list/dict literals and index assignment
+# are the next slice. Anything else fails loud, exit 1.
+#
+# One parse(mode) function, not one function per rule: stage-0
+# requires functions defined before use, so mutually recursive
+# rule functions do not compile (verified 30 Dec 2026).
+# Self-recursion with a mode is the workaround; modes are
+# 0 stmt, 1 suite, 2 if, 3 def, 4 or, 5 and, 6 not, 7 compare,
+# 8 add, 9 multiply, 10 unary, 11 postfix, 12 atom.
+
+tk = {}
+tt = {}
+st = {"pos": 0, "count": 0}
+
+def kind():
+    if st["pos"] >= st["count"]:
+        return "EOF"
+    return tk[str(st["pos"])]
+
+def text():
+    if st["pos"] >= st["count"]:
+        return ""
+    return tt[str(st["pos"])]
+
+def adv():
+    t = text()
+    st["pos"] = st["pos"] + 1
+    return t
+
+def fail(what):
+    print("parser: expected " + what + " at token " + str(st["pos"]) + " (" + kind() + " " + text() + ")")
+    exit(1)
+    return ""
+
+def expect_kind(k):
+    if kind() != k:
+        return fail(k)
+    return adv()
+
+def expect_sym(s):
+    if kind() != "SYM" or text() != s:
+        return fail("SYM " + s)
+    return adv()
+
+def is_sym(s):
+    return kind() == "SYM" and text() == s
+
+def is_name(s):
+    return kind() == "NAME" and text() == s
+
+def is_cmp():
+    if kind() != "SYM":
+        return 0
+    t = text()
+    return t == "==" or t == "!=" or t == "<" or t == ">" or t == "<=" or t == ">="
+
+def parse(mode):
+    if mode == 12:
+        if kind() == "INT":
+            return "(int " + adv() + ")"
+        if kind() == "TEXT":
+            return "(text " + adv() + ")"
+        if kind() == "NAME":
+            return "(name " + adv() + ")"
+        if is_sym("("):
+            adv()
+            e = parse(4)
+            expect_sym(")")
+            return e
+        return fail("atom")
+    if mode == 11:
+        e = parse(12)
+        while is_sym("(") or is_sym("["):
+            if is_sym("("):
+                adv()
+                args = ""
+                if not is_sym(")"):
+                    args = parse(4)
+                    while is_sym(","):
+                        adv()
+                        args = args + " " + parse(4)
+                expect_sym(")")
+                e = "(call " + e
+                if len(args) > 0:
+                    e = e + " " + args
+                e = e + ")"
+            else:
+                adv()
+                args = parse(4)
+                expect_sym("]")
+                e = "(index " + e + " " + args + ")"
+        return e
+    if mode == 10:
+        if is_sym("-"):
+            adv()
+            return "(neg " + parse(10) + ")"
+        return parse(11)
+    if mode == 9:
+        e = parse(10)
+        while is_sym("*") or is_sym("/") or is_sym("%"):
+            op = adv()
+            e = "(" + op + " " + e + " " + parse(10) + ")"
+        return e
+    if mode == 8:
+        e = parse(9)
+        while is_sym("+") or is_sym("-"):
+            op = adv()
+            e = "(" + op + " " + e + " " + parse(9) + ")"
+        return e
+    if mode == 7:
+        e = parse(8)
+        if is_cmp():
+            op = adv()
+            e = "(" + op + " " + e + " " + parse(8) + ")"
+        return e
+    if mode == 6:
+        if is_name("not"):
+            adv()
+            return "(not " + parse(6) + ")"
+        return parse(7)
+    if mode == 5:
+        e = parse(6)
+        while is_name("and"):
+            adv()
+            e = "(and " + e + " " + parse(6) + ")"
+        return e
+    if mode == 4:
+        e = parse(5)
+        while is_name("or"):
+            adv()
+            e = "(or " + e + " " + parse(5) + ")"
+        return e
+    if mode == 1:
+        expect_kind("NEWLINE")
+        expect_kind("INDENT")
+        e = parse(0)
+        while kind() != "DEDENT":
+            e = e + " " + parse(0)
+        adv()
+        return e
+    if mode == 2:
+        adv()
+        cond = parse(4)
+        expect_sym(":")
+        e = "(if " + cond + " (suite " + parse(1) + ")"
+        if is_name("else"):
+            adv()
+            if is_name("if"):
+                e = e + " (else " + parse(2) + ")"
+            else:
+                expect_sym(":")
+                e = e + " (else (suite " + parse(1) + "))"
+        return e + ")"
+    if mode == 3:
+        adv()
+        name = expect_kind("NAME")
+        expect_sym("(")
+        args = ""
+        if not is_sym(")"):
+            args = expect_kind("NAME")
+            while is_sym(","):
+                adv()
+                args = args + " " + expect_kind("NAME")
+        expect_sym(")")
+        expect_sym(":")
+        return "(def " + name + " (" + args + ") (suite " + parse(1) + "))"
+    if is_name("def"):
+        return parse(3)
+    if is_name("if"):
+        return parse(2)
+    if is_name("while"):
+        adv()
+        cond = parse(4)
+        expect_sym(":")
+        return "(while " + cond + " (suite " + parse(1) + "))"
+    if is_name("return"):
+        adv()
+        if kind() == "NEWLINE":
+            adv()
+            return "(return)"
+        e = parse(4)
+        expect_kind("NEWLINE")
+        return "(return " + e + ")"
+    if kind() == "NAME" and st["pos"] + 1 < st["count"]:
+        if tk[str(st["pos"] + 1)] == "SYM":
+            op = tt[str(st["pos"] + 1)]
+            if op == "=" or op == "+=" or op == "-=" or op == "*=" or op == "/=" or op == "%=":
+                name = adv()
+                adv()
+                e = parse(4)
+                expect_kind("NEWLINE")
+                if op == "=":
+                    return "(assign " + name + " " + e + ")"
+                return "(augassign " + op + " " + name + " " + e + ")"
+    e = parse(4)
+    expect_kind("NEWLINE")
+    return "(expr " + e + ")"
+
+def load_tokens(src):
+    i = 0
+    n = len(src)
+    count = 0
+    while i < n:
+        j = i
+        while j < n and ord(substr(src, j, 1)) != 10:
+            j = j + 1
+        line = substr(src, i, j - i)
+        i = j + 1
+        if len(line) > 0:
+            sp = 0
+            while sp < len(line) and substr(line, sp, 1) != " ":
+                sp = sp + 1
+            tk[str(count)] = substr(line, 0, sp)
+            if sp < len(line):
+                tt[str(count)] = substr(line, sp + 1, len(line) - sp - 1)
+            else:
+                tt[str(count)] = ""
+            count = count + 1
+    st["count"] = count
+    return count
+
+def main():
+    xs = args()
+    if len(xs) < 1:
+        print("usage: parser <tokens.txt>")
+        exit(1)
+    load_tokens(read_file(xs[0]))
+    out = "(program"
+    while kind() != "EOF":
+        out = out + " " + parse(0)
+    print(out + ")")
+    return 0
+
+main()

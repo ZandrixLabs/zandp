@@ -14,8 +14,9 @@ generated files clearly separated from them.
   `header-pe-arm64`, `header-macho-arm64`, ...), generated-program
   runtimes, host I/O shims for Windows and ARM64, and the ARM64
   templates and emit helpers.
-- `stage1/` — the compiler rewritten in ZandP itself, starting
-  with `lexer.zp`. Compiled by stage-0 for now.
+- `stage1/` — the compiler rewritten in ZandP itself: `lexer.zp`
+  prints the token stream, `parser.zp` reads that token dump and
+  prints an S-expression tree. Both compiled by stage-0 for now.
 - `generated/` — output of `tools/make_variants.py`: the listing and
   hex for each of the six native compiler variants
   (`zandp-<os>-<arch>`). Checked in so anyone can read exactly what
