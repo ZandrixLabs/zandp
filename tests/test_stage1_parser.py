@@ -4,7 +4,8 @@ The parser is written in ZandP, so these compile it with the
 stage-0 compiler in dist/ and run it over lexer token dumps
 (KIND text per line). Golden cases pin the S-expression tree
 for the hello and factorial examples; the rest pin precedence,
-augmented assignment, if/else, and loud failure.
+augmented assignment, if/else, for/break/continue, list and
+dict literals, index assignment, and loud failure.
 
 Run: python3 -m unittest discover -s tests -p 'test_*.py'
 """
@@ -165,6 +166,57 @@ class TestStage1Parser(unittest.TestCase):
         result = self.parse("NAME x\nSYM =\nINT 1\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("expected NEWLINE at token 3", result.stdout)
+
+    def test_for_break_continue(self):
+        self.assertEqual(
+            self.tree(
+                "NAME for\nNAME x\nNAME in\nNAME xs\nSYM :\n"
+                "NEWLINE\nINDENT\nNAME if\nNAME x\nSYM ==\nINT 2\n"
+                "SYM :\nNEWLINE\nINDENT\nNAME break\nNEWLINE\n"
+                "DEDENT\nNAME continue\nNEWLINE\nDEDENT\n"),
+            "(program (for x (name xs) (suite "
+            "(if (== (name x) (int 2)) (suite (break))) "
+            "(continue))))")
+
+    def test_list_and_dict_literals(self):
+        self.assertEqual(
+            self.tree(
+                "NAME xs\nSYM =\nSYM [\nINT 1\nSYM ,\nINT 2\n"
+                "SYM ,\nSYM ]\nNEWLINE\n"
+                "NAME d\nSYM =\nSYM {\nTEXT \"a\"\nSYM :\nINT 1\n"
+                "SYM ,\nTEXT \"b\"\nSYM :\nSYM [\nSYM ]\nSYM }\n"
+                "NEWLINE\nNAME e\nSYM =\nSYM {\nSYM }\nNEWLINE\n"),
+            '(program (assign xs (list (int 1) (int 2))) '
+            '(assign d (dict (pair (text "a") (int 1)) '
+            '(pair (text "b") (list)))) '
+            '(assign e (dict)))')
+
+    def test_index_assignment(self):
+        self.assertEqual(
+            self.tree(
+                "NAME xs\nSYM [\nINT 0\nSYM ]\nSYM =\nINT 9\n"
+                "NEWLINE\nNAME d\nSYM [\nTEXT \"k\"\nSYM ]\n"
+                "SYM +=\nINT 1\nNEWLINE\n"),
+            '(program (indexassign (index (name xs) (int 0)) '
+            '(int 9)) (indexaugassign += '
+            '(index (name d) (text "k")) (int 1)))')
+
+    def test_bad_assignment_target_fails_loud(self):
+        result = self.parse(
+            "NAME f\nSYM (\nSYM )\nSYM =\nINT 1\nNEWLINE\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("expected assignment target", result.stdout)
+
+    def test_for_missing_in_fails_loud(self):
+        result = self.parse(
+            "NAME for\nNAME x\nNAME xs\nSYM :\nNEWLINE\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("expected NAME in at token 2", result.stdout)
+
+    def test_break_as_variable_fails_loud(self):
+        result = self.parse("NAME break\nSYM =\nINT 5\nNEWLINE\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("expected NEWLINE at token 1", result.stdout)
 
 
 if __name__ == "__main__":
