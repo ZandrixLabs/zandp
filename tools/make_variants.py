@@ -754,7 +754,8 @@ def build_native_arm(variant, regions):
                              "runtime_dict_snapshot", "runtime_input",
                              "runtime_int", "runtime_chr", "runtime_str",
                              "runtime_substr", "runtime_exit",
-                             "runtime_file_exists")}
+                             "runtime_file_exists", "runtime_read_file", "runtime_write_file", "runtime_write_bytes", "runtime_args",
+                             "tpl_args_init")}
     len32 = {("runtime_template", "runtime_end"):
              offsets["runtime_end"] - offsets["runtime_template"]}
     translated = arm64_host.translate(

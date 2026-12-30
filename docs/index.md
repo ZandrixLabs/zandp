@@ -19,7 +19,7 @@ no runtime — seemed like a reasonable place to start.
 What you get in 0.5.0, the latest release: exit(code), file_exists(path), plus everything from 0.4.0 — integers, text, lists,
 dictionaries, `input()`/`int()`, print, if/else, while, and functions
 with recursion, on Linux, Windows, and macOS — six native variants,
-those three systems on x86-64 and ARM64. Next is self-hosting: the stage-1 compiler written in ZandP. The limits are written down in the
+those three systems on x86-64 and ARM64. Next is self-hosting: the stage-1 compiler written in ZandP. The file and argument builtins it needs (`read_file`, `write_file`, `write_bytes`, `args`) are on the development branch, unreleased. The limits are written down in the
 [language reference](language-reference.md), not hidden. Some of them
 will annoy you. They annoy us too; they're next on the list.
 

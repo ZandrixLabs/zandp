@@ -8,6 +8,105 @@ tpl_exit:
 30 00 80 d2                                     ; mov x16,#1 (exit)
 01 10 00 d4                                     ; svc #0x80
 runtime_template:
+; args(): the command-line arguments as a text list (tag 4),
+; program name excluded. Each call builds a fresh list of fresh
+; text values, so pop() on one result does not affect the next
+; call. len(), indexing, and pop() work as on a list and give
+; text; append() and index assignment are type errors, because
+; integer lists (tag 2) stay integer-only. tpl_args_init runs as
+; the first generated instruction and captures argc/argv (or the
+; Windows command line) into the cells past the heap-top slot,
+; before user code can move the stack.
+tpl_args_init:
+89 00 00 90                                      ; adrp x9,__DATA page (args block in first text page)
+29 05 40 91                                     ; add x9,x9,#0x1000
+29 21 00 91                                     ; add x9,x9,#8 (argc cell)
+20 01 00 f9                                     ; str x0,[x9] (argc)
+21 05 00 f9                                     ; str x1,[x9,#8] (argv)
+c0 03 5f d6                                     ; ret
+; rt_text_from_cstr: x1 = NUL-terminated bytes -> x0 = text.
+rt_text_from_cstr:
+ff c3 00 d1                                     ; sub sp,sp,#48
+fe 17 00 f9                                     ; str x30,[sp,#40]
+f3 13 00 f9                                     ; str x19,[sp,#32]
+f4 0f 00 f9                                     ; str x20,[sp,#24]
+f3 03 01 aa                                     ; mov x19,x1 (bytes)
+14 00 80 d2                                     ; mov x20,#0 (length)
+rt_cstr_len:
+69 02 14 8b                                     ; add x9,x19,x20
+29 01 40 39                                     ; ldrb w9,[x9]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:rt_cstr_alloc                          ; b.eq alloc
+94 06 00 91                                     ; add x20,x20,#1 (length)
+@armb:rt_cstr_len                               ; b length
+rt_cstr_alloc:
+8a 26 00 91                                     ; add x10,x20,#9 (header + terminator)
+@armbl:runtime_alloc                            ; bl alloc
+f3 03 00 aa                                     ; mov x19,x0 (object, bytes no longer needed in x19)
+74 02 00 f9                                     ; str x20,[x19] (length)
+62 22 00 91                                     ; add x2,x19,#8 (dest bytes)
+e3 03 14 aa                                     ; mov x3,x20 (length)
+@armbl:rt_copy                                  ; bl copy (x1 still points at the bytes)
+5f 00 00 39                                     ; strb wzr,[x2] (terminator)
+e0 03 13 aa                                     ; mov x0,x19 (the text)
+f4 0f 40 f9                                     ; ldr x20,[sp,#24]
+f3 13 40 f9                                     ; ldr x19,[sp,#32]
+fe 17 40 f9                                     ; ldr x30,[sp,#40]
+ff c3 00 91                                     ; add sp,sp,#48
+c0 03 5f d6                                     ; ret
+runtime_args:
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+89 00 00 90                                      ; adrp x9,__DATA page (args block in first text page)
+29 05 40 91                                     ; add x9,x9,#0x1000
+29 21 00 91                                     ; add x9,x9,#8 (argc cell)
+34 01 40 f9                                     ; ldr x20,[x9] (argc)
+36 05 40 f9                                     ; ldr x22,[x9,#8] (argv)
+94 06 00 d1                                     ; sub x20,x20,#1 (count, excluding program name)
+9f 02 00 f1                                     ; cmp x20,#0
+@armbc:10:rt_args_count_ok                      ; b.ge count ok
+14 00 80 d2                                     ; mov x20,#0 (no arguments)
+rt_args_count_ok:
+0a 03 80 d2                                     ; mov x10,#24 (header size)
+@armbl:runtime_alloc                            ; bl alloc
+f3 03 00 aa                                     ; mov x19,x0 (header)
+74 02 00 f9                                     ; str x20,[x19] (length)
+e9 03 14 aa                                     ; mov x9,x20 (count)
+3f 11 00 f1                                     ; cmp x9,#4
+@armbc:2:rt_args_cap_ok                         ; b.hs capacity ok
+89 00 80 d2                                     ; mov x9,#4 (minimum capacity)
+rt_args_cap_ok:
+69 06 00 f9                                     ; str x9,[x19,#8] (capacity)
+2a 01 09 8b                                     ; add x10,x9,x9
+4a 01 0a 8b                                     ; add x10,x10,x10
+4a 01 0a 8b                                     ; add x10,x10,x10 (array bytes)
+@armbl:runtime_alloc                            ; bl alloc
+60 0a 00 f9                                     ; str x0,[x19,#16] (element array)
+15 00 80 d2                                     ; mov x21,#0 (index)
+rt_args_loop:
+bf 02 14 eb                                     ; cmp x21,x20 (index vs count)
+@armbc:2:rt_args_done                           ; b.hs done
+a9 06 00 91                                     ; add x9,x21,#1
+c1 7a 69 f8                                     ; ldr x1,[x22,x9,lsl #3] (argv[index+1])
+@armbl:rt_text_from_cstr                        ; bl text from C string
+69 0a 40 f9                                     ; ldr x9,[x19,#16] (array)
+20 79 35 f8                                     ; str x0,[x9,x21,lsl #3] (element)
+b5 06 00 91                                     ; add x21,x21,#1 (index)
+@armb:rt_args_loop                              ; b loop
+rt_args_done:
+e0 03 13 aa                                     ; mov x0,x19 (the text list)
+87 00 80 d2                                     ; mov x7,#4 (text list tag)
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+c0 03 5f d6                                     ; ret
 runtime_print_int:
 ff c3 00 d1                                     ; sub sp,sp,#48
 e1 c3 00 91                                     ; add x1,sp,#48 (buffer end)
@@ -111,17 +210,17 @@ ff 00 00 f1                                      ; cmp x7,#0
 c0 03 5f d6                                      ; ret
 runtime_alloc:
 89 00 00 90                                      ; adrp x9,__DATA page (alloc in first text page)
-29 01 40 91                                      ; add x9,x9,#0x1000 (heap top slot)
+29 05 40 91                                      ; add x9,x9,#0x1000 (heap top slot)
 20 01 40 f9                                      ; ldr x0,[x9] (heap top)
 1f 00 00 f1                                      ; cmp x0,#0
 @armbc:1:rt_alloc_have                           ; b.ne have top
-20 01 40 91                                      ; add x0,x9,#0x1000 (heap start)
+20 05 40 91                                      ; add x0,x9,#0x1000 (heap start)
 rt_alloc_have:
 0b 00 0a 8b                                      ; add x11,x0,x10 (size)
 6b 3d 00 91                                      ; add x11,x11,#15
 6b fd 44 d3                                      ; lsr x11,x11,#4
 6b ed 7c d3                                      ; lsl x11,x11,#4 (align 16)
-2c 01 40 91                                      ; add x12,x9,#0x1000 (heap start)
+2c 05 40 91                                      ; add x12,x9,#0x1000 (heap start)
 2d 00 a0 d2                                      ; mov x13,#0x1000000 (16 MiB)
 8c 01 0d 8b                                      ; add x12,x12,x13 (cap)
 7f 01 0c eb                                      ; cmp x11,x12
@@ -188,7 +287,7 @@ c0 03 5f d6                                      ; ret
 runtime_len:
 ff 00 00 f1                                      ; cmp x7,#0 (int?)
 @armbc:0:runtime_type_error                      ; b.eq type error
-ff 0c 00 f1                                     ; cmp x7,#3 (text, list, or dict?)
+ff 10 00 f1                                     ; cmp x7,#4 (text, list, dict, or args?)
 @armbc:8:runtime_type_error                      ; b.hi type error
 00 00 40 f9                                      ; ldr x0,[x0] (length)
 07 00 80 d2                                      ; mov x7,#0
@@ -357,6 +456,189 @@ ff 04 00 f1                                     ; cmp x7,#1 (text?)
 e0 27 9f 9a                                     ; cset x0,cc (no carry means it exists)
 07 00 80 d2                                     ; mov x7,#0 (int tag)
 c0 03 5f d6                                     ; ret
+; read_file(path): the whole file as text, byte for byte. A
+; missing or unreadable file (a directory counts) is the runtime
+; error "cannot read file", exit 1. The buffer starts at 4096
+; bytes of capacity and doubles in the arena when it fills.
+runtime_read_file:
+ff 04 00 f1                                     ; cmp x7,#1 (text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+00 20 00 91                                     ; add x0,x0,#8 (path bytes)
+01 00 80 d2                                     ; mov x1,#0 (O_RDONLY)
+02 00 80 d2                                     ; mov x2,#0 (no mode)
+b0 00 80 d2                                     ; mov x16,#5 (open)
+01 10 00 d4                                     ; svc #0x80 (carry set on error)
+@armbc:2:runtime_read_error                     ; b.cs cannot read file
+e0 0b 00 f9                                     ; str x0,[sp,#16] (handle)
+2a 01 82 d2                                     ; mov x10,#4105 (4096 capacity + header + terminator)
+@armbl:runtime_alloc                            ; bl alloc
+f3 03 00 aa                                     ; mov x19,x0 (object)
+14 00 80 d2                                     ; mov x20,#0 (length)
+15 00 82 d2                                     ; mov x21,#4096 (capacity)
+rt_read_loop:
+9f 02 15 eb                                     ; cmp x20,x21 (length vs capacity)
+@armbc:3:rt_read_read                           ; b.lo read (room left)
+b5 02 15 8b                                     ; add x21,x21,x21 (double capacity)
+aa 26 00 91                                     ; add x10,x21,#9 (header + terminator)
+@armbl:runtime_alloc                            ; bl alloc
+e0 03 00 f9                                     ; str x0,[sp] (new object)
+61 22 00 91                                     ; add x1,x19,#8 (old bytes)
+e2 03 40 f9                                     ; ldr x2,[sp] (new object)
+42 20 00 91                                     ; add x2,x2,#8 (new bytes)
+e3 03 14 aa                                     ; mov x3,x20 (length)
+@armbl:rt_copy                                  ; bl copy
+f3 03 40 f9                                     ; ldr x19,[sp] (new object)
+@armb:rt_read_loop                              ; b loop
+rt_read_read:
+e0 0b 40 f9                                     ; ldr x0,[sp,#16] (fd)
+61 02 14 8b                                     ; add x1,x19,x20
+21 20 00 91                                     ; add x1,x1,#8 (free bytes)
+a2 02 14 cb                                     ; sub x2,x21,x20 (room)
+70 00 80 d2                                     ; mov x16,#3 (read)
+01 10 00 d4                                     ; svc #0x80 (carry set on error)
+@armbc:2:runtime_read_error                     ; b.cs cannot read file
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:0:rt_read_done                           ; b.eq done (EOF)
+94 02 00 8b                                     ; add x20,x20,x0 (length)
+@armb:rt_read_loop                              ; b loop
+rt_read_done:
+e0 0b 40 f9                                     ; ldr x0,[sp,#16] (fd)
+d0 00 80 d2                                     ; mov x16,#6 (close)
+01 10 00 d4                                     ; svc #0x80
+74 02 00 f9                                     ; str x20,[x19] (length)
+69 02 14 8b                                     ; add x9,x19,x20
+3f 21 00 39                                     ; strb wzr,[x9,#8] (terminator)
+e0 03 13 aa                                     ; mov x0,x19 (the text)
+27 00 80 d2                                     ; mov x7,#1 (text tag)
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+c0 03 5f d6                                     ; ret
+; write_file(path, text): create or truncate path and write the
+; text byte for byte, returning the number of bytes written. A
+; file that cannot be opened or written is the runtime error
+; "cannot write file", exit 1; a write that fails part way may
+; leave a partial file. New files get mode 0644 where the OS has
+; modes. The path is a C string, as in file_exists.
+runtime_write_file:
+ff 04 00 f1                                     ; cmp x7,#1 (path text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+1f 05 00 f1                                     ; cmp x8,#1 (text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+22 00 40 f9                                     ; ldr x2,[x1] (length)
+21 20 00 91                                     ; add x1,x1,#8 (text bytes)
+@armb:rt_write_file_bytes                       ; b write helper
+; rt_write_file_bytes: x0 = path text, x1 = bytes, x2 = length.
+; Returns x0 = length, tag 0. Shared with write_bytes.
+rt_write_file_bytes:
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+f3 03 01 aa                                     ; mov x19,x1 (bytes)
+f4 03 02 aa                                     ; mov x20,x2 (remaining)
+f6 03 02 aa                                     ; mov x22,x2 (total)
+00 20 00 91                                     ; add x0,x0,#8 (path bytes)
+21 c0 80 d2                                     ; mov x1,#1537 (O_WRONLY|O_CREAT|O_TRUNC)
+82 34 80 d2                                     ; mov x2,#420 (mode 0644)
+b0 00 80 d2                                     ; mov x16,#5 (open)
+01 10 00 d4                                     ; svc #0x80 (carry set on error)
+@armbc:2:runtime_write_error                    ; b.cs cannot write file
+f5 03 00 aa                                     ; mov x21,x0 (handle)
+rt_write_loop:
+9f 02 00 f1                                     ; cmp x20,#0 (remaining)
+@armbc:0:rt_write_done                          ; b.eq done
+e0 03 15 aa                                     ; mov x0,x21 (fd)
+e1 03 13 aa                                     ; mov x1,x19 (bytes)
+e2 03 14 aa                                     ; mov x2,x20 (remaining)
+90 00 80 d2                                     ; mov x16,#4 (write)
+01 10 00 d4                                     ; svc #0x80 (carry set on error)
+@armbc:2:runtime_write_error                    ; b.cs cannot write file
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:0:runtime_write_error                    ; b.eq cannot write file (no progress)
+73 02 00 8b                                     ; add x19,x19,x0 (bytes)
+94 02 00 cb                                     ; sub x20,x20,x0 (remaining)
+@armb:rt_write_loop                             ; b loop
+rt_write_done:
+e0 03 15 aa                                     ; mov x0,x21 (fd)
+d0 00 80 d2                                     ; mov x16,#6 (close)
+01 10 00 d4                                     ; svc #0x80
+e0 03 16 aa                                     ; mov x0,x22 (total written)
+07 00 80 d2                                     ; mov x7,#0 (int tag)
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+c0 03 5f d6                                     ; ret
+; write_bytes(path, list): like write_file, but the bytes come
+; from an integer list, one byte per element. Every element is
+; checked to be 0-255 before the file is opened, so a bad element
+; is the runtime error "byte out of range", exit 1, and leaves
+; any existing file untouched. This is how a compiler written in
+; ZandP emits a binary. Returns the number of bytes written.
+runtime_write_bytes:
+ff 04 00 f1                                     ; cmp x7,#1 (path text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+1f 09 00 f1                                     ; cmp x8,#2 (list?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+f3 03 01 aa                                     ; mov x19,x1 (list)
+74 02 40 f9                                     ; ldr x20,[x19] (length)
+f5 03 00 aa                                     ; mov x21,x0 (path)
+09 00 80 d2                                     ; mov x9,#0 (index)
+rt_bytes_check:
+3f 01 14 eb                                     ; cmp x9,x20 (index vs length)
+@armbc:2:rt_bytes_checked                       ; b.hs checked
+6a 0a 40 f9                                     ; ldr x10,[x19,#16] (array)
+4a 79 69 f8                                     ; ldr x10,[x10,x9,lsl #3] (element)
+5f fd 03 f1                                     ; cmp x10,#255
+@armbc:8:runtime_byte_error                     ; b.hi byte out of range (negative too)
+29 05 00 91                                     ; add x9,x9,#1 (index)
+@armb:rt_bytes_check                            ; b check
+rt_bytes_checked:
+8a 42 00 91                                     ; add x10,x20,#16 (buffer slack)
+@armbl:runtime_alloc                            ; bl alloc
+e0 0b 00 f9                                     ; str x0,[sp,#16] (buffer)
+09 00 80 d2                                     ; mov x9,#0 (index)
+rt_bytes_fill:
+3f 01 14 eb                                     ; cmp x9,x20 (index vs length)
+@armbc:2:rt_bytes_filled                        ; b.hs filled
+6a 0a 40 f9                                     ; ldr x10,[x19,#16] (array)
+4a 79 69 f8                                     ; ldr x10,[x10,x9,lsl #3] (element)
+eb 0b 40 f9                                     ; ldr x11,[sp,#16] (buffer)
+6b 01 09 8b                                     ; add x11,x11,x9 (byte address)
+6a 01 00 39                                     ; strb w10,[x11] (byte)
+29 05 00 91                                     ; add x9,x9,#1 (index)
+@armb:rt_bytes_fill                             ; b fill
+rt_bytes_filled:
+e1 0b 40 f9                                     ; ldr x1,[sp,#16] (buffer)
+e0 03 15 aa                                     ; mov x0,x21 (path)
+e2 03 14 aa                                     ; mov x2,x20 (length)
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+@armb:rt_write_file_bytes                       ; b write helper
 runtime_index:
 ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
 @armbc:0:rt_index_dict                          ; b.eq dict
@@ -364,9 +646,23 @@ ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
 @armbc:1:runtime_type_error                     ; b.ne type error
 ff 04 00 f1                                     ; cmp x7,#1 (text?)
 @armbc:0:rt_index_text                          ; b.eq text
-ff 08 00 f1                                     ; cmp x7,#2 (list?)
-@armbc:1:runtime_type_error                     ; b.ne type error
-02 00 40 f9                                     ; ldr x2,[x0] (length)
+ff 08 00 f1                                      ; cmp x7,#2 (list?)
+@armbc:0:rt_index_list                          ; b.eq list
+ff 10 00 f1                                      ; cmp x7,#4 (args text list?)
+@armbc:1:runtime_type_error                      ; b.ne type error
+02 00 40 f9                                      ; ldr x2,[x0] (length)
+3f 00 00 f1                                      ; cmp x1,#0 (index)
+@armbc:10:rt_args_index_pos                      ; b.ge positive
+21 00 02 8b                                      ; add x1,x1,x2 (negative from end)
+rt_args_index_pos:
+3f 00 02 eb                                      ; cmp x1,x2 (length)
+@armbc:2:runtime_index_error                     ; b.hs index error
+00 08 40 f9                                      ; ldr x0,[x0,#16] (array)
+00 78 61 f8                                      ; ldr x0,[x0,x1,lsl #3] (element text)
+27 00 80 d2                                      ; mov x7,#1 (text tag)
+c0 03 5f d6                                      ; ret
+rt_index_list:
+02 00 40 f9                                      ; ldr x2,[x0] (length)
 3f 00 00 f1                                     ; cmp x1,#0 (index)
 @armbc:10:rt_list_index_pos                     ; b.ge positive
 21 00 02 8b                                     ; add x1,x1,x2 (negative from end)
@@ -492,7 +788,19 @@ ff c3 00 91                                      ; add sp,sp,#48
 c0 03 5f d6                                      ; ret
 runtime_pop:
 ff 08 00 f1                                      ; cmp x7,#2 (list?)
+@armbc:0:rt_pop_list                            ; b.eq list
+ff 10 00 f1                                      ; cmp x7,#4 (args text list?)
 @armbc:1:runtime_type_error                      ; b.ne type error
+09 00 40 f9                                      ; ldr x9,[x0] (length)
+3f 01 00 f1                                      ; cmp x9,#0 (empty?)
+@armbc:0:runtime_index_error                     ; b.eq index error
+29 05 00 d1                                      ; sub x9,x9,#1 (new length)
+09 00 00 f9                                      ; str x9,[x0] (length)
+00 08 40 f9                                      ; ldr x0,[x0,#16] (array)
+00 78 69 f8                                      ; ldr x0,[x0,x9,lsl #3] (last element text)
+27 00 80 d2                                      ; mov x7,#1 (text tag)
+c0 03 5f d6                                      ; ret
+rt_pop_list:
 09 00 40 f9                                      ; ldr x9,[x0] (length)
 3f 01 00 f1                                      ; cmp x9,#0 (empty?)
 @armbc:0:runtime_index_error                     ; b.eq index error
@@ -1010,6 +1318,18 @@ e0 03 04 aa                                     ; mov x0,x4 (the integer)
 07 00 80 d2                                     ; mov x7,#0 (int tag)
 rt_int_ret:
 c0 03 5f d6                                     ; ret
+runtime_read_error:
+@armadr:1:rt_read_msg                           ; adr x1,rt_read_msg
+e2 04 80 d2                                     ; mov x2,#39
+@armb:rt_error_write                            ; b error write
+runtime_write_error:
+@armadr:1:rt_write_msg                          ; adr x1,rt_write_msg
+02 05 80 d2                                     ; mov x2,#40
+@armb:rt_error_write                            ; b error write
+runtime_byte_error:
+@armadr:1:rt_byte_msg                           ; adr x1,rt_byte_msg
+02 05 80 d2                                     ; mov x2,#40
+@armb:rt_error_write                            ; b error write
 runtime_value_error:
 61 00 00 10                                     ; adr x1,rt_value_msg (+12)
 c2 04 80 d2                                     ; mov x2,#38 (length)
@@ -1028,4 +1348,16 @@ rt_exit_msg:
 72 72 6f 72 3a 20 65 78 69 74 20 63 6f 64 65 20 ; 'rror: exit code '
 6f 75 74 20 6f 66 20 72 61 6e 67 65 0a          ; 'out of range\n'
 00 00 00                                        ; pad: compiled code must start 4-aligned
+rt_read_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 63 61 6e 6e 6f 74 20 72 65 61  ; 'rror: cannot rea'
+64 20 66 69 6c 65 0a                            ; 'd file\n'
+rt_write_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 63 61 6e 6e 6f 74 20 77 72 69  ; 'rror: cannot wri'
+74 65 20 66 69 6c 65 0a                         ; 'te file\n'
+rt_byte_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 62 79 74 65 20 6f 75 74 20 6f  ; 'rror: byte out o'
+66 20 72 61 6e 67 65 0a                         ; 'f range\n'
 runtime_end:

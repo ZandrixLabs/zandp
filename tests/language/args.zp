@@ -1,0 +1,8 @@
+xs = args()
+print(len(xs))
+print(xs[0])
+print(xs[1])
+print(xs[-1])
+print(pop(xs))
+print(len(xs))
+print(len(args()))

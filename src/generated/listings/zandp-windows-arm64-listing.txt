@@ -15,9 +15,10 @@ fragments in src/fragments/. See docs/stage0-internals.md.
 ; like the Linux version. The import table sits at the start of
 ; the section (RVA 0x1000), code after it at RVA 0x1200. Imports:
 ; kernel32 GetStdHandle, ReadFile, WriteFile, ExitProcess,
-; GetFileAttributesA. IAT RVA 0x1050 (absolute 0x401050..0x401070,
-; existing slots unchanged), hint/name entries at RVA 0x1080+,
-; DLL name at RVA 0x10cc, ILT RVA 0x10e0 after the names.
+; GetFileAttributesA, CreateFileA, CloseHandle, GetCommandLineA.
+; IAT RVA 0x1050 (absolute 0x401050..0x401088, the first five
+; slots unchanged from 0.5.0), hint/name entries at RVA 0x10a0+,
+; DLL name at RVA 0x111a, ILT RVA 0x1130 after the names.
 4d 5a                                           ; MZ
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -103,31 +104,41 @@ f0 00 22 00                                     ; optional header 240 bytes, exe
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; padding to section raw data at 0x400
-e0 10 00 00 00 00 00 00 00 00 00 00             ; import entry: ILT RVA 0x10e0, timestamp, forwarder
-cc 10 00 00 50 10 00 00                         ; DLL name RVA 0x10cc, IAT RVA 0x1050
+30 11 00 00 00 00 00 00 00 00 00 00             ; import entry: ILT RVA 0x1130, timestamp, forwarder
+1a 11 00 00 50 10 00 00                         ; DLL name RVA 0x111a, IAT RVA 0x1050
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00                                     ; null import entry
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00                         ; padding to IAT at RVA 0x1050
-80 10 00 00 00 00 00 00                         ; IAT: GetStdHandle (loader fills address)
-90 10 00 00 00 00 00 00                         ; IAT: ReadFile (loader fills address)
-9c 10 00 00 00 00 00 00                         ; IAT: WriteFile (loader fills address)
-a8 10 00 00 00 00 00 00                         ; IAT: ExitProcess (loader fills address)
-b6 10 00 00 00 00 00 00                         ; IAT: GetFileAttributesA (loader fills address)
+a0 10 00 00 00 00 00 00                         ; IAT: GetStdHandle (loader fills address)
+b0 10 00 00 00 00 00 00                         ; IAT: ReadFile (loader fills address)
+bc 10 00 00 00 00 00 00                         ; IAT: WriteFile (loader fills address)
+c8 10 00 00 00 00 00 00                         ; IAT: ExitProcess (loader fills address)
+d6 10 00 00 00 00 00 00                         ; IAT: GetFileAttributesA (loader fills address)
+ec 10 00 00 00 00 00 00                         ; IAT: CreateFileA (loader fills address)
+fa 10 00 00 00 00 00 00                         ; IAT: CloseHandle (loader fills address)
+08 11 00 00 00 00 00 00                         ; IAT: GetCommandLineA (loader fills address)
 00 00 00 00 00 00 00 00                         ; IAT terminator
+00 00 00 00 00 00 00 00                         ; padding to hint/name entries at RVA 0x10a0
 00 00 47 65 74 53 74 64 48 61 6e 64 6c 65 00 00 ; hint 0, "GetStdHandle"
 00 00 52 65 61 64 46 69 6c 65 00 00             ; hint 0, "ReadFile"
 00 00 57 72 69 74 65 46 69 6c 65 00             ; hint 0, "WriteFile"
 00 00 45 78 69 74 50 72 6f 63 65 73 73 00       ; hint 0, "ExitProcess"
 00 00 47 65 74 46 69 6c 65 41 74 74 72 69 62 75 74 65 73 41 00 00 ; hint 0, "GetFileAttributesA"
+00 00 43 72 65 61 74 65 46 69 6c 65 41 00       ; hint 0, "CreateFileA"
+00 00 43 6c 6f 73 65 48 61 6e 64 6c 65 00       ; hint 0, "CloseHandle"
+00 00 47 65 74 43 6f 6d 6d 61 6e 64 4c 69 6e 65 41 00 ; hint 0, "GetCommandLineA"
 6b 65 72 6e 65 6c 33 32 2e 64 6c 6c 00          ; "kernel32.dll"
-00 00 00 00 00 00 00                            ; padding to ILT at RVA 0x10e0
-80 10 00 00 00 00 00 00                         ; ILT: GetStdHandle name RVA 0x1080
-90 10 00 00 00 00 00 00                         ; ILT: ReadFile name RVA 0x1090
-9c 10 00 00 00 00 00 00                         ; ILT: WriteFile name RVA 0x109c
-a8 10 00 00 00 00 00 00                         ; ILT: ExitProcess name RVA 0x10a8
-b6 10 00 00 00 00 00 00                         ; ILT: GetFileAttributesA name RVA 0x10b6
+00 00 00 00 00 00 00 00 00                      ; padding to ILT at RVA 0x1130
+a0 10 00 00 00 00 00 00                         ; ILT: GetStdHandle name RVA 0x10a0
+b0 10 00 00 00 00 00 00                         ; ILT: ReadFile name RVA 0x10b0
+bc 10 00 00 00 00 00 00                         ; ILT: WriteFile name RVA 0x10bc
+c8 10 00 00 00 00 00 00                         ; ILT: ExitProcess name RVA 0x10c8
+d6 10 00 00 00 00 00 00                         ; ILT: GetFileAttributesA name RVA 0x10d6
+ec 10 00 00 00 00 00 00                         ; ILT: CreateFileA name RVA 0x10ec
+fa 10 00 00 00 00 00 00                         ; ILT: CloseHandle name RVA 0x10fa
+08 11 00 00 00 00 00 00                         ; ILT: GetCommandLineA name RVA 0x1108
 00 00 00 00 00 00 00 00                         ; ILT terminator
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -137,11 +148,7 @@ b6 10 00 00 00 00 00 00                         ; ILT: GetFileAttributesA name R
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00                         ; padding to code at file offset 0x600
+00 00 00 00 00 00 00 00 ; padding to code at file offset 0x600
 ; Windows ARM64 host I/O shim, hand-encoded. kernel32 imports via
 ; the IAT at 0x401050 (GetStdHandle, ReadFile, WriteFile,
 ; ExitProcess). AAPCS64: args x0-x4, no shadow space, sp stays
@@ -275,7 +282,7 @@ b3 08 a0 f2                                      ; movk x19,#0x45,lsl #16
 9c 23 00 91                                      ; add x28,x28,#8
 @armadrp:23:runtime_template                   ; adrp x23,runtime_template
 @armaddlo:23:runtime_template                  ; add x23,x23,#lo12:runtime_template
-15 e7 81 d2                                      ; mov x21,#0xf38 (runtime length)
+75 a8 82 d2                                      ; mov x21,#0x1543 (runtime length)
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
 @armbl:emit_template                             ; bl emit_template
@@ -292,6 +299,13 @@ b3 08 a0 f2                                      ; movk x19,#0x45,lsl #16
 16 00 80 d2                                      ; movz x22,#0x0,lsl #0 (rdx,output buffer)
 b6 08 a0 f2                                      ; movk x22,#0x45,lsl #16
 d3 6a 00 b9                                      ; str x19,[x22,#104]
+13 40 82 d2                                      ; movz x19,#0x1200,lsl #0 (tpl_args_init in generated program)
+13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_call_to                              ; bl emit_call_to
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
 f3 03 1f aa                                      ; mov x19,#0 (xor eax,eax)
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2059,7 +2073,7 @@ f3 03 15 aa                                      ; mov x19,x21 (rax,rcx)
 @armbl:emit_arm_imm64_x9                         ; bl emit_arm_imm64_x9
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 8f 83 d2                                      ; movz x19,#0x1c7c,lsl #0 (runtime_cmp in generated program)
+93 3d 84 d2                                      ; movz x19,#0x21ec,lsl #0 (runtime_cmp in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2125,7 +2139,7 @@ parse_add_op:
 a9 1e 00 92                                      ; and x9,x21,#0xff
 3f ad 00 f1                                      ; cmp x9,#43 (cl,'+')
 @armbc:0:parse_add_plus                         ; b.je parse_add_plus
-13 87 82 d2                                      ; movz x19,#0x1438,lsl #0 (runtime_check_int2 in generated program)
+93 ce 82 d2                                      ; movz x19,#0x1674,lsl #0 (runtime_check_int2 in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2142,7 +2156,7 @@ a9 1e 00 92                                      ; and x9,x21,#0xff
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:parse_add_loop                             ; b parse_add_loop
 parse_add_plus:
-13 92 82 d2                                      ; movz x19,#0x1490,lsl #0 (runtime_add in generated program)
+93 d9 82 d2                                      ; movz x19,#0x16cc,lsl #0 (runtime_add in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2213,7 +2227,7 @@ a9 1e 00 92                                      ; and x9,x21,#0xff
 @armbc:0:parse_mul_star                         ; b.je parse_mul_star
 9c 23 00 d1                                      ; sub x28,x28,#8 (push rcx)
 95 03 00 f9                                      ; str x21,[x28]
-13 87 82 d2                                      ; movz x19,#0x1438,lsl #0 (runtime_check_int2 in generated program)
+93 ce 82 d2                                      ; movz x19,#0x1674,lsl #0 (runtime_check_int2 in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2228,7 +2242,7 @@ a9 1e 00 92                                      ; and x9,x21,#0xff
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-13 5f 82 d2                                      ; movz x19,#0x12f8,lsl #0 (runtime_divzero in generated program)
+93 a6 82 d2                                      ; movz x19,#0x1534,lsl #0 (runtime_divzero in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2258,7 +2272,7 @@ a9 1e 00 92                                      ; and x9,x21,#0xff
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:parse_mul_loop                             ; b parse_mul_loop
 parse_mul_star:
-13 87 82 d2                                      ; movz x19,#0x1438,lsl #0 (runtime_check_int2 in generated program)
+93 ce 82 d2                                      ; movz x19,#0x1674,lsl #0 (runtime_check_int2 in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2303,7 +2317,7 @@ parse_unary_neg:
 @armbl:parse_unary                               ; bl parse_unary
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 85 82 d2                                      ; movz x19,#0x142c,lsl #0 (runtime_check_int1 in generated program)
+13 cd 82 d2                                      ; movz x19,#0x1668,lsl #0 (runtime_check_int1 in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2374,7 +2388,7 @@ a9 0b 80 d2                                      ; mov x9,#0x5d (al,']')
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 f8 82 d2                                      ; movz x19,#0x17c4,lsl #0 (runtime_index in generated program)
+13 9b 83 d2                                      ; movz x19,#0x1cd8,lsl #0 (runtime_index in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -2638,6 +2652,46 @@ d5 00 80 d2                                      ; mov x21,#0x6 (ecx,6)
 9c 23 00 91                                      ; add x28,x28,#8
 7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
 @armbc:1:parse_builtin_file_exists              ; b.jne parse_builtin_file_exists
+@armadrp:23:kw_read_file                       ; adrp x23,kw_read_file
+@armaddlo:23:kw_read_file                      ; add x23,x23,#lo12:kw_read_file
+35 01 80 d2                                      ; mov x21,#0x9 (ecx,9)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:parse_builtin_read_file                ; b.jne parse_builtin_read_file
+@armadrp:23:kw_write_file                      ; adrp x23,kw_write_file
+@armaddlo:23:kw_write_file                     ; add x23,x23,#lo12:kw_write_file
+55 01 80 d2                                      ; mov x21,#0xa (ecx,10)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:parse_builtin_write_file               ; b.jne parse_builtin_write_file
+@armadrp:23:kw_write_bytes                     ; adrp x23,kw_write_bytes
+@armaddlo:23:kw_write_bytes                    ; add x23,x23,#lo12:kw_write_bytes
+75 01 80 d2                                      ; mov x21,#0xb (ecx,11)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:parse_builtin_write_bytes              ; b.jne parse_builtin_write_bytes
+@armadrp:23:kw_args                            ; adrp x23,kw_args
+@armaddlo:23:kw_args                           ; add x23,x23,#lo12:kw_args
+95 00 80 d2                                      ; mov x21,#0x4 (ecx,4)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:parse_builtin_args                     ; b.jne parse_builtin_args
 @armadrp:23:kw_input                           ; adrp x23,kw_input
 @armaddlo:23:kw_input                          ; add x23,x23,#lo12:kw_input
 b5 00 80 d2                                      ; mov x21,#0x5 (ecx,5)
@@ -2678,15 +2732,15 @@ b5 00 80 d2                                      ; mov x21,#0x5 (ecx,5)
 9c 43 00 b1                                      ; adds x28,x28,#16 (rsp,16)
 c0 03 5f d6                                      ; ret
 parse_builtin_pop:
-13 34 83 d2                                      ; movz x19,#0x19a0,lsl #0 (runtime_pop in generated program)
+93 dc 83 d2                                      ; movz x19,#0x1ee4,lsl #0 (runtime_pop in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_common                       ; b parse_builtin_common
 parse_builtin_append:
-93 1e 83 d2                                      ; movz x19,#0x18f4,lsl #0 (runtime_append in generated program)
+13 c7 83 d2                                      ; movz x19,#0x1e38,lsl #0 (runtime_append in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_two                          ; b parse_builtin_two
 parse_builtin_has:
-93 79 83 d2                                      ; movz x19,#0x1bcc,lsl #0 (runtime_has in generated program)
+93 27 84 d2                                      ; movz x19,#0x213c,lsl #0 (runtime_has in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 ; append(list, value) and has(dict, key): two arguments, evaluated
 ; left to right, the first pushed as a pair while the second runs.
@@ -2843,39 +2897,84 @@ parse_builtin_three:
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:emit_call_to                               ; b emit_call_to
 parse_builtin_len:
-93 ac 82 d2                                      ; movz x19,#0x1564,lsl #0 (runtime_len in generated program)
+13 f4 82 d2                                      ; movz x19,#0x17a0,lsl #0 (runtime_len in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_common                       ; b parse_builtin_common
 parse_builtin_ord:
-13 b0 82 d2                                      ; movz x19,#0x1580,lsl #0 (runtime_ord in generated program)
+93 f7 82 d2                                      ; movz x19,#0x17bc,lsl #0 (runtime_ord in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_common                       ; b parse_builtin_common
 parse_builtin_int:
-93 f2 83 d2                                      ; movz x19,#0x1f94,lsl #0 (runtime_int in generated program)
+93 a0 84 d2                                      ; movz x19,#0x2504,lsl #0 (runtime_int in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_common                       ; b parse_builtin_common
 parse_builtin_chr:
-13 b4 82 d2                                      ; movz x19,#0x15a0,lsl #0 (runtime_chr in generated program)
+93 fb 82 d2                                      ; movz x19,#0x17dc,lsl #0 (runtime_chr in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_common                       ; b parse_builtin_common
 parse_builtin_str:
-93 bd 82 d2                                      ; movz x19,#0x15ec,lsl #0 (runtime_str in generated program)
+13 05 83 d2                                      ; movz x19,#0x1828,lsl #0 (runtime_str in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_common                       ; b parse_builtin_common
 parse_builtin_substr:
-93 d6 82 d2                                      ; movz x19,#0x16b4,lsl #0 (runtime_substr in generated program)
+13 1e 83 d2                                      ; movz x19,#0x18f0,lsl #0 (runtime_substr in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_three                        ; b parse_builtin_three
 parse_builtin_exit:
-93 ed 82 d2                                      ; movz x19,#0x176c,lsl #0 (runtime_exit in generated program)
+13 35 83 d2                                      ; movz x19,#0x19a8,lsl #0 (runtime_exit in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_common                       ; b parse_builtin_common
 parse_builtin_file_exists:
-93 f1 82 d2                                      ; movz x19,#0x178c,lsl #0 (runtime_file_exists in generated program)
+13 39 83 d2                                      ; movz x19,#0x19c8,lsl #0 (runtime_file_exists in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 @armb:parse_builtin_common                       ; b parse_builtin_common
+parse_builtin_read_file:
+13 40 83 d2                                      ; movz x19,#0x1a00,lsl #0 (runtime_read_file in generated program)
+13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
+@armb:parse_builtin_common                       ; b parse_builtin_common
+parse_builtin_write_file:
+13 65 83 d2                                      ; movz x19,#0x1b28,lsl #0 (runtime_write_file in generated program)
+13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
+@armb:parse_builtin_two                          ; b parse_builtin_two
+parse_builtin_write_bytes:
+93 84 83 d2                                      ; movz x19,#0x1c24,lsl #0 (runtime_write_bytes in generated program)
+13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
+@armb:parse_builtin_two                          ; b parse_builtin_two
+parse_builtin_args:
+13 55 82 d2                                      ; movz x19,#0x12a8,lsl #0 (runtime_args in generated program)
+13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
+9c 23 00 d1                                      ; sub x28,x28,#8 (push rax)
+93 03 00 f9                                      ; str x19,[x28]
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:skip_spaces                               ; bl skip_spaces
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:cur_char                                  ; bl cur_char
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+69 1e 00 92                                      ; and x9,x19,#0xff
+3f a1 00 f1                                      ; cmp x9,#40 (al,'(')
+@armbc:1:parse_builtin_var                      ; b.jne parse_builtin_var
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:advance                                   ; bl advance
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+29 05 80 d2                                      ; mov x9,#0x29 (al,')')
+33 1d 40 b3                                      ; bfi x19,x9,#0,#8 (mov al,')')
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:expect_char                               ; bl expect_char
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+93 03 40 f9                                      ; ldr x19,[x28] (pop rax)
+9c 23 00 91                                      ; add x28,x28,#8
+@armb:emit_call_to                               ; b emit_call_to
 parse_builtin_input:
-93 d1 83 d2                                      ; movz x19,#0x1e8c,lsl #0 (runtime_input in generated program)
+93 7f 84 d2                                      ; movz x19,#0x23fc,lsl #0 (runtime_input in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (push rax)
 93 03 00 f9                                      ; str x19,[x28]
@@ -3127,7 +3226,7 @@ parse_list_literal:
 @armbl:advance                                   ; bl advance
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 15 83 d2                                      ; movz x19,#0x18ac,lsl #0 (runtime_list_new in generated program)
+13 be 83 d2                                      ; movz x19,#0x1df0,lsl #0 (runtime_list_new in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -3169,7 +3268,7 @@ parse_list_loop:
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 1e 83 d2                                      ; movz x19,#0x18f4,lsl #0 (runtime_append in generated program)
+13 c7 83 d2                                      ; movz x19,#0x1e38,lsl #0 (runtime_append in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -3219,7 +3318,7 @@ parse_dict_literal:
 @armbl:advance                                   ; bl advance
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-13 43 83 d2                                      ; movz x19,#0x1a18,lsl #0 (runtime_dict_new in generated program)
+13 f1 83 d2                                      ; movz x19,#0x1f88,lsl #0 (runtime_dict_new in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -3289,7 +3388,7 @@ parse_dict_loop:
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-13 4c 83 d2                                      ; movz x19,#0x1a60,lsl #0 (runtime_dict_put in generated program)
+13 fa 83 d2                                      ; movz x19,#0x1fd0,lsl #0 (runtime_dict_put in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -3909,6 +4008,46 @@ d5 00 80 d2                                      ; mov x21,#0x6 (ecx,6)
 9c 23 00 91                                      ; add x28,x28,#8
 7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
 @armbc:1:stmt_restore_expr                      ; b.jne stmt_restore_expr
+@armadrp:23:kw_read_file                       ; adrp x23,kw_read_file
+@armaddlo:23:kw_read_file                      ; add x23,x23,#lo12:kw_read_file
+35 01 80 d2                                      ; mov x21,#0x9 (ecx,9)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:stmt_restore_expr                      ; b.jne stmt_restore_expr
+@armadrp:23:kw_write_file                      ; adrp x23,kw_write_file
+@armaddlo:23:kw_write_file                     ; add x23,x23,#lo12:kw_write_file
+55 01 80 d2                                      ; mov x21,#0xa (ecx,10)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:stmt_restore_expr                      ; b.jne stmt_restore_expr
+@armadrp:23:kw_write_bytes                     ; adrp x23,kw_write_bytes
+@armaddlo:23:kw_write_bytes                    ; add x23,x23,#lo12:kw_write_bytes
+75 01 80 d2                                      ; mov x21,#0xb (ecx,11)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:stmt_restore_expr                      ; b.jne stmt_restore_expr
+@armadrp:23:kw_args                            ; adrp x23,kw_args
+@armaddlo:23:kw_args                           ; add x23,x23,#lo12:kw_args
+95 00 80 d2                                      ; mov x21,#0x4 (ecx,4)
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
+@armbl:name_eq                                   ; bl name_eq
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+7f 02 00 f1                                      ; cmp x19,#0 (test rax,rax)
+@armbc:1:stmt_restore_expr                      ; b.jne stmt_restore_expr
 @armadrp:23:kw_input                           ; adrp x23,kw_input
 @armaddlo:23:kw_input                          ; add x23,x23,#lo12:kw_input
 b5 00 80 d2                                      ; mov x21,#0x5 (ecx,5)
@@ -4035,7 +4174,7 @@ stmt_maybe_aug:
 69 1e 00 92                                      ; and x9,x19,#0xff
 3f a9 00 f1                                      ; cmp x9,#42 (al,'*')
 @armbc:0:stmt_aug_star                          ; b.je stmt_aug_star
-13 87 82 d2                                      ; movz x19,#0x1438,lsl #0 (runtime_check_int2 in generated program)
+93 ce 82 d2                                      ; movz x19,#0x1674,lsl #0 (runtime_check_int2 in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -4050,7 +4189,7 @@ stmt_maybe_aug:
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-13 5f 82 d2                                      ; movz x19,#0x12f8,lsl #0 (runtime_divzero in generated program)
+93 a6 82 d2                                      ; movz x19,#0x1534,lsl #0 (runtime_divzero in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -4079,7 +4218,7 @@ stmt_maybe_aug:
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:stmt_aug_store                             ; b stmt_aug_store
 stmt_aug_plus:
-13 92 82 d2                                      ; movz x19,#0x1490,lsl #0 (runtime_add in generated program)
+93 d9 82 d2                                      ; movz x19,#0x16cc,lsl #0 (runtime_add in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -4088,7 +4227,7 @@ stmt_aug_plus:
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:stmt_aug_store                             ; b stmt_aug_store
 stmt_aug_minus:
-13 87 82 d2                                      ; movz x19,#0x1438,lsl #0 (runtime_check_int2 in generated program)
+93 ce 82 d2                                      ; movz x19,#0x1674,lsl #0 (runtime_check_int2 in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -4105,7 +4244,7 @@ stmt_aug_minus:
 9c 23 00 91                                      ; add x28,x28,#8
 @armb:stmt_aug_store                             ; b stmt_aug_store
 stmt_aug_star:
-13 87 82 d2                                      ; movz x19,#0x1438,lsl #0 (runtime_check_int2 in generated program)
+93 ce 82 d2                                      ; movz x19,#0x1674,lsl #0 (runtime_check_int2 in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -4346,7 +4485,7 @@ a9 0b 80 d2                                      ; mov x9,#0x5d (al,']')
 @armbl:emit_template                             ; bl emit_template
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-93 39 83 d2                                      ; movz x19,#0x19cc,lsl #0 (runtime_index_set in generated program)
+93 e7 83 d2                                      ; movz x19,#0x1f3c,lsl #0 (runtime_index_set in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -4785,7 +4924,7 @@ stmt_for_dict:
 @armbl:end_of_line                               ; bl end_of_line
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-13 7f 83 d2                                      ; movz x19,#0x1bf8,lsl #0 (runtime_dict_snapshot in generated program)
+13 2d 84 d2                                      ; movz x19,#0x2168,lsl #0 (runtime_dict_snapshot in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -5098,7 +5237,7 @@ stmt_print:
 @armbl:end_of_line                               ; bl end_of_line
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8
-13 69 82 d2                                      ; movz x19,#0x1348,lsl #0 (runtime_print_value in generated program)
+93 b0 82 d2                                      ; movz x19,#0x1584,lsl #0 (runtime_print_value in generated program)
 13 08 a0 f2                                      ; movk x19,#0x40,lsl #16
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
@@ -5420,6 +5559,20 @@ kw_file_exists:
 66 69 6c 65 5f 65 78 69                         ; "file_exi"
 73 74 73                                        ; "sts"
 00                                             ; alignment padding
+kw_read_file:
+72 65 61 64 5f 66 69 6c                         ; "read_fil"
+65                                              ; "e"
+00 00 00                                       ; alignment padding
+kw_write_file:
+77 72 69 74 65 5f 66 69                         ; "write_fi"
+6c 65                                           ; "le"
+00 00                                          ; alignment padding
+kw_write_bytes:
+77 72 69 74 65 5f 62 79                         ; "write_by"
+74 65 73                                        ; "tes"
+00                                             ; alignment padding
+kw_args:
+61 72 67 73                                     ; "args"
 msg_error:
 7a 61 6e 64 70 3a 20 65 72 72 6f 72 3a 20 6c 69 ; "zandp: error: li"
 6e 65 20                                        ; "ne "
@@ -5569,6 +5722,182 @@ e1 03 40 f9                                     ; ldr x1,[sp] (step)
 00 00 01 8b                                     ; add x0,x0,x1
 e0 13 00 f9                                     ; str x0,[sp,#32]
 runtime_template:
+; args(): the command-line arguments as a text list (tag 4),
+; program name excluded. Each call builds a fresh list of fresh
+; text values, so pop() on one result does not affect the next
+; call. len(), indexing, and pop() work as on a list and give
+; text; append() and index assignment are type errors, because
+; integer lists (tag 2) stay integer-only. tpl_args_init runs as
+; the first generated instruction and captures argc/argv (or the
+; Windows command line) into the cells past the heap-top slot,
+; before user code can move the stack.
+tpl_args_init:
+ff 43 00 d1                                     ; sub sp,sp,#16
+fe 07 00 f9                                     ; str x30,[sp,#8]
+09 11 82 d2                                     ; movz x9,#0x1088 (IAT GetCommandLineA)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9] (GetCommandLineA)
+20 01 3f d6                                     ; blr x9 (GetCommandLineA)
+09 01 82 d2                                     ; movz x9,#0x1008
+29 08 a0 f2                                     ; movk x9,#0x41,lsl #16 (command line cell 0x411108)
+20 01 00 f9                                     ; str x0,[x9] (command line)
+fe 07 40 f9                                     ; ldr x30,[sp,#8]
+ff 43 00 91                                     ; add sp,sp,#16
+c0 03 5f d6                                     ; ret
+; The Windows command line is one string. Tokens are split on
+; spaces and tabs; a token that starts with a double quote runs
+; to the closing quote and the quotes are not part of the value.
+; Backslashes are ordinary bytes. That covers paths and flags;
+; it is not the full CommandLineToArgvW quoting rules.
+rt_cmd_skip_spaces:
+89 02 40 39                                     ; ldrb w9,[x20]
+3f 81 00 f1                                     ; cmp x9,#32 (space)
+@armbc:0:rt_cmd_space_adv                       ; b.eq advance
+3f 25 00 f1                                     ; cmp x9,#9 (tab)
+@armbc:0:rt_cmd_space_adv                       ; b.eq advance
+c0 03 5f d6                                     ; ret
+rt_cmd_space_adv:
+94 06 00 91                                     ; add x20,x20,#1 (cursor)
+@armb:rt_cmd_skip_spaces                        ; b skip spaces
+rt_cmd_skip_token:
+89 02 40 39                                     ; ldrb w9,[x20]
+3f 89 00 f1                                     ; cmp x9,#34 (quote?)
+@armbc:0:rt_cmd_skip_quoted                     ; b.eq quoted token
+rt_cmd_skip_plain:
+89 02 40 39                                     ; ldrb w9,[x20]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:rt_cmd_skip_done                       ; b.eq done (end of string)
+3f 81 00 f1                                     ; cmp x9,#32 (space)
+@armbc:0:rt_cmd_skip_done                       ; b.eq done
+3f 25 00 f1                                     ; cmp x9,#9 (tab)
+@armbc:0:rt_cmd_skip_done                       ; b.eq done
+94 06 00 91                                     ; add x20,x20,#1 (cursor)
+@armb:rt_cmd_skip_plain                         ; b plain token
+rt_cmd_skip_quoted:
+94 06 00 91                                     ; add x20,x20,#1 (past opening quote)
+rt_cmd_skip_qloop:
+89 02 40 39                                     ; ldrb w9,[x20]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:rt_cmd_skip_done                       ; b.eq done (unterminated quote)
+3f 89 00 f1                                     ; cmp x9,#34 (closing quote)
+@armbc:0:rt_cmd_skip_qdone                      ; b.eq quoted done
+94 06 00 91                                     ; add x20,x20,#1 (cursor)
+@armb:rt_cmd_skip_qloop                         ; b quoted token
+rt_cmd_skip_qdone:
+94 06 00 91                                     ; add x20,x20,#1 (past closing quote)
+rt_cmd_skip_done:
+c0 03 5f d6                                     ; ret
+runtime_args:
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+0a 03 80 d2                                     ; mov x10,#24 (header size)
+@armbl:runtime_alloc                            ; bl alloc
+f3 03 00 aa                                     ; mov x19,x0 (header)
+7f 02 00 f9                                     ; str xzr,[x19] (length 0)
+89 00 80 d2                                     ; mov x9,#4 (capacity)
+69 06 00 f9                                     ; str x9,[x19,#8] (capacity)
+0a 04 80 d2                                     ; mov x10,#32 (4 elements)
+@armbl:runtime_alloc                            ; bl alloc
+60 0a 00 f9                                     ; str x0,[x19,#16] (element array)
+09 01 82 d2                                     ; movz x9,#0x1008
+29 08 a0 f2                                     ; movk x9,#0x41,lsl #16 (command line cell 0x411108)
+34 01 40 f9                                     ; ldr x20,[x9] (command line cursor)
+@armbl:rt_cmd_skip_spaces                       ; bl skip spaces
+89 02 40 39                                     ; ldrb w9,[x20]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:rt_args_done                           ; b.eq done (empty command line)
+@armbl:rt_cmd_skip_token                        ; bl skip program name
+rt_args_loop:
+@armbl:rt_cmd_skip_spaces                       ; bl skip spaces
+89 02 40 39                                     ; ldrb w9,[x20]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:rt_args_done                           ; b.eq done
+3f 89 00 f1                                     ; cmp x9,#34 (quote?)
+@armbc:0:rt_args_quoted                         ; b.eq quoted token
+f5 03 14 aa                                     ; mov x21,x20 (token start)
+rt_args_scan:
+89 02 40 39                                     ; ldrb w9,[x20]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:rt_args_tok_done                       ; b.eq token done
+3f 81 00 f1                                     ; cmp x9,#32 (space)
+@armbc:0:rt_args_tok_done                       ; b.eq token done
+3f 25 00 f1                                     ; cmp x9,#9 (tab)
+@armbc:0:rt_args_tok_done                       ; b.eq token done
+94 06 00 91                                     ; add x20,x20,#1 (cursor)
+@armb:rt_args_scan                              ; b scan
+rt_args_quoted:
+94 06 00 91                                     ; add x20,x20,#1 (past opening quote)
+f5 03 14 aa                                     ; mov x21,x20 (token start)
+rt_args_qscan:
+89 02 40 39                                     ; ldrb w9,[x20]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:rt_args_tok_done                       ; b.eq token done (unterminated quote)
+3f 89 00 f1                                     ; cmp x9,#34 (closing quote)
+@armbc:0:rt_args_qtok_done                      ; b.eq quoted token done
+94 06 00 91                                     ; add x20,x20,#1 (cursor)
+@armb:rt_args_qscan                             ; b quoted scan
+rt_args_qtok_done:
+96 02 15 cb                                     ; sub x22,x20,x21 (token length)
+94 06 00 91                                     ; add x20,x20,#1 (past closing quote)
+@armb:rt_args_have_len                          ; b have length
+rt_args_tok_done:
+96 02 15 cb                                     ; sub x22,x20,x21 (token length)
+rt_args_have_len:
+f4 0b 00 f9                                     ; str x20,[sp,#16] (cursor)
+ca 26 00 91                                     ; add x10,x22,#9 (header + terminator)
+@armbl:runtime_alloc                            ; bl alloc
+e0 07 00 f9                                     ; str x0,[sp,#8] (object)
+16 00 00 f9                                     ; str x22,[x0] (length)
+02 20 00 91                                     ; add x2,x0,#8 (dest bytes)
+e1 03 15 aa                                     ; mov x1,x21 (token start)
+e3 03 16 aa                                     ; mov x3,x22 (length)
+@armbl:rt_copy                                  ; bl copy
+5f 00 00 39                                     ; strb wzr,[x2] (terminator)
+f6 07 40 f9                                     ; ldr x22,[sp,#8] (object)
+f4 0b 40 f9                                     ; ldr x20,[sp,#16] (cursor)
+69 02 40 f9                                     ; ldr x9,[x19] (length)
+6a 06 40 f9                                     ; ldr x10,[x19,#8] (capacity)
+3f 01 0a eb                                     ; cmp x9,x10
+@armbc:3:rt_args_store                          ; b.lo store (room left)
+4a 01 0a 8b                                     ; add x10,x10,x10 (double capacity)
+ea 07 00 f9                                     ; str x10,[sp,#8] (new capacity)
+4b 01 0a 8b                                     ; add x11,x10,x10
+6a 01 0b 8b                                     ; add x10,x11,x11
+4a 01 0a 8b                                     ; add x10,x10,x10 (array bytes)
+@armbl:runtime_alloc                            ; bl alloc
+e0 03 00 f9                                     ; str x0,[sp] (new array)
+61 0a 40 f9                                     ; ldr x1,[x19,#16] (old array)
+e2 03 00 aa                                     ; mov x2,x0 (new array)
+63 02 40 f9                                     ; ldr x3,[x19] (length)
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3
+63 00 03 8b                                     ; add x3,x3,x3 (bytes to copy)
+@armbl:rt_copy                                  ; bl copy
+e0 03 40 f9                                     ; ldr x0,[sp] (new array)
+60 0a 00 f9                                     ; str x0,[x19,#16] (array)
+ea 07 40 f9                                     ; ldr x10,[sp,#8] (new capacity)
+6a 06 00 f9                                     ; str x10,[x19,#8] (capacity)
+rt_args_store:
+69 02 40 f9                                     ; ldr x9,[x19] (length)
+6a 0a 40 f9                                     ; ldr x10,[x19,#16] (array)
+56 79 29 f8                                     ; str x22,[x10,x9,lsl #3] (element)
+29 05 00 91                                     ; add x9,x9,#1 (length)
+69 02 00 f9                                     ; str x9,[x19] (length)
+@armb:rt_args_loop                              ; b loop
+rt_args_done:
+e0 03 13 aa                                     ; mov x0,x19 (the text list)
+87 00 80 d2                                     ; mov x7,#4 (text list tag)
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+c0 03 5f d6                                     ; ret
 runtime_print_int:
 fd 7b bf a9                                      ; stp x29,x30,[sp,#-16]!
 fd 03 00 91                                      ; mov x29,sp
@@ -5811,7 +6140,7 @@ c0 03 5f d6                                      ; ret
 runtime_len:
 ff 00 00 f1                                      ; cmp x7,#0 (int?)
 @armbc:0:runtime_type_error                      ; b.eq type error
-ff 0c 00 f1                                     ; cmp x7,#3 (text, list, or dict?)
+ff 10 00 f1                                     ; cmp x7,#4 (text, list, dict, or args?)
 @armbc:8:runtime_type_error                      ; b.hi type error
 00 00 40 f9                                      ; ldr x0,[x0] (length)
 07 00 80 d2                                      ; mov x7,#0
@@ -5987,6 +6316,219 @@ e0 97 9f 9a                                     ; cset x0,hi (above 0 means it e
 07 00 80 d2                                     ; mov x7,#0 (int tag)
 fd 7b c1 a8                                      ; ldp x29,x30,[sp],#16
 c0 03 5f d6                                     ; ret
+; read_file(path): the whole file as text, byte for byte. A
+; missing or unreadable file (a directory counts) is the runtime
+; error "cannot read file", exit 1. The buffer starts at 4096
+; bytes of capacity and doubles in the arena when it fills.
+runtime_read_file:
+ff 04 00 f1                                     ; cmp x7,#1 (text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+00 20 00 91                                     ; add x0,x0,#8 (path bytes)
+01 00 b0 d2                                     ; mov x1,#0x80000000 (GENERIC_READ)
+62 00 80 d2                                     ; mov x2,#3 (share read and write)
+03 00 80 d2                                     ; mov x3,#0 (no security attributes)
+64 00 80 d2                                     ; mov x4,#3 (OPEN_EXISTING)
+05 10 80 d2                                     ; mov x5,#0x80 (FILE_ATTRIBUTE_NORMAL)
+06 00 80 d2                                     ; mov x6,#0 (no template)
+09 0f 82 d2                                     ; movz x9,#0x1078 (IAT CreateFileA)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9] (CreateFileA)
+20 01 3f d6                                     ; blr x9 (CreateFileA)
+1f 04 00 b1                                     ; cmn x0,#1 (INVALID_HANDLE_VALUE)
+@armbc:0:runtime_read_error                     ; b.eq cannot read file
+e0 0b 00 f9                                     ; str x0,[sp,#16] (handle)
+2a 01 82 d2                                     ; mov x10,#4105 (4096 capacity + header + terminator)
+@armbl:runtime_alloc                            ; bl alloc
+f3 03 00 aa                                     ; mov x19,x0 (object)
+14 00 80 d2                                     ; mov x20,#0 (length)
+15 00 82 d2                                     ; mov x21,#4096 (capacity)
+rt_read_loop:
+9f 02 15 eb                                     ; cmp x20,x21 (length vs capacity)
+@armbc:3:rt_read_read                           ; b.lo read (room left)
+b5 02 15 8b                                     ; add x21,x21,x21 (double capacity)
+aa 26 00 91                                     ; add x10,x21,#9 (header + terminator)
+@armbl:runtime_alloc                            ; bl alloc
+e0 03 00 f9                                     ; str x0,[sp] (new object)
+61 22 00 91                                     ; add x1,x19,#8 (old bytes)
+e2 03 40 f9                                     ; ldr x2,[sp] (new object)
+42 20 00 91                                     ; add x2,x2,#8 (new bytes)
+e3 03 14 aa                                     ; mov x3,x20 (length)
+@armbl:rt_copy                                  ; bl copy
+f3 03 40 f9                                     ; ldr x19,[sp] (new object)
+@armb:rt_read_loop                              ; b loop
+rt_read_read:
+e0 0b 40 f9                                     ; ldr x0,[sp,#16] (handle)
+61 02 14 8b                                     ; add x1,x19,x20
+21 20 00 91                                     ; add x1,x1,#8 (free bytes)
+a2 02 14 cb                                     ; sub x2,x21,x20 (room)
+e3 23 00 91                                     ; add x3,sp,#8 (bytes read)
+04 00 80 d2                                     ; mov x4,#0 (overlapped NULL)
+09 0b 82 d2                                     ; movz x9,#0x1058 (IAT ReadFile)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9] (ReadFile)
+20 01 3f d6                                     ; blr x9 (ReadFile)
+1f 00 00 f1                                     ; cmp x0,#0 (ReadFile result)
+@armbc:0:runtime_read_error                     ; b.eq cannot read file
+e9 0b 40 b9                                     ; ldr w9,[sp,#8] (bytes read)
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:rt_read_done                           ; b.eq done (EOF)
+94 02 09 8b                                     ; add x20,x20,x9 (length)
+@armb:rt_read_loop                              ; b loop
+rt_read_done:
+e0 0b 40 f9                                     ; ldr x0,[sp,#16] (handle)
+09 10 82 d2                                     ; movz x9,#0x1080 (IAT CloseHandle)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9] (CloseHandle)
+20 01 3f d6                                     ; blr x9 (CloseHandle)
+74 02 00 f9                                     ; str x20,[x19] (length)
+69 02 14 8b                                     ; add x9,x19,x20
+3f 21 00 39                                     ; strb wzr,[x9,#8] (terminator)
+e0 03 13 aa                                     ; mov x0,x19 (the text)
+27 00 80 d2                                     ; mov x7,#1 (text tag)
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+c0 03 5f d6                                     ; ret
+; write_file(path, text): create or truncate path and write the
+; text byte for byte, returning the number of bytes written. A
+; file that cannot be opened or written is the runtime error
+; "cannot write file", exit 1; a write that fails part way may
+; leave a partial file. New files get mode 0644 where the OS has
+; modes. The path is a C string, as in file_exists.
+runtime_write_file:
+ff 04 00 f1                                     ; cmp x7,#1 (path text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+1f 05 00 f1                                     ; cmp x8,#1 (text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+22 00 40 f9                                     ; ldr x2,[x1] (length)
+21 20 00 91                                     ; add x1,x1,#8 (text bytes)
+@armb:rt_write_file_bytes                       ; b write helper
+; rt_write_file_bytes: x0 = path text, x1 = bytes, x2 = length.
+; Returns x0 = length, tag 0. Shared with write_bytes.
+rt_write_file_bytes:
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+f3 03 01 aa                                     ; mov x19,x1 (bytes)
+f4 03 02 aa                                     ; mov x20,x2 (remaining)
+f6 03 02 aa                                     ; mov x22,x2 (total)
+00 20 00 91                                     ; add x0,x0,#8 (path bytes)
+01 00 a8 d2                                     ; mov x1,#0x40000000 (GENERIC_WRITE)
+62 00 80 d2                                     ; mov x2,#3 (share read and write)
+03 00 80 d2                                     ; mov x3,#0 (no security attributes)
+44 00 80 d2                                     ; mov x4,#2 (CREATE_ALWAYS)
+05 10 80 d2                                     ; mov x5,#0x80 (FILE_ATTRIBUTE_NORMAL)
+06 00 80 d2                                     ; mov x6,#0 (no template)
+09 0f 82 d2                                     ; movz x9,#0x1078 (IAT CreateFileA)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9] (CreateFileA)
+20 01 3f d6                                     ; blr x9 (CreateFileA)
+1f 04 00 b1                                     ; cmn x0,#1 (INVALID_HANDLE_VALUE)
+@armbc:0:runtime_write_error                    ; b.eq cannot write file
+f5 03 00 aa                                     ; mov x21,x0 (handle)
+rt_write_loop:
+9f 02 00 f1                                     ; cmp x20,#0 (remaining)
+@armbc:0:rt_write_done                          ; b.eq done
+e0 03 15 aa                                     ; mov x0,x21 (handle)
+e1 03 13 aa                                     ; mov x1,x19 (bytes)
+e2 03 14 aa                                     ; mov x2,x20 (remaining)
+e3 23 00 91                                     ; add x3,sp,#8 (bytes written)
+04 00 80 d2                                     ; mov x4,#0 (overlapped NULL)
+09 0c 82 d2                                     ; movz x9,#0x1060 (IAT WriteFile)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9] (WriteFile)
+20 01 3f d6                                     ; blr x9 (WriteFile)
+1f 00 00 f1                                     ; cmp x0,#0 (WriteFile result)
+@armbc:0:runtime_write_error                    ; b.eq cannot write file
+e9 0b 40 b9                                     ; ldr w9,[sp,#8] (bytes written)
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:runtime_write_error                    ; b.eq cannot write file (no progress)
+73 02 09 8b                                     ; add x19,x19,x9 (bytes)
+94 02 09 cb                                     ; sub x20,x20,x9 (remaining)
+@armb:rt_write_loop                             ; b loop
+rt_write_done:
+e0 03 15 aa                                     ; mov x0,x21 (handle)
+09 10 82 d2                                     ; movz x9,#0x1080 (IAT CloseHandle)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9] (CloseHandle)
+20 01 3f d6                                     ; blr x9 (CloseHandle)
+e0 03 16 aa                                     ; mov x0,x22 (total written)
+07 00 80 d2                                     ; mov x7,#0 (int tag)
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+c0 03 5f d6                                     ; ret
+; write_bytes(path, list): like write_file, but the bytes come
+; from an integer list, one byte per element. Every element is
+; checked to be 0-255 before the file is opened, so a bad element
+; is the runtime error "byte out of range", exit 1, and leaves
+; any existing file untouched. This is how a compiler written in
+; ZandP emits a binary. Returns the number of bytes written.
+runtime_write_bytes:
+ff 04 00 f1                                     ; cmp x7,#1 (path text?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+1f 09 00 f1                                     ; cmp x8,#2 (list?)
+@armbc:1:runtime_type_error                     ; b.ne type error
+ff 03 01 d1                                     ; sub sp,sp,#64
+fe 1f 00 f9                                     ; str x30,[sp,#56]
+f3 1b 00 f9                                     ; str x19,[sp,#48]
+f4 17 00 f9                                     ; str x20,[sp,#40]
+f5 13 00 f9                                     ; str x21,[sp,#32]
+f6 0f 00 f9                                     ; str x22,[sp,#24]
+f3 03 01 aa                                     ; mov x19,x1 (list)
+74 02 40 f9                                     ; ldr x20,[x19] (length)
+f5 03 00 aa                                     ; mov x21,x0 (path)
+09 00 80 d2                                     ; mov x9,#0 (index)
+rt_bytes_check:
+3f 01 14 eb                                     ; cmp x9,x20 (index vs length)
+@armbc:2:rt_bytes_checked                       ; b.hs checked
+6a 0a 40 f9                                     ; ldr x10,[x19,#16] (array)
+4a 79 69 f8                                     ; ldr x10,[x10,x9,lsl #3] (element)
+5f fd 03 f1                                     ; cmp x10,#255
+@armbc:8:runtime_byte_error                     ; b.hi byte out of range (negative too)
+29 05 00 91                                     ; add x9,x9,#1 (index)
+@armb:rt_bytes_check                            ; b check
+rt_bytes_checked:
+8a 42 00 91                                     ; add x10,x20,#16 (buffer slack)
+@armbl:runtime_alloc                            ; bl alloc
+e0 0b 00 f9                                     ; str x0,[sp,#16] (buffer)
+09 00 80 d2                                     ; mov x9,#0 (index)
+rt_bytes_fill:
+3f 01 14 eb                                     ; cmp x9,x20 (index vs length)
+@armbc:2:rt_bytes_filled                        ; b.hs filled
+6a 0a 40 f9                                     ; ldr x10,[x19,#16] (array)
+4a 79 69 f8                                     ; ldr x10,[x10,x9,lsl #3] (element)
+eb 0b 40 f9                                     ; ldr x11,[sp,#16] (buffer)
+6b 01 09 8b                                     ; add x11,x11,x9 (byte address)
+6a 01 00 39                                     ; strb w10,[x11] (byte)
+29 05 00 91                                     ; add x9,x9,#1 (index)
+@armb:rt_bytes_fill                             ; b fill
+rt_bytes_filled:
+e1 0b 40 f9                                     ; ldr x1,[sp,#16] (buffer)
+e0 03 15 aa                                     ; mov x0,x21 (path)
+e2 03 14 aa                                     ; mov x2,x20 (length)
+f6 0f 40 f9                                     ; ldr x22,[sp,#24]
+f5 13 40 f9                                     ; ldr x21,[sp,#32]
+f4 17 40 f9                                     ; ldr x20,[sp,#40]
+f3 1b 40 f9                                     ; ldr x19,[sp,#48]
+fe 1f 40 f9                                     ; ldr x30,[sp,#56]
+ff 03 01 91                                     ; add sp,sp,#64
+@armb:rt_write_file_bytes                       ; b write helper
 runtime_index:
 ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
 @armbc:0:rt_index_dict                          ; b.eq dict
@@ -5994,9 +6536,23 @@ ff 0c 00 f1                                     ; cmp x7,#3 (dict?)
 @armbc:1:runtime_type_error                     ; b.ne type error
 ff 04 00 f1                                     ; cmp x7,#1 (text?)
 @armbc:0:rt_index_text                          ; b.eq text
-ff 08 00 f1                                     ; cmp x7,#2 (list?)
-@armbc:1:runtime_type_error                     ; b.ne type error
-02 00 40 f9                                     ; ldr x2,[x0] (length)
+ff 08 00 f1                                      ; cmp x7,#2 (list?)
+@armbc:0:rt_index_list                          ; b.eq list
+ff 10 00 f1                                      ; cmp x7,#4 (args text list?)
+@armbc:1:runtime_type_error                      ; b.ne type error
+02 00 40 f9                                      ; ldr x2,[x0] (length)
+3f 00 00 f1                                      ; cmp x1,#0 (index)
+@armbc:10:rt_args_index_pos                      ; b.ge positive
+21 00 02 8b                                      ; add x1,x1,x2 (negative from end)
+rt_args_index_pos:
+3f 00 02 eb                                      ; cmp x1,x2 (length)
+@armbc:2:runtime_index_error                     ; b.hs index error
+00 08 40 f9                                      ; ldr x0,[x0,#16] (array)
+00 78 61 f8                                      ; ldr x0,[x0,x1,lsl #3] (element text)
+27 00 80 d2                                      ; mov x7,#1 (text tag)
+c0 03 5f d6                                      ; ret
+rt_index_list:
+02 00 40 f9                                      ; ldr x2,[x0] (length)
 3f 00 00 f1                                     ; cmp x1,#0 (index)
 @armbc:10:rt_list_index_pos                     ; b.ge positive
 21 00 02 8b                                     ; add x1,x1,x2 (negative from end)
@@ -6122,7 +6678,19 @@ ff c3 00 91                                      ; add sp,sp,#48
 c0 03 5f d6                                      ; ret
 runtime_pop:
 ff 08 00 f1                                      ; cmp x7,#2 (list?)
+@armbc:0:rt_pop_list                            ; b.eq list
+ff 10 00 f1                                      ; cmp x7,#4 (args text list?)
 @armbc:1:runtime_type_error                      ; b.ne type error
+09 00 40 f9                                      ; ldr x9,[x0] (length)
+3f 01 00 f1                                      ; cmp x9,#0 (empty?)
+@armbc:0:runtime_index_error                     ; b.eq index error
+29 05 00 d1                                      ; sub x9,x9,#1 (new length)
+09 00 00 f9                                      ; str x9,[x0] (length)
+00 08 40 f9                                      ; ldr x0,[x0,#16] (array)
+00 78 69 f8                                      ; ldr x0,[x0,x9,lsl #3] (last element text)
+27 00 80 d2                                      ; mov x7,#1 (text tag)
+c0 03 5f d6                                      ; ret
+rt_pop_list:
 09 00 40 f9                                      ; ldr x9,[x0] (length)
 3f 01 00 f1                                      ; cmp x9,#0 (empty?)
 @armbc:0:runtime_index_error                     ; b.eq index error
@@ -6645,6 +7213,18 @@ e0 03 04 aa                                     ; mov x0,x4 (the integer)
 07 00 80 d2                                     ; mov x7,#0 (int tag)
 rt_int_ret:
 c0 03 5f d6                                     ; ret
+runtime_read_error:
+@armadr:1:rt_read_msg                           ; adr x1,rt_read_msg
+e2 04 80 d2                                     ; mov x2,#39
+@armb:rt_error_write                            ; b error write
+runtime_write_error:
+@armadr:1:rt_write_msg                          ; adr x1,rt_write_msg
+02 05 80 d2                                     ; mov x2,#40
+@armb:rt_error_write                            ; b error write
+runtime_byte_error:
+@armadr:1:rt_byte_msg                           ; adr x1,rt_byte_msg
+02 05 80 d2                                     ; mov x2,#40
+@armb:rt_error_write                            ; b error write
 runtime_value_error:
 61 00 00 10                                     ; adr x1,rt_value_msg (+12)
 c2 04 80 d2                                     ; mov x2,#38 (length)
@@ -6663,6 +7243,18 @@ rt_exit_msg:
 72 72 6f 72 3a 20 65 78 69 74 20 63 6f 64 65 20 ; 'rror: exit code '
 6f 75 74 20 6f 66 20 72 61 6e 67 65 0a          ; 'out of range\n'
 00 00 00                                        ; pad: compiled code must start 4-aligned
+rt_read_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 63 61 6e 6e 6f 74 20 72 65 61  ; 'rror: cannot rea'
+64 20 66 69 6c 65 0a                            ; 'd file\n'
+rt_write_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 63 61 6e 6e 6f 74 20 77 72 69  ; 'rror: cannot wri'
+74 65 20 66 69 6c 65 0a                         ; 'te file\n'
+rt_byte_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
+72 72 6f 72 3a 20 62 79 74 65 20 6f 75 74 20 6f  ; 'rror: byte out o'
+66 20 72 61 6e 67 65 0a                         ; 'f range\n'
 runtime_end:
 gen_header_template:
 ; ---- header: Windows PE32+ ARM64 (1536 bytes, code at file offset 0x600, RVA 0x1200) ----
@@ -6673,9 +7265,10 @@ gen_header_template:
 ; like the Linux version. The import table sits at the start of
 ; the section (RVA 0x1000), code after it at RVA 0x1200. Imports:
 ; kernel32 GetStdHandle, ReadFile, WriteFile, ExitProcess,
-; GetFileAttributesA. IAT RVA 0x1050 (absolute 0x401050..0x401070,
-; existing slots unchanged), hint/name entries at RVA 0x1080+,
-; DLL name at RVA 0x10cc, ILT RVA 0x10e0 after the names.
+; GetFileAttributesA, CreateFileA, CloseHandle, GetCommandLineA.
+; IAT RVA 0x1050 (absolute 0x401050..0x401088, the first five
+; slots unchanged from 0.5.0), hint/name entries at RVA 0x10a0+,
+; DLL name at RVA 0x111a, ILT RVA 0x1130 after the names.
 4d 5a                                           ; MZ
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -6761,31 +7354,41 @@ f0 00 22 00                                     ; optional header 240 bytes, exe
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ; padding to section raw data at 0x400
-e0 10 00 00 00 00 00 00 00 00 00 00             ; import entry: ILT RVA 0x10e0, timestamp, forwarder
-cc 10 00 00 50 10 00 00                         ; DLL name RVA 0x10cc, IAT RVA 0x1050
+30 11 00 00 00 00 00 00 00 00 00 00             ; import entry: ILT RVA 0x1130, timestamp, forwarder
+1a 11 00 00 50 10 00 00                         ; DLL name RVA 0x111a, IAT RVA 0x1050
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00                                     ; null import entry
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00                         ; padding to IAT at RVA 0x1050
-80 10 00 00 00 00 00 00                         ; IAT: GetStdHandle (loader fills address)
-90 10 00 00 00 00 00 00                         ; IAT: ReadFile (loader fills address)
-9c 10 00 00 00 00 00 00                         ; IAT: WriteFile (loader fills address)
-a8 10 00 00 00 00 00 00                         ; IAT: ExitProcess (loader fills address)
-b6 10 00 00 00 00 00 00                         ; IAT: GetFileAttributesA (loader fills address)
+a0 10 00 00 00 00 00 00                         ; IAT: GetStdHandle (loader fills address)
+b0 10 00 00 00 00 00 00                         ; IAT: ReadFile (loader fills address)
+bc 10 00 00 00 00 00 00                         ; IAT: WriteFile (loader fills address)
+c8 10 00 00 00 00 00 00                         ; IAT: ExitProcess (loader fills address)
+d6 10 00 00 00 00 00 00                         ; IAT: GetFileAttributesA (loader fills address)
+ec 10 00 00 00 00 00 00                         ; IAT: CreateFileA (loader fills address)
+fa 10 00 00 00 00 00 00                         ; IAT: CloseHandle (loader fills address)
+08 11 00 00 00 00 00 00                         ; IAT: GetCommandLineA (loader fills address)
 00 00 00 00 00 00 00 00                         ; IAT terminator
+00 00 00 00 00 00 00 00                         ; padding to hint/name entries at RVA 0x10a0
 00 00 47 65 74 53 74 64 48 61 6e 64 6c 65 00 00 ; hint 0, "GetStdHandle"
 00 00 52 65 61 64 46 69 6c 65 00 00             ; hint 0, "ReadFile"
 00 00 57 72 69 74 65 46 69 6c 65 00             ; hint 0, "WriteFile"
 00 00 45 78 69 74 50 72 6f 63 65 73 73 00       ; hint 0, "ExitProcess"
 00 00 47 65 74 46 69 6c 65 41 74 74 72 69 62 75 74 65 73 41 00 00 ; hint 0, "GetFileAttributesA"
+00 00 43 72 65 61 74 65 46 69 6c 65 41 00       ; hint 0, "CreateFileA"
+00 00 43 6c 6f 73 65 48 61 6e 64 6c 65 00       ; hint 0, "CloseHandle"
+00 00 47 65 74 43 6f 6d 6d 61 6e 64 4c 69 6e 65 41 00 ; hint 0, "GetCommandLineA"
 6b 65 72 6e 65 6c 33 32 2e 64 6c 6c 00          ; "kernel32.dll"
-00 00 00 00 00 00 00                            ; padding to ILT at RVA 0x10e0
-80 10 00 00 00 00 00 00                         ; ILT: GetStdHandle name RVA 0x1080
-90 10 00 00 00 00 00 00                         ; ILT: ReadFile name RVA 0x1090
-9c 10 00 00 00 00 00 00                         ; ILT: WriteFile name RVA 0x109c
-a8 10 00 00 00 00 00 00                         ; ILT: ExitProcess name RVA 0x10a8
-b6 10 00 00 00 00 00 00                         ; ILT: GetFileAttributesA name RVA 0x10b6
+00 00 00 00 00 00 00 00 00                      ; padding to ILT at RVA 0x1130
+a0 10 00 00 00 00 00 00                         ; ILT: GetStdHandle name RVA 0x10a0
+b0 10 00 00 00 00 00 00                         ; ILT: ReadFile name RVA 0x10b0
+bc 10 00 00 00 00 00 00                         ; ILT: WriteFile name RVA 0x10bc
+c8 10 00 00 00 00 00 00                         ; ILT: ExitProcess name RVA 0x10c8
+d6 10 00 00 00 00 00 00                         ; ILT: GetFileAttributesA name RVA 0x10d6
+ec 10 00 00 00 00 00 00                         ; ILT: CreateFileA name RVA 0x10ec
+fa 10 00 00 00 00 00 00                         ; ILT: CloseHandle name RVA 0x10fa
+08 11 00 00 00 00 00 00                         ; ILT: GetCommandLineA name RVA 0x1108
 00 00 00 00 00 00 00 00                         ; ILT terminator
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
@@ -6795,9 +7398,5 @@ b6 10 00 00 00 00 00 00                         ; ILT: GetFileAttributesA name R
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-00 00 00 00 00 00 00 00                         ; padding to code at file offset 0x600
+00 00 00 00 00 00 00 00 ; padding to code at file offset 0x600
 gen_header_end:

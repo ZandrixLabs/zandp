@@ -134,8 +134,7 @@ end without a `return` and you get 0.
 
 ## What isn't there yet
 
-Floats, classes, and imports are still to come; file reading and
-writing land with the self-hosting work. Text variables, integer lists, dictionaries,
-and `input()`/`int()` shipped in 0.4.0. 0.5.0, the latest release, adds exit(code) and file_exists(path). The
+Floats, classes, and imports are still to come. Text variables, integer lists, dictionaries,
+and `input()`/`int()` shipped in 0.4.0. 0.5.0, the latest release, adds exit(code) and file_exists(path). File reading and writing (`read_file`, `write_file`, `write_bytes`) and `args()` are on the development branch, unreleased. The
 [reference](../language-reference.md) lists the exact limits. Read
 them there rather than discovering them the hard way.
