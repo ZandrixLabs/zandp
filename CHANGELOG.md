@@ -123,6 +123,23 @@ parse; the 17 rejected are compile-error files). Other
 variants were not run for this increment; macOS and Windows
 ARM64 stay structural only, runtime unverified.
 
+Fifth stage-1 slice: codegen starts. The parser now stores
+a flat node table (parallel dicts by node id) and prints
+the same S-expression tree from it, so tree output is
+unchanged. With a second argument, `stage1 in.zp out`,
+it emits a Linux x86-64 ELF for a narrow subset: top-level
+`print(text)`, `print(int)`, and `exit(int)`, in order,
+with a plain exit 0 appended. Anything else fails loud
+naming the source line, before the output file is touched,
+so an existing output survives a failed compile. The
+emitted file is created mode 0644; `chmod +x` it to run.
+Compiled by stage-0 the front end is 55,490 bytes, still
+under the 61,440-byte cap. Tests: `tests/test_stage1.py`
+16/16 on Linux x86-64, including running the emitted ELF;
+stage-0 suite unchanged. Other variants were not run for
+this increment; macOS and Windows ARM64 stay structural
+only, runtime unverified.
+
 ## 0.5.0 — 2026-12-29
 
 0.5.0 is the latest release. We pulled it forward from 30 Dec, and
