@@ -5,7 +5,10 @@ stage-0 compiler in dist/ and run it over lexer token dumps
 (KIND text per line). Golden cases pin the S-expression tree
 for the hello and factorial examples; the rest pin precedence,
 augmented assignment, if/else, for/break/continue, list and
-dict literals, index assignment, and loud failure.
+dict literals, index assignment, and loud failure. Token
+dumps may carry the source line before the kind, as the
+lexer now prints; errors name that line. Dumps without a
+line still parse and report the line as unknown.
 
 Run: python3 -m unittest discover -s tests -p 'test_*.py'
 """
@@ -160,12 +163,14 @@ class TestStage1Parser(unittest.TestCase):
     def test_bad_expression_fails_loud(self):
         result = self.parse("NAME x\nSYM =\nSYM +\nNEWLINE\n")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("expected atom at token 2", result.stdout)
+        self.assertIn("expected atom at line unknown, token 2",
+                      result.stdout)
 
     def test_missing_newline_fails_loud(self):
         result = self.parse("NAME x\nSYM =\nINT 1\n")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("expected NEWLINE at token 3", result.stdout)
+        self.assertIn("expected NEWLINE at line unknown, token 3",
+                      result.stdout)
 
     def test_for_break_continue(self):
         self.assertEqual(
@@ -211,12 +216,38 @@ class TestStage1Parser(unittest.TestCase):
         result = self.parse(
             "NAME for\nNAME x\nNAME xs\nSYM :\nNEWLINE\n")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("expected NAME in at token 2", result.stdout)
+        self.assertIn("expected NAME in at line unknown, token 2",
+                      result.stdout)
 
     def test_break_as_variable_fails_loud(self):
         result = self.parse("NAME break\nSYM =\nINT 5\nNEWLINE\n")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("expected NEWLINE at token 1", result.stdout)
+        self.assertIn("expected NEWLINE at line unknown, token 1",
+                      result.stdout)
+
+    def test_line_numbered_dump_parses(self):
+        self.assertEqual(
+            self.tree("3 NAME x\n3 SYM =\n3 INT 1\n3 NEWLINE\n"
+                      "5 NAME print\n5 SYM (\n5 NAME x\n5 SYM )\n"
+                      "5 NEWLINE\n"),
+            "(program (assign x (int 1)) "
+            "(expr (call (name print) (name x))))")
+
+    def test_error_names_source_line(self):
+        # Blank lines in the source mean y is on line 4; the
+        # parser error must say so, not just the token index.
+        result = self.parse(
+            "1 NAME x\n1 SYM =\n1 INT 1\n1 NEWLINE\n"
+            "4 NAME y\n4 SYM =\n4 SYM +\n4 NEWLINE\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("expected atom at line 4, token 6",
+                      result.stdout)
+
+    def test_error_at_eof_names_last_line(self):
+        result = self.parse("7 NAME x\n7 SYM =\n7 INT 1\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("expected NEWLINE at line 7, token 3",
+                      result.stdout)
 
 
 if __name__ == "__main__":

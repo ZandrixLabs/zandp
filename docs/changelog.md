@@ -72,14 +72,37 @@ literals (trailing comma included, as stage-0 accepts), and
 INT/TEXT/NAME atoms. One self-recursive `parse(mode)` function
 does the work, because stage-0 requires functions to be defined
 before use and mutually recursive rule functions do not compile.
-Errors name the token index, kind, and text; tokens carry no
-line numbers yet. Whether `break`/`continue` sit inside a loop
-is not checked at this stage. Over the 191-file corpus the
+Errors name the token index, kind, and text. Whether
+`break`/`continue` sit inside a loop is not checked at this
+stage. Over the 191-file corpus the
 parser now accepts 173 files (up from 123 in the first slice);
 the 18 it rejects are all compile-error test files, which
 should fail loud. Parser tests 13/13 and the stage-0 suite
 182/182 on Linux x86-64; other variants were not run for this
 increment, and macOS/Windows ARM64 stay structural only,
+runtime unverified.
+
+Third stage-1 slice: the lexer now tracks line numbers. Each
+token dump line starts with the 1-based source line the token
+starts on (`3 NAME x`, `5 DEDENT`), blank and comment lines
+still advance the counter, bracket-continuation lines tag
+their own tokens, and the NEWLINE/DEDENTs emitted at end of
+file carry the last token's line. A literal newline inside
+TEXT prints as `\n` so one token stays on one dump line. The
+parser reads the line and its errors name it first, for
+example `parser: expected atom at line 4, token 6 (SYM +)`;
+dumps without a line still parse and report the line as
+unknown. The lexer's own inconsistent-dedent error names its
+line too. Line state lives in a dict, not locals: the lexer's
+`main()` was already at stage-0's local-variable limit, and
+one more local fails to compile. Lexer tests 10/10 and parser
+tests 16/16 on Linux x86-64. Over the corpus, now 192 files
+with `parser.zp` itself included, the lexer exits 0 on
+192/192 and the parser accepts 175; on the previous 191-file
+set it accepts 174, the same files the previous lexer/parser
+pair accepted, so nothing regressed. The 17 files it rejects
+are compile-error test files. Other variants were not run for
+this increment; macOS and Windows ARM64 stay structural only,
 runtime unverified.
 
 ## 0.5.0 — 2026-12-29
