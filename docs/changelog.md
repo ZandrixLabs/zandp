@@ -105,6 +105,24 @@ are compile-error test files. Other variants were not run for
 this increment; macOS and Windows ARM64 stay structural only,
 runtime unverified.
 
+Fourth stage-1 slice: lexer and parser are one file now,
+`src/stage1/stage1.zp`. The lexer fills the parser's token
+tables directly instead of printing a dump for the parser to
+read back, so the front end takes a `.zp` source file and
+prints the parse tree in one run. Grammar, token lines, and
+error messages are unchanged: over the 193-file corpus that
+existed before the merge (the old pair and the merged file
+included), the single file's output and exit code matched the
+lexer-then-parser pipeline on 193/193 files. Compiled by
+stage-0 it is 39,466 bytes, under the 61,440-byte
+generated-program cap, with room left for codegen. The old
+`lexer.zp` and `parser.zp` are gone; their tests are one
+suite, `tests/test_stage1.py`, 12/12 on Linux x86-64,
+including the size cap and a corpus run (174 of 191 files
+parse; the 17 rejected are compile-error files). Other
+variants were not run for this increment; macOS and Windows
+ARM64 stay structural only, runtime unverified.
+
 ## 0.5.0 — 2026-12-29
 
 0.5.0 is the latest release. We pulled it forward from 30 Dec, and
