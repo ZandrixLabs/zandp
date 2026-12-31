@@ -15,8 +15,11 @@ generated files clearly separated from them.
   runtimes, host I/O shims for Windows and ARM64, and the ARM64
   templates and emit helpers.
 - `stage1/` — the compiler rewritten in ZandP itself:
-  `stage1.zp` is lexer and parser in one file; it reads a `.zp`
-  source file and prints an S-expression tree. Compiled by
+  `stage1.zp` is lexer, parser, and the first codegen slice
+  in one file; it reads a `.zp` source file and prints an
+  S-expression tree from its flat node table, or with a
+  second argument emits a Linux x86-64 ELF for top-level
+  `print(text)`, `print(int)`, and `exit(int)`. Compiled by
   stage-0 for now.
 - `generated/` — output of `tools/make_variants.py`: the listing and
   hex for each of the six native compiler variants

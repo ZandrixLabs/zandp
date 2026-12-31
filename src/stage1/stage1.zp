@@ -13,10 +13,11 @@
 # and dict literals, INT/TEXT/NAME atoms, parenthesised
 # expressions. Anything else fails loud, exit 1. Whether
 # break/continue sit inside a loop is not checked here;
-# that is a later semantic pass. No AST storage yet:
-# printing the tree validates grammar, precedence and
-# suite handling; codegen gets a flat node table (parallel
-# dicts by node id), decided 30 Dec 2026.
+# that is a later semantic pass. The parser stores a flat
+# node table (parallel dicts by node id) and prints the
+# tree from it. With a second argument, codegen slice 1
+# emits a Linux x86-64 ELF for top-level print(text),
+# print(int) and exit(int); anything else fails loud.
 #
 # One parse(mode) function, not one function per rule:
 # stage-0 requires functions defined before use, so
@@ -251,46 +252,124 @@ def is_cmp():
     t = text()
     return t == "==" or t == "!=" or t == "<" or t == ">" or t == "<=" or t == ">="
 
+# Flat node table: parallel dicts by node id. nk kind,
+# nv value (name, literal text, operator, def params),
+# nkids child ids as a space-separated string, nline the
+# source line the node starts on. parse() returns a node
+# id; render() walks the table back to the S-expression
+# the string-building parser printed, so tree output is
+# unchanged and codegen reads nodes, not text.
+nk = {}
+nv = {}
+nkids = {}
+nline = {}
+nd = {"count": 0}
+
+def mk(kind, val, kids):
+    i = nd["count"]
+    nk[str(i)] = kind
+    nv[str(i)] = val
+    nkids[str(i)] = kids
+    if st["pos"] > 0:
+        nline[str(i)] = tl[str(st["pos"] - 1)]
+    else:
+        nline[str(i)] = line()
+    nd["count"] = i + 1
+    return i
+
+def kid(id, n):
+    ks = nkids[str(id)]
+    start = 0
+    seen = 0
+    i = 0
+    while i <= len(ks):
+        if i == len(ks) or substr(ks, i, 1) == " ":
+            if seen == n:
+                return int(substr(ks, start, i - start))
+            seen = seen + 1
+            start = i + 1
+        i = i + 1
+    return -1
+
+def nkid(id):
+    ks = nkids[str(id)]
+    if len(ks) == 0:
+        return 0
+    c = 1
+    i = 0
+    while i < len(ks):
+        if substr(ks, i, 1) == " ":
+            c = c + 1
+        i = i + 1
+    return c
+
+def join2(a, b):
+    return str(a) + " " + str(b)
+
+def render(id):
+    k = nk[str(id)]
+    v = nv[str(id)]
+    if k == "int" or k == "text" or k == "name":
+        return "(" + k + " " + v + ")"
+    if k == "break" or k == "continue":
+        return "(" + k + ")"
+    if k == "return" and nkid(id) == 0:
+        return "(return)"
+    if k == "assign":
+        return "(assign " + v + " " + render(kid(id, 0)) + ")"
+    if k == "augassign":
+        return "(augassign " + v + " " + nv[str(kid(id, 0))] + " " + render(kid(id, 1)) + ")"
+    if k == "params":
+        return "(" + v + ")"
+    if k == "def":
+        return "(def " + v + " " + render(kid(id, 0)) + " " + render(kid(id, 1)) + ")"
+    if k == "for":
+        return "(for " + v + " " + render(kid(id, 0)) + " " + render(kid(id, 1)) + ")"
+    out = "(" + k
+    if k == "indexaugassign":
+        out = "(" + k + " " + v
+    i = 0
+    while i < nkid(id):
+        out = out + " " + render(kid(id, i))
+        i = i + 1
+    return out + ")"
+
 def parse(mode):
     if mode == 12:
         if kind() == "INT":
-            return "(int " + adv() + ")"
+            return mk("int", adv(), "")
         if kind() == "TEXT":
-            return "(text " + adv() + ")"
+            return mk("text", adv(), "")
         if kind() == "NAME":
-            return "(name " + adv() + ")"
+            return mk("name", adv(), "")
         if is_sym("["):
             adv()
             items = ""
             if not is_sym("]"):
-                items = parse(4)
+                items = str(parse(4))
                 while is_sym(","):
                     adv()
                     if is_sym("]"):
                         break
-                    items = items + " " + parse(4)
+                    items = items + " " + str(parse(4))
             expect_sym("]")
-            if len(items) > 0:
-                return "(list " + items + ")"
-            return "(list)"
+            return mk("list", "", items)
         if is_sym("{"):
             adv()
             pairs = ""
             if not is_sym("}"):
                 k = parse(4)
                 expect_sym(":")
-                pairs = "(pair " + k + " " + parse(4) + ")"
+                pairs = str(mk("pair", "", join2(k, parse(4))))
                 while is_sym(","):
                     adv()
                     if is_sym("}"):
                         break
                     k = parse(4)
                     expect_sym(":")
-                    pairs = pairs + " (pair " + k + " " + parse(4) + ")"
+                    pairs = pairs + " " + str(mk("pair", "", join2(k, parse(4))))
             expect_sym("}")
-            if len(pairs) > 0:
-                return "(dict " + pairs + ")"
-            return "(dict)"
+            return mk("dict", "", pairs)
         if is_sym("("):
             adv()
             e = parse(4)
@@ -302,84 +381,80 @@ def parse(mode):
         while is_sym("(") or is_sym("["):
             if is_sym("("):
                 adv()
-                args = ""
+                kids = str(e)
                 if not is_sym(")"):
-                    args = parse(4)
+                    kids = kids + " " + str(parse(4))
                     while is_sym(","):
                         adv()
-                        args = args + " " + parse(4)
+                        kids = kids + " " + str(parse(4))
                 expect_sym(")")
-                e = "(call " + e
-                if len(args) > 0:
-                    e = e + " " + args
-                e = e + ")"
+                e = mk("call", "", kids)
             else:
                 adv()
-                args = parse(4)
+                e = mk("index", "", join2(e, parse(4)))
                 expect_sym("]")
-                e = "(index " + e + " " + args + ")"
         return e
     if mode == 10:
         if is_sym("-"):
             adv()
-            return "(neg " + parse(10) + ")"
+            return mk("neg", "", str(parse(10)))
         return parse(11)
     if mode == 9:
         e = parse(10)
         while is_sym("*") or is_sym("/") or is_sym("%"):
             op = adv()
-            e = "(" + op + " " + e + " " + parse(10) + ")"
+            e = mk(op, "", join2(e, parse(10)))
         return e
     if mode == 8:
         e = parse(9)
         while is_sym("+") or is_sym("-"):
             op = adv()
-            e = "(" + op + " " + e + " " + parse(9) + ")"
+            e = mk(op, "", join2(e, parse(9)))
         return e
     if mode == 7:
         e = parse(8)
         if is_cmp():
             op = adv()
-            e = "(" + op + " " + e + " " + parse(8) + ")"
+            e = mk(op, "", join2(e, parse(8)))
         return e
     if mode == 6:
         if is_name("not"):
             adv()
-            return "(not " + parse(6) + ")"
+            return mk("not", "", str(parse(6)))
         return parse(7)
     if mode == 5:
         e = parse(6)
         while is_name("and"):
             adv()
-            e = "(and " + e + " " + parse(6) + ")"
+            e = mk("and", "", join2(e, parse(6)))
         return e
     if mode == 4:
         e = parse(5)
         while is_name("or"):
             adv()
-            e = "(or " + e + " " + parse(5) + ")"
+            e = mk("or", "", join2(e, parse(5)))
         return e
     if mode == 1:
         expect_kind("NEWLINE")
         expect_kind("INDENT")
-        e = parse(0)
+        kids = str(parse(0))
         while kind() != "DEDENT":
-            e = e + " " + parse(0)
+            kids = kids + " " + str(parse(0))
         adv()
-        return e
+        return mk("suite", "", kids)
     if mode == 2:
         adv()
         cond = parse(4)
         expect_sym(":")
-        e = "(if " + cond + " (suite " + parse(1) + ")"
+        kids = join2(cond, parse(1))
         if is_name("else"):
             adv()
             if is_name("if"):
-                e = e + " (else " + parse(2) + ")"
+                kids = kids + " " + str(mk("else", "", str(parse(2))))
             else:
                 expect_sym(":")
-                e = e + " (else (suite " + parse(1) + "))"
-        return e + ")"
+                kids = kids + " " + str(mk("else", "", str(parse(1))))
+        return mk("if", "", kids)
     if mode == 3:
         adv()
         name = expect_kind("NAME")
@@ -392,7 +467,9 @@ def parse(mode):
                 args = args + " " + expect_kind("NAME")
         expect_sym(")")
         expect_sym(":")
-        return "(def " + name + " (" + args + ") (suite " + parse(1) + "))"
+        suite = parse(1)
+        params = mk("params", args, "")
+        return mk("def", name, join2(params, suite))
     if is_name("def"):
         return parse(3)
     if is_name("if"):
@@ -401,7 +478,7 @@ def parse(mode):
         adv()
         cond = parse(4)
         expect_sym(":")
-        return "(while " + cond + " (suite " + parse(1) + "))"
+        return mk("while", "", join2(cond, parse(1)))
     if is_name("for"):
         adv()
         name = expect_kind("NAME")
@@ -410,51 +487,197 @@ def parse(mode):
         adv()
         it = parse(4)
         expect_sym(":")
-        return "(for " + name + " " + it + " (suite " + parse(1) + "))"
+        return mk("for", name, join2(it, parse(1)))
     if is_name("break"):
         adv()
         expect_kind("NEWLINE")
-        return "(break)"
+        return mk("break", "", "")
     if is_name("continue"):
         adv()
         expect_kind("NEWLINE")
-        return "(continue)"
+        return mk("continue", "", "")
     if is_name("return"):
         adv()
         if kind() == "NEWLINE":
             adv()
-            return "(return)"
+            return mk("return", "", "")
         e = parse(4)
         expect_kind("NEWLINE")
-        return "(return " + e + ")"
+        return mk("return", "", str(e))
     e = parse(4)
     if is_sym("=") or is_sym("+=") or is_sym("-=") or is_sym("*=") or is_sym("/=") or is_sym("%="):
         op = adv()
         v = parse(4)
         expect_kind("NEWLINE")
-        if substr(e, 0, 6) == "(name ":
-            name = substr(e, 6, len(e) - 7)
+        if nk[str(e)] == "name":
             if op == "=":
-                return "(assign " + name + " " + v + ")"
-            return "(augassign " + op + " " + name + " " + v + ")"
-        if substr(e, 0, 7) == "(index ":
+                return mk("assign", nv[str(e)], str(v))
+            return mk("augassign", op, join2(e, v))
+        if nk[str(e)] == "index":
             if op == "=":
-                return "(indexassign " + e + " " + v + ")"
-            return "(indexaugassign " + op + " " + e + " " + v + ")"
+                return mk("indexassign", "", join2(e, v))
+            return mk("indexaugassign", op, join2(e, v))
         return fail("assignment target")
     expect_kind("NEWLINE")
-    return "(expr " + e + ")"
+    return mk("expr", "", str(e))
+
+# Codegen slice 1: Linux x86-64 ELF for a narrow subset,
+# top-level print(text), print(int) and exit(int), in
+# order. Anything else fails loud naming the line, before
+# the output file is touched. print adds the newline, as
+# stage-0 print does. The emitted file is created 0644;
+# chmod +x it to run. Later slices widen the subset.
+cg = {"data": "", "code": 0}
+
+def cg_fail(id, what):
+    print("codegen: " + what + " at line " + nline[str(id)])
+    exit(1)
+    return 0
+
+def unquote(id):
+    t = nv[str(id)]
+    out = ""
+    i = 1
+    while i < len(t) - 1:
+        c = substr(t, i, 1)
+        if c == "\\":
+            i = i + 1
+            e = substr(t, i, 1)
+            if e == "n":
+                out = out + chr(10)
+            else if e == "t":
+                out = out + chr(9)
+            else if e == "r":
+                out = out + chr(13)
+            else if e == "\\" or e == "\"":
+                out = out + e
+            else:
+                cg_fail(id, "unsupported escape in text")
+        else:
+            out = out + c
+        i = i + 1
+    return out
+
+def cg_stmt(id):
+    if nk[str(id)] != "expr" or nkid(id) != 1:
+        return cg_fail(id, "only print/exit statements supported")
+    call = kid(id, 0)
+    if nk[str(call)] != "call" or nkid(call) != 2:
+        return cg_fail(id, "only print/exit with one argument supported")
+    fn = kid(call, 0)
+    arg = kid(call, 1)
+    if nk[str(fn)] != "name":
+        return cg_fail(id, "only print/exit supported")
+    if nv[str(fn)] == "print":
+        if nk[str(arg)] == "text":
+            cg["data"] = cg["data"] + unquote(arg) + chr(10)
+        else if nk[str(arg)] == "int":
+            cg["data"] = cg["data"] + str(int(nv[str(arg)])) + chr(10)
+        else:
+            return cg_fail(arg, "print argument must be text or int literal")
+        cg["code"] = cg["code"] + 22
+        return 22
+    if nv[str(fn)] == "exit":
+        if nk[str(arg)] != "int":
+            return cg_fail(arg, "exit argument must be int literal")
+        cg["code"] = cg["code"] + 12
+        return 12
+    return cg_fail(id, "only print/exit supported")
+
+def put(bs, v, n):
+    i = 0
+    while i < n:
+        append(bs, v % 256)
+        v = v / 256
+        i = i + 1
+    return bs
+
+def emit_elf(prog, out_path):
+    i = 0
+    while i < nkid(prog):
+        cg_stmt(kid(prog, i))
+        i = i + 1
+    total = 120 + cg["code"] + 12 + len(cg["data"])
+    bs = [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    put(bs, 2, 2)
+    put(bs, 62, 2)
+    put(bs, 1, 4)
+    put(bs, 4194424, 8)
+    put(bs, 64, 8)
+    put(bs, 0, 8)
+    put(bs, 0, 4)
+    put(bs, 64, 2)
+    put(bs, 56, 2)
+    put(bs, 1, 2)
+    put(bs, 0, 2)
+    put(bs, 0, 2)
+    put(bs, 0, 2)
+    put(bs, 1, 4)
+    put(bs, 5, 4)
+    put(bs, 0, 8)
+    put(bs, 4194304, 8)
+    put(bs, 4194304, 8)
+    put(bs, total, 8)
+    put(bs, total, 8)
+    put(bs, 4096, 8)
+    off = 0
+    i = 0
+    while i < nkid(prog):
+        call = kid(kid(prog, i), 0)
+        arg = kid(call, 1)
+        if nv[str(kid(call, 0))] == "print":
+            if nk[str(arg)] == "text":
+                s = unquote(arg) + chr(10)
+            else:
+                s = str(int(nv[str(arg)])) + chr(10)
+            append(bs, 184)
+            put(bs, 1, 4)
+            append(bs, 191)
+            put(bs, 1, 4)
+            append(bs, 190)
+            put(bs, 4194304 + 120 + cg["code"] + 12 + off, 4)
+            append(bs, 186)
+            put(bs, len(s), 4)
+            append(bs, 15)
+            append(bs, 5)
+            off = off + len(s)
+        else:
+            append(bs, 184)
+            put(bs, 60, 4)
+            append(bs, 191)
+            put(bs, int(nv[str(arg)]) % 256, 4)
+            append(bs, 15)
+            append(bs, 5)
+        i = i + 1
+    append(bs, 184)
+    put(bs, 60, 4)
+    append(bs, 191)
+    put(bs, 0, 4)
+    append(bs, 15)
+    append(bs, 5)
+    i = 0
+    while i < len(cg["data"]):
+        append(bs, ord(substr(cg["data"], i, 1)))
+        i = i + 1
+    write_bytes(out_path, bs)
+    return total
 
 def main():
     xs = args()
-    if len(xs) < 1:
-        print("usage: stage1 <file.zp>")
+    if len(xs) < 1 or len(xs) > 2:
+        print("usage: stage1 <file.zp> [output]")
         exit(1)
     lex(read_file(xs[0]))
-    out = "(program"
+    kids = ""
     while kind() != "EOF":
-        out = out + " " + parse(0)
-    print(out + ")")
+        if len(kids) > 0:
+            kids = kids + " "
+        kids = kids + str(parse(0))
+    prog = mk("program", "", kids)
+    if len(xs) >= 2:
+        emit_elf(prog, xs[1])
+        return 0
+    print(render(prog))
     return 0
 
 main()

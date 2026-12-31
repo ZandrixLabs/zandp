@@ -8,7 +8,10 @@ the hello and factorial examples; the rest pin precedence,
 augmented assignment, if/else, for/break/continue, list and
 dict literals, index assignment, bracket continuation, loud
 failure with the source line named, and the inconsistent
-dedent error. The corpus check runs it over every .zp file in
+dedent error. Codegen slice 1 tests emit a Linux x86-64
+ELF for print(text)/print(int)/exit(int) and run it, and
+pin loud failure outside that subset with the output file
+untouched. The corpus check runs it over every .zp file in
 the repo: everything outside tests/error must parse; the
 files it rejects are compile-error files failing loud. It also pins the compiled
 size under stage-0's 61,440-byte generated-program cap.
@@ -133,6 +136,46 @@ class TestStage1(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("inconsistent dedent", result.stdout)
         self.assertIn("at line 3", result.stdout)
+
+    def emit(self, source):
+        src = Path(self.tmp.name) / "emit.zp"
+        src.write_text(source)
+        out = Path(self.tmp.name) / "emit-prog"
+        result = subprocess.run([str(self.stage1), str(src), str(out)],
+                                capture_output=True, text=True)
+        return result, out
+
+    def test_codegen_hello_elf(self):
+        result, out = self.emit('print("Hello, world!")\n')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(out.read_bytes()[:4], b"\x7fELF")
+        out.chmod(0o755)
+        run = subprocess.run([str(out)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0)
+        self.assertEqual(run.stdout, "Hello, world!\n")
+
+    def test_codegen_print_int_and_exit(self):
+        result, out = self.emit('print("a\\tb")\nprint(42)\nexit(7)\n')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        out.chmod(0o755)
+        run = subprocess.run([str(out)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 7)
+        self.assertEqual(run.stdout, "a\tb\n42\n")
+
+    def test_codegen_fails_loud_outside_subset(self):
+        result, out = self.emit("x = 1\nprint(x)\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("codegen:", result.stdout)
+        self.assertIn("at line 1", result.stdout)
+        self.assertFalse(out.exists())
+
+    def test_codegen_failure_keeps_existing_output(self):
+        out = Path(self.tmp.name) / "emit-prog"
+        out.write_text("sentinel")
+        result, _ = self.emit("print(1 + 2)\n")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("at line 1", result.stdout)
+        self.assertEqual(out.read_text(), "sentinel")
 
     def test_corpus(self):
         files = sorted(ROOT.rglob("*.zp"))
