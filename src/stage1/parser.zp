@@ -1,13 +1,15 @@
 # Stage-1 parser. Written in ZandP, compiled by
-# stage-0. Reads a token dump in the lexer format (KIND text
-# per line, bare NEWLINE/INDENT/DEDENT) and prints an
+# stage-0. Reads a token dump in the lexer format (<line>
+# KIND text per line, bare NEWLINE/INDENT/DEDENT after the
+# line; dumps without the line still parse, with the line
+# reported as unknown) and prints an
 # S-expression parse tree. It builds no AST storage yet:
 # printing the tree validates the grammar, precedence and
 # suite handling first. When codegen needs storage, the AST
 # is a flat node table (parallel dicts by node id), decided
 # 30 Dec 2026. Merging lexer and parser into one file is a
-# later increment; tokens carry no line numbers yet, so
-# errors name the token index, kind and text.
+# later increment. Errors name the source line the token
+# starts on, plus the token index, kind and text.
 #
 # Grammar covered: def/if/else if/else/while/for/return,
 # break/continue, assignment and augmented assignment (plain
@@ -28,6 +30,7 @@
 
 tk = {}
 tt = {}
+tl = {}
 st = {"pos": 0, "count": 0}
 
 def kind():
@@ -45,8 +48,15 @@ def adv():
     st["pos"] = st["pos"] + 1
     return t
 
+def line():
+    if st["pos"] >= st["count"]:
+        if st["count"] > 0:
+            return tl[str(st["count"] - 1)]
+        return "unknown"
+    return tl[str(st["pos"])]
+
 def fail(what):
-    print("parser: expected " + what + " at token " + str(st["pos"]) + " (" + kind() + " " + text() + ")")
+    print("parser: expected " + what + " at line " + line() + ", token " + str(st["pos"]) + " (" + kind() + " " + text() + ")")
     exit(1)
     return ""
 
@@ -274,17 +284,30 @@ def load_tokens(src):
         j = i
         while j < n and ord(substr(src, j, 1)) != 10:
             j = j + 1
-        line = substr(src, i, j - i)
+        row = substr(src, i, j - i)
         i = j + 1
-        if len(line) > 0:
+        if len(row) > 0:
             sp = 0
-            while sp < len(line) and substr(line, sp, 1) != " ":
+            while sp < len(row) and substr(row, sp, 1) != " ":
                 sp = sp + 1
-            tk[str(count)] = substr(line, 0, sp)
-            if sp < len(line):
-                tt[str(count)] = substr(line, sp + 1, len(line) - sp - 1)
+            first = substr(row, 0, sp)
+            rest = ""
+            if sp < len(row):
+                rest = substr(row, sp + 1, len(row) - sp - 1)
+            if ord(substr(first, 0, 1)) >= 48 and ord(substr(first, 0, 1)) <= 57:
+                tl[str(count)] = first
+                sp2 = 0
+                while sp2 < len(rest) and substr(rest, sp2, 1) != " ":
+                    sp2 = sp2 + 1
+                tk[str(count)] = substr(rest, 0, sp2)
+                if sp2 < len(rest):
+                    tt[str(count)] = substr(rest, sp2 + 1, len(rest) - sp2 - 1)
+                else:
+                    tt[str(count)] = ""
             else:
-                tt[str(count)] = ""
+                tl[str(count)] = "unknown"
+                tk[str(count)] = first
+                tt[str(count)] = rest
             count = count + 1
     st["count"] = count
     return count
