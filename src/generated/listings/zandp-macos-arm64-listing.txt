@@ -297,6 +297,11 @@ b3 00 a0 f2                                      ; movk x19,#0x5,lsl #16
 9c 23 00 91                                      ; add x28,x28,#8
 9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
 9e 03 00 f9                                      ; str x30,[x28]
+@armbl:emit_align4                               ; bl emit_align4
+9e 03 40 f9                                      ; ldr x30,[x28]
+9c 23 00 91                                      ; add x28,x28,#8
+9c 23 00 d1                                      ; sub x28,x28,#8 (save x30)
+9e 03 00 f9                                      ; str x30,[x28]
 @armbl:get_out_addr                              ; bl get_out_addr
 9e 03 40 f9                                      ; ldr x30,[x28]
 9c 23 00 91                                      ; add x28,x28,#8

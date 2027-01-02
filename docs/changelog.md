@@ -1,6 +1,25 @@
 # Changelog
-
 ## Unreleased
+
+We ran the variants suite with Wine and qemu available, which
+the last few increments could not. Windows x86-64 passed
+203/203 under Wine 9.0 (75 language, 65 compile-error, 58
+runtime-error, 5 command-line). Wine is not real Windows, so
+that still does not verify the variant on Windows itself.
+
+Linux ARM64 under qemu-aarch64 failed every generated program.
+Two bugs: the generated entry point sat right after the runtime
+template, whose trailing message bytes leave it unaligned, and
+ARM64 instructions must start 4-aligned, so programs faulted
+before the first instruction; and `tpl_args_init` read argc and
+argv from x0 and x1, which is the macOS entry convention, not
+Linux, where they sit on the stack. The compiler now pads to a
+4-aligned entry on every ARM64 target, and the Linux ARM64
+runtime reads argc and argv from the stack. After the fix,
+Linux ARM64 passes 203/203 under qemu, and Linux x86-64 passes
+203/203 natively. macOS x86-64, macOS ARM64, and Windows ARM64
+remain structural checks only, not run; the entry padding is in
+their compilers too, but nobody has run them yet.
 
 The compiler itself takes two flags now, on the development
 branch: `zandp --help` (or `-h`) prints usage and `zandp
