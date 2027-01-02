@@ -1,0 +1,14 @@
+# Text: joining, indexing, slicing, and converting.
+name = "Zand" + "P"
+print(name)
+print(len(name))
+print(name[0])
+print(name[-1])
+print(ord("A"))
+print(chr(66))
+print(substr("hello", 1, 3))
+print(substr("hello", 3, 99))
+print(str(6 * 7) + "!")
+print(int("  -7 ") + 10)
+if "apple" < "banana":
+    print("apple first")

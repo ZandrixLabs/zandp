@@ -1,0 +1,11 @@
+# Reading and writing files (development branch, unreleased;
+# file_exists itself shipped in 0.5.0). The file is written in
+# the current directory and read straight back.
+path = "zandp-example.txt"
+n = write_file(path, "hello from a file")
+print(n)
+print(file_exists(path))
+print(read_file(path))
+m = write_bytes("zandp-example.bin", [72, 105, 33])
+print(m)
+print(len(read_file("zandp-example.bin")))

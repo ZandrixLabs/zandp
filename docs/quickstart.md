@@ -73,7 +73,15 @@ print(factorial(10))
 Prints `3628800`. Define functions before you use them, top level
 only — the compiler won't look ahead.
 
+Lists and text work too — `xs = [10, 20, 30]`, `append(xs, 40)`,
+`name = "Zand" + "P"`, `substr(name, 0, 4)`. 0.5.0, the latest
+release, adds `exit(code)` and `file_exists(path)`; reading and
+writing files and `args()` for command-line arguments are on the
+development branch, unreleased. `examples/lists.zp`,
+`examples/text.zp`, `examples/files.zp`, and `examples/args.zp`
+show each of those as a complete program.
+
 From here: [Writing ZandP](guides/writing-zandp.md) for a tour,
 [Examples](guides/examples.md) for complete programs, and the
-[language reference](language-reference.md) for everything 0.2.0 does,
-limits included.
+[language reference](language-reference.md) for everything the
+compiler does, limits included.

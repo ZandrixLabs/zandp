@@ -1,0 +1,19 @@
+# Lists hold integers. Indexing is 0-based, negative counts
+# from the end, and there is no iterating over a list directly
+# yet, so we walk the indexes with while.
+xs = [10, 20, 30]
+append(xs, 40)
+xs[1] = 99
+
+print(len(xs))
+print(xs[0])
+print(xs[-1])
+print(pop(xs))
+print(len(xs))
+
+total = 0
+i = 0
+while i < len(xs):
+    total += xs[i]
+    i = i + 1
+print(total)
