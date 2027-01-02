@@ -8,13 +8,21 @@ the hello and factorial examples; the rest pin precedence,
 augmented assignment, if/else, for/break/continue, list and
 dict literals, index assignment, bracket continuation, loud
 failure with the source line named, and the inconsistent
-dedent error. Codegen slice 1 tests emit a Linux x86-64
-ELF for print(text)/print(int)/exit(int) and run it, and
-pin loud failure outside that subset with the output file
-untouched. The corpus check runs it over every .zp file in
-the repo: everything outside tests/error must parse; the
-files it rejects are compile-error files failing loud. It also pins the compiled
-size under stage-0's 61,440-byte generated-program cap.
+dedent error. Codegen tests emit a Linux x86-64 ELF for
+the whole language and run it, pin loud failure for an
+undefined function and for range() outside a for loop
+with the output file untouched, and check equivalence
+against the corpus: every tests/language program compiled
+by stage-1 prints its .expected output (and exit code),
+and every tests/runtime program fails with its expected
+runtime error. The bootstrap test compiles stage1.zp with
+stage-1, then compiles it again with the result, and pins
+the two outputs byte-identical. The corpus check runs the
+tree mode over every .zp file in the repo: everything
+outside tests/error must parse; the files it rejects are
+compile-error files failing loud. It also pins the
+compiled size under stage-0's Linux x86-64 generated-
+program cap of 0x3f000 bytes (258,048).
 
 Run: python3 -m unittest discover -s tests -p 'test_*.py'
 """
@@ -61,7 +69,7 @@ class TestStage1(unittest.TestCase):
         return result.stdout.strip()
 
     def test_compiled_under_cap(self):
-        self.assertLess(self.stage1.stat().st_size, 61440)
+        self.assertLess(self.stage1.stat().st_size, 258048)
 
     def test_hello(self):
         self.assertEqual(
@@ -162,8 +170,25 @@ class TestStage1(unittest.TestCase):
         self.assertEqual(run.returncode, 7)
         self.assertEqual(run.stdout, "a\tb\n42\n")
 
-    def test_codegen_fails_loud_outside_subset(self):
-        result, out = self.emit("x = 1\nprint(x)\n")
+    def test_codegen_variables_and_functions(self):
+        result, out = self.emit(
+            "def fact(n):\n"
+            "    if n <= 1:\n"
+            "        return 1\n"
+            "    return n * fact(n - 1)\n"
+            "xs = [3, 1, 2]\n"
+            "total = 0\n"
+            "for i in range(len(xs)):\n"
+            "    total += xs[i]\n"
+            "print(fact(5) + total)\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        out.chmod(0o755)
+        run = subprocess.run([str(out)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0)
+        self.assertEqual(run.stdout, "126\n")
+
+    def test_codegen_fails_loud_undefined_function(self):
+        result, out = self.emit("print(nope(1))\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("codegen:", result.stdout)
         self.assertIn("at line 1", result.stdout)
@@ -172,10 +197,70 @@ class TestStage1(unittest.TestCase):
     def test_codegen_failure_keeps_existing_output(self):
         out = Path(self.tmp.name) / "emit-prog"
         out.write_text("sentinel")
-        result, _ = self.emit("print(1 + 2)\n")
+        result, _ = self.emit("x = range(3)\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("at line 1", result.stdout)
         self.assertEqual(out.read_text(), "sentinel")
+
+    def compile_with_stage1(self, zp):
+        out = Path(self.tmp.name) / "corpus-prog"
+        result = subprocess.run(
+            [str(self.stage1), str(zp), str(out)],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0,
+                         f"{zp}: {result.stdout}{result.stderr}")
+        out.chmod(0o755)
+        return out
+
+    def test_language_corpus_equivalence(self):
+        files = sorted((ROOT / "tests" / "language").glob("*.zp"))
+        self.assertGreater(len(files), 50)
+        for zp in files:
+            out = self.compile_with_stage1(zp)
+            stdin = zp.with_suffix(".stdin")
+            args_file = zp.with_suffix(".args")
+            args = (args_file.read_text().split()
+                    if args_file.exists() else [])
+            run = subprocess.run(
+                [str(out)] + args,
+                input=stdin.read_bytes() if stdin.exists() else b"",
+                capture_output=True)
+            exit_file = zp.with_suffix(".expected_exit")
+            expected_exit = (int(exit_file.read_text())
+                             if exit_file.exists() else 0)
+            self.assertEqual(run.returncode, expected_exit, str(zp))
+            self.assertEqual(
+                run.stdout,
+                zp.with_suffix(".expected").read_bytes(), str(zp))
+
+    def test_runtime_corpus_equivalence(self):
+        files = sorted((ROOT / "tests" / "runtime").glob("*.zp"))
+        self.assertGreater(len(files), 40)
+        for zp in files:
+            out = self.compile_with_stage1(zp)
+            stdin = zp.with_suffix(".stdin")
+            run = subprocess.run(
+                [str(out)],
+                input=stdin.read_bytes() if stdin.exists() else b"",
+                capture_output=True)
+            self.assertEqual(run.returncode, 1, str(zp))
+            self.assertIn(
+                zp.with_suffix(".expected_error").read_bytes().strip(),
+                run.stderr, str(zp))
+
+    def test_bootstrap_byte_identical(self):
+        gen2 = Path(self.tmp.name) / "stage1-gen2"
+        result = subprocess.run(
+            [str(self.stage1), str(STAGE1_SRC), str(gen2)],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        gen2.chmod(0o755)
+        gen3 = Path(self.tmp.name) / "stage1-gen3"
+        result = subprocess.run(
+            [str(gen2), str(STAGE1_SRC), str(gen3)],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(gen2.read_bytes(), gen3.read_bytes())
 
     def test_corpus(self):
         files = sorted(ROOT.rglob("*.zp"))

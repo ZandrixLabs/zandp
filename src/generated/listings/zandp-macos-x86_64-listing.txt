@@ -157,6 +157,7 @@ e8 @rel32:emit_template ; call emit_template
 48 be @addr64:runtime_template                  ; mov rsi,runtime_template
 b9 @len32:runtime_template,runtime_end          ; mov ecx,runtime length
 e8 @rel32:emit_template                         ; call emit_template
+e8 @rel32:emit_align4                           ; call emit_align4 (entry alignment: ARM64 instructions are 4 bytes, runtime length need not be)
 e8 @rel32:get_out_addr                          ; call get_out_addr (main start)
 48 ba 00 00 05 00 01 00 00 00 ; mov rdx,output buffer
 48 89 82 a0 01 00 00 ; mov [rdx+416],rax (patch rip)
@@ -184,7 +185,7 @@ mac_pad_done:
 48 a1 10 40 09 00 01 00 00 00 ; mov rax,[OUTP]
 49 b8 00 00 05 00 01 00 00 00 ; mov r8,output buffer
 4c 29 c0 ; sub rax,r8
-48 3d 00 f0 00 00                               ; cmp rax,0xf000
+48 3d 00 f0 00 00 ; cmp rax,0xf000 (program size limit)
 0f 83 @rel32:error                              ; jae error (program too large)
 48 ba 00 00 05 00 01 00 00 00 ; mov rdx,output buffer
 48 89 82 98 00 00 00 ; mov [rdx+152],rax (__TEXT filesize)

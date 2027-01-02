@@ -2,6 +2,61 @@
 
 ## Unreleased
 
+Stage-1 self-hosting works on Linux x86-64, unreleased.
+`src/stage1/stage1.zp` is the whole compiler in ZandP now:
+lexer, parser, and code generation for the full language
+(expressions, variables, control flow, functions, lists,
+dictionaries, text, file input/output, and every builtin).
+With one argument it prints the parse tree as before; with
+a second it emits a Linux x86-64 ELF. It reuses the stage-0
+runtime by copying it out of its own executable, so the
+runtime routine offsets in the source have to be regenerated
+whenever the stage-0 runtime changes; that is written down
+in the file. Compiled by stage-0 it is 100,809 bytes. It
+compiles itself in about 2.5 seconds, and the result
+compiles the same source again to a byte-identical binary
+(105,916 bytes), which is the bootstrap check in
+`tests/test_stage1.py`. Equivalence against the corpus:
+all 75 language programs and all 58 runtime-error programs
+compiled by stage-1 behave as their expected files say.
+Stage-1 code generation is Linux x86-64 only; the other
+five variants are stage-0 only, and nothing here changes
+that yet.
+
+Making room for that took a memory-map change on Linux
+x86-64. Generated programs there may now be up to 258,048
+bytes (0x3f000), globals moved from 0x410000 to 0x440000,
+and the heap arena grew from 16 MiB to 256 MiB of virtual
+address space (pages are touched only as allocation reaches
+them; there is still no garbage collector). The stage-1
+compiler needs both: it is a 100 KB program that allocates
+a text object for every character scan and frees nothing.
+The other five variants keep the old map, the 61,440-byte
+program limit, and the 16 MiB heap, through transforms in
+`tools/make_variants.py`.
+
+Running the variants under qemu and Wine for this increment
+found two older ARM64 bugs, both fixed here. Generated
+ARM64 programs have crashed since the self-hosting builtins
+landed: the runtime length stopped being a multiple of 4,
+so the entry point landed mid-instruction. The compiler now
+aligns the entry point after copying the runtime. And
+`args()` on Linux ARM64 captured argc/argv from registers
+Linux does not set; it reads them off the stack now, which
+is where Linux puts them.
+
+Tests for this increment: Linux x86-64 suite 203/203,
+stage-1 tests 20/20 (including the corpus equivalence and
+bootstrap checks above), and the variant suite in full on
+every variant this environment can run: Linux x86-64,
+Linux ARM64 under qemu-aarch64, and Windows x86-64 under
+Wine each pass 75/75 language, 65/65 compile-error, 58/58
+runtime-error, and 5/5 command-line checks. The macOS
+variants and Windows ARM64 rebuild and were checked
+structurally only; nobody has run them here. All six
+variants rebuild at 17,045 to 32,417 bytes; the core
+compiler is 16,912 bytes.
+
 The compiler itself takes two flags now, on the development
 branch: `zandp --help` (or `-h`) prints usage and `zandp
 --version` (or `-V`) prints the version, both to standard output

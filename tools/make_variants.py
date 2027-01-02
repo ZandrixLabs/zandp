@@ -69,7 +69,7 @@ HOSTS = {
 TARGETS = {
     "linux-x86_64": dict(base=0x400000, code_delta=0, arch="x86",
                          header="header-elf-x86_64.txt", header_len=120,
-                         runtime=None, globals=0x410000),
+                         runtime=None, globals=0x440000),
     "windows-x86_64": dict(base=0x400000, code_delta=0xC00, arch="x86",
                            header="header-pe-x86_64.txt", header_len=1536,
                            runtime="runtime-windows-x86_64.txt",
@@ -270,13 +270,16 @@ def rewrite_imm32_addr(lines, host, target):
          [f"49 b8 {imm64_bytes(funcs)} ; mov r8,function table",
           "4c 01 c1 ; add rcx,r8"]),
     ]
-    if globals_va is not None:
+    if globals_va is not None and globals_va != 0x440000:
+        # The core listing carries the Linux x86-64 globals base
+        # (0x440000, for programs up to 0x3f000 bytes); the other
+        # x86-64 variants keep their old globals address.
         rules.append(
-            ("48 05 00 00 41 00",
+            ("48 05 00 00 44 00",
              [f"49 b8 {imm64_bytes(globals_va)} ; mov r8,globals",
               "4c 01 c0 ; add rax,r8"]))
         rules.append(
-            ("48 05 08 00 41 00",
+            ("48 05 08 00 44 00",
              [f"49 b8 {imm64_bytes(globals_va + 8)} ; mov r8,globals tag slot",
               "4c 01 c0 ; add rax,r8"]))
     out = []
@@ -387,7 +390,7 @@ def size_patch_lines(target_name, target):
                 "48 89 82 d8 00 00 00 ; mov [rdx+216],rax (section size)"]
     return [outbuf_mov(),
             "48 89 42 60 ; mov [rdx+96],rax (p_filesz)",
-            "48 c7 c0 00 20 01 01 ; mov rax,0x1020000 (globals+heap)",
+            "48 c7 c0 00 00 05 10 ; mov rax,0x10050000 (globals+heap)",
             "48 89 42 68 ; mov [rdx+104],rax (p_memsz)"]
 
 
@@ -479,10 +482,16 @@ def assemble_main(regions, host_name, target_name, target):
              "mac_pad_done:",
              "48 a1 10 40 49 00 00 00 00 00 ; mov rax,[OUTP]",
              "48 2d 00 00 45 00 ; sub rax,output buffer (output size)"])
+    if target_name != "linux-x86_64":
+        # Other variants keep the old generated-program map and
+        # its 0x0f000-byte size limit (see the core listing).
+        main, _ = replace_all_blocks(main,
+            ["48 3d 00 f0 03 00"],
+            ["48 3d 00 f0 00 00 ; cmp rax,0xf000 (program size limit)"])
     # Patch size fields.
     main = replace_block(main,
         ["48 ba 00 00 45 00 00 00 00 00", "48 89 42 60",
-         "48 c7 c0 00 20 01 01", "48 89 42 68"],
+         "48 c7 c0 00 00 05 10", "48 89 42 68"],
         size_patch_lines(target_name, target))
     return main, error
 

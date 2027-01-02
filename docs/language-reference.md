@@ -626,5 +626,7 @@ for now.
 - Locals must be assigned before use; at most 15 parameters and 15 locals
   per function, 64 functions, 256 global variables.
 - Names are at most 15 characters.
-- Generated programs are limited to under 61,440 bytes; source text to
+- Generated programs are limited to under 61,440 bytes (258,048 bytes
+  on Linux x86-64 in unreleased development builds, where globals
+  moved to make room for the self-hosted compiler); source text to
   256 KiB.

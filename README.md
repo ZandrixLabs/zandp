@@ -124,7 +124,8 @@ Plenty. It's an early language and the limits are real:
   Inside a function, locals must be assigned before they're read.
 - Limits: 15 parameters and 15 locals per function, 64 functions, 256
   global variables, names up to 15 characters, generated programs under
-  61,440 bytes.
+  61,440 bytes (258,048 on Linux x86-64 on the development branch,
+  where the self-hosted stage-1 compiler needs the room).
 
 ## Where it's going
 
@@ -138,7 +139,9 @@ and `file_exists(path)`. We pulled it forward a day and cut the rest
 of the planned file work — `read_file`, `write_file`, `write_bytes`,
 and `args` are not in 0.5.0. They are on the development branch
 now, unreleased, as the first work of self-hosting: writing the
-stage-1 compiler in ZandP itself.
+stage-1 compiler in ZandP itself. That compiler now
+compiles itself on Linux x86-64 on the development branch,
+unreleased; see the changelog.
 
 ## Operating systems
 
