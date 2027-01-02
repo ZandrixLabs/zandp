@@ -106,6 +106,15 @@ through `xs`, and the same goes for a list passed to a function.
 An empty list is false in a condition, a non-empty one is true,
 even `[0]`.
 
+On the development branch, unreleased: `sort(xs)` sorts an
+integer list in place, ascending, and returns the list, so
+aliases see the new order. `contains(xs, v)` is 1 when `v` is
+in the list and 0 when it isn't. It also works on a text list
+(the kind `args()` and `split` return), comparing text by
+content, and on a dictionary, where it answers like
+`has(d, key)`. The value kind has to match the container;
+anything else is a runtime type error.
+
 What lists don't do yet: `print(xs)` is a runtime type error
 (print elements, or `len(xs)`), `xs + ys` doesn't concatenate,
 and ordering two lists with `<` is a type error. Comparing lists
@@ -147,10 +156,21 @@ same as lists, and a dictionary compared with another kind is
 never equal. `print(d)`, `d + d`, and ordering dictionaries with
 `<` are runtime type errors.
 
+On the development branch, unreleased: `keys(d)` returns the
+keys as a text list in insertion order, and `values(d)` returns
+the values in the same order. Lists hold one kind, so every
+value has to be an integer, giving an integer list, or every
+value text, giving a text list; mixed values, or values of any
+other kind, are a runtime type error. An empty dictionary gives
+an empty integer list from `values` and an empty text list from
+`keys`. Both lists are fresh copies; changing them doesn't
+change the dictionary.
+
 `len`, `ord`, `append`, `pop`, `has`, `int`, `input`, `chr`,
 `str`, `substr`, `exit`, `file_exists`, `read_file`,
 `write_file`, `write_bytes`, `args`, `abs`, `min`, `max`,
-`upper`, `lower`, `strip`, `split`, and `replace` are builtin
+`upper`, `lower`, `strip`, `split`, `replace`, `sort`,
+`contains`, `keys`, and `values` are builtin
 names when
 followed by
 `(`. Without the parenthesis

@@ -1,0 +1,1 @@
+print(contains(split("a,b", ","), 1))

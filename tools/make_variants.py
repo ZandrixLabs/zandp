@@ -771,7 +771,8 @@ def build_native_arm(variant, regions):
                              "runtime_file_exists", "runtime_read_file", "runtime_write_file", "runtime_write_bytes", "runtime_args",
                              "runtime_abs", "runtime_min", "runtime_max",
                              "runtime_upper", "runtime_lower", "runtime_strip",
-                             "runtime_split", "runtime_replace",
+                             "runtime_split", "runtime_replace", "runtime_sort",
+                             "runtime_contains", "runtime_keys", "runtime_values",
                              "tpl_args_init")}
     len32 = {("runtime_template", "runtime_end"):
              offsets["runtime_end"] - offsets["runtime_template"]}

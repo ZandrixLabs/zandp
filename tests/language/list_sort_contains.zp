@@ -1,0 +1,20 @@
+xs = [5, -1, 3, 3, 0]
+print(contains(xs, 3))
+print(contains(xs, 4))
+sort(xs)
+for i in range(len(xs)):
+    print(xs[i])
+print(sort([2, 1])[0])
+ys = []
+sort(ys)
+print(len(ys))
+print(contains(ys, 1))
+words = split("pear,apple,fig", ",")
+print(contains(words, "apple"))
+print(contains(words, "app"))
+print(contains(words, ""))
+d = {"a": 1}
+print(contains(d, "a"))
+print(contains(d, "b"))
+sort = 7
+print(sort)
