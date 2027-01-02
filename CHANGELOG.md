@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+Examples now cover the whole surface: `examples/lists.zp`,
+`examples/text.zp`, `examples/files.zp`, and `examples/args.zp`
+join the eight that were there, and every example has a
+`.expected` file with its exact output (`input.stdin` and
+`args.args` feed the two that need input). `tests/run_examples.sh`
+compiles and runs all twelve and checks the output, each in its
+own empty directory so `files.zp` leaves nothing behind; it
+takes an optional runner, so the Windows variant can be checked
+the same way under Wine. The quickstart no longer points at
+0.2.0, installation's test count is the current 203, and the
+examples guide labels `grades.zp` and `dicts.zp` as 0.4.0
+instead of unreleased.
+
 Stage-1 self-hosting works on Linux x86-64, unreleased.
 `src/stage1/stage1.zp` is the whole compiler in ZandP now:
 lexer, parser, and code generation for the full language

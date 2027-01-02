@@ -1,0 +1,11 @@
+# Command-line arguments (development branch, unreleased).
+# args() gives the arguments without the program name, as a
+# list of text. Try: ./args one two three
+xs = args()
+print(len(xs))
+i = 0
+while i < len(xs):
+    print(xs[i])
+    i = i + 1
+if len(xs) > 0:
+    print(xs[-1])
