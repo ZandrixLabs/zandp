@@ -456,6 +456,17 @@ def assemble_main(regions, host_name, target_name, target):
                           struct.pack("<I", target["header_len"])) +
          f" ; mov ecx,{target['header_len']} (header length)",
          "e8 @rel32:emit_template ; call emit_template"])
+    if target["arch"] == "arm64":
+        # The runtime template ends with message bytes, so its length
+        # is not a multiple of 4. Pad before recording the entry
+        # point: ARM64 instructions must start 4-aligned, and an
+        # unaligned entry faults before the first instruction runs.
+        main = replace_block(main,
+            ["e8 @rel32:emit_template",
+             "e8 @rel32:get_out_addr"],
+            ["e8 @rel32:emit_template ; call emit_template (runtime)",
+             "e8 @rel32:emit_align4 ; call emit_align4 (entry alignment)",
+             "e8 @rel32:get_out_addr ; call get_out_addr (main start)"])
     # Patch entry point.
     main = replace_block(main,
         ["48 ba 00 00 45 00 00 00 00 00", "48 89 42 18"],
