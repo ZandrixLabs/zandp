@@ -1,0 +1,13 @@
+print(upper("Hello, World! 123"))
+print(lower("Hello, World! 123"))
+print(upper(""))
+print("[" + strip("  hi there \t") + "]")
+print(len(strip("   ")))
+print("[" + strip("x") + "]")
+print(upper(strip("  ab ")))
+s = "AbC"
+print(upper(s))
+print(s)
+upper("x")
+lower("x")
+strip(" x ")

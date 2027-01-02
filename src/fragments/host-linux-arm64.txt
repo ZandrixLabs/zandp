@@ -2,7 +2,79 @@
 ; source buffer, write the output buffer to stdout, errors to
 ; stderr. Compiler registers x19-x28 survive syscalls; x28 is the
 ; virtual stack pointer (see tools/arm64_host.py).
+; Command line: no arguments compiles stdin to stdout as
+; always. One argument, --help/-h or --version/-V, prints
+; and exits 0. Anything else is a usage error, exit 2.
 _start:
+e9 03 40 f9                                     ; ldr x9,[x31]
+3f 05 00 f1                                     ; cmp x9,#1
+@armbc:0:cli_compile                            ; b.eq cli_compile
+3f 09 00 f1                                     ; cmp x9,#2
+@armbc:1:cli_usage                              ; b.ne cli_usage
+f3 0b 40 f9                                     ; ldr x19,[x31,#16]
+e1 03 13 aa                                     ; mov x1,x19
+@armadr:2:cli_help_str                          ; adr x2,cli_help_str
+@armbl:cli_streq                                ; bl cli_streq
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:cli_help_out                           ; b.ne cli_help_out
+e1 03 13 aa                                     ; mov x1,x19
+@armadr:2:cli_version_str                       ; adr x2,cli_version_str
+@armbl:cli_streq                                ; bl cli_streq
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:cli_version_out                        ; b.ne cli_version_out
+e1 03 13 aa                                     ; mov x1,x19
+@armadr:2:cli_h_str                             ; adr x2,cli_h_str
+@armbl:cli_streq                                ; bl cli_streq
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:cli_help_out                           ; b.ne cli_help_out
+e1 03 13 aa                                     ; mov x1,x19
+@armadr:2:cli_v_str                             ; adr x2,cli_v_str
+@armbl:cli_streq                                ; bl cli_streq
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:cli_version_out                        ; b.ne cli_version_out
+@armb:cli_usage                                 ; b cli_usage
+cli_help_out:
+@armadr:1:cli_help_msg                          ; adr x1,cli_help_msg
+62 28 80 d2                                     ; mov x2,#323
+20 00 80 d2                                     ; mov x0,#1
+09 00 80 d2                                     ; mov x9,#0
+@armb:cli_write                                 ; b cli_write
+cli_version_out:
+@armadr:1:cli_version_msg                       ; adr x1,cli_version_msg
+02 02 80 d2                                     ; mov x2,#16
+20 00 80 d2                                     ; mov x0,#1
+09 00 80 d2                                     ; mov x9,#0
+@armb:cli_write                                 ; b cli_write
+cli_usage:
+@armadr:1:cli_usage_msg                         ; adr x1,cli_usage_msg
+42 0c 80 d2                                     ; mov x2,#98
+40 00 80 d2                                     ; mov x0,#2
+49 00 80 d2                                     ; mov x9,#2
+cli_write:
+08 08 80 d2                                     ; mov x8,#64
+01 00 00 d4                                     ; svc #0 (write)
+e0 03 09 aa                                     ; mov x0,x9
+a8 0b 80 d2                                     ; mov x8,#93
+01 00 00 d4                                     ; svc #0 (exit)
+; cli_streq: x1 = argument, x2 = expected string,
+; x0 = 1 when equal, else 0.
+cli_streq:
+29 00 40 39                                     ; ldrb w9,[x1]
+4a 00 40 39                                     ; ldrb w10,[x2]
+3f 01 0a eb                                     ; cmp x9,x10
+@armbc:1:cli_streq_no                           ; b.ne cli_streq_no
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:cli_streq_yes                          ; b.eq cli_streq_yes
+21 04 00 91                                     ; add x1,x1,#1
+42 04 00 91                                     ; add x2,x2,#1
+@armb:cli_streq                                 ; b cli_streq
+cli_streq_yes:
+20 00 80 d2                                     ; mov x0,#1
+c0 03 5f d6                                     ; ret
+cli_streq_no:
+00 00 80 d2                                     ; mov x0,#0
+c0 03 5f d6                                     ; ret
+cli_compile:
 1c 00 80 d2                                      ; movz x28,#0x0,lsl #0 (virtual stack top)
 1c 0a a0 f2                                      ; movk x28,#0x50,lsl #16
 f4 03 1f aa                                      ; mov x20,#0 (total read)
@@ -58,3 +130,45 @@ e2 03 15 aa                                      ; mov x2,x21 (length)
 20 00 80 d2                                      ; mov x0,#1
 a8 0b 80 d2                                      ; mov x8,#93 (exit)
 01 00 00 d4                                      ; svc #0
+; Command-line strings, after the error exit, so
+; execution never falls into them.
+cli_help_str:
+2d 2d 68 65 6c 70 00                            ; string '--help.'
+cli_version_str:
+2d 2d 76 65 72 73 69 6f 6e 00                   ; string '--version.'
+cli_h_str:
+2d 68 00                                        ; string '-h.'
+cli_v_str:
+2d 56 00                                        ; string '-V.'
+cli_help_msg:
+55 73 61 67 65 3a 20 7a 61 6e 64 70 20 5b 2d 2d ; help text 'Usage: zandp [--'
+68 65 6c 70 20 7c 20 2d 2d 76 65 72 73 69 6f 6e ; 'help | --version'
+5d 0a 0a 52 65 61 64 73 20 5a 61 6e 64 50 20 73 ; ']..Reads ZandP s'
+6f 75 72 63 65 20 6f 6e 20 73 74 61 6e 64 61 72 ; 'ource on standar'
+64 20 69 6e 70 75 74 20 61 6e 64 20 77 72 69 74 ; 'd input and writ'
+65 73 20 61 20 73 74 61 6e 64 61 6c 6f 6e 65 0a ; 'es a standalone.'
+65 78 65 63 75 74 61 62 6c 65 20 66 6f 72 20 74 ; 'executable for t'
+68 69 73 20 73 79 73 74 65 6d 20 6f 6e 20 73 74 ; 'his system on st'
+61 6e 64 61 72 64 20 6f 75 74 70 75 74 2e 0a 0a ; 'andard output...'
+20 20 2d 2d 68 65 6c 70 2c 20 2d 68 20 20 20 20 ; '  --help, -h    '
+20 73 68 6f 77 20 74 68 69 73 20 68 65 6c 70 20 ; ' show this help '
+61 6e 64 20 65 78 69 74 0a 20 20 2d 2d 76 65 72 ; 'and exit.  --ver'
+73 69 6f 6e 2c 20 2d 56 20 20 73 68 6f 77 20 74 ; 'sion, -V  show t'
+68 65 20 76 65 72 73 69 6f 6e 20 61 6e 64 20 65 ; 'he version and e'
+78 69 74 0a 0a 57 69 74 68 20 6e 6f 20 61 72 67 ; 'xit..With no arg'
+75 6d 65 6e 74 73 20 69 74 20 63 6f 6d 70 69 6c ; 'uments it compil'
+65 73 3a 20 20 7a 61 6e 64 70 20 3c 20 68 65 6c ; 'es:  zandp < hel'
+6c 6f 2e 7a 70 20 3e 20 68 65 6c 6c 6f 0a 41 6e ; 'lo.zp > hello.An'
+79 20 6f 74 68 65 72 20 61 72 67 75 6d 65 6e 74 ; 'y other argument'
+20 69 73 20 61 20 75 73 61 67 65 20 65 72 72 6f ; ' is a usage erro'
+72 2e 0a                                        ; 'r..'
+cli_version_msg:
+7a 61 6e 64 70 20 30 2e 35 2e 30 2d 64 65 76 0a ; version text 'zandp 0.5.0-dev.'
+cli_usage_msg:
+7a 61 6e 64 70 3a 20 75 73 61 67 65 20 65 72 72 ; usage text 'zandp: usage err'
+6f 72 3a 20 65 78 70 65 63 74 65 64 20 6e 6f 20 ; 'or: expected no '
+61 72 67 75 6d 65 6e 74 73 2c 20 2d 2d 68 65 6c ; 'arguments, --hel'
+70 2c 20 6f 72 20 2d 2d 76 65 72 73 69 6f 6e 0a ; 'p, or --version.'
+55 73 61 67 65 3a 20 7a 61 6e 64 70 20 5b 2d 2d ; 'Usage: zandp [--'
+68 65 6c 70 20 7c 20 2d 2d 76 65 72 73 69 6f 6e ; 'help | --version'
+5d 0a                                           ; '].'

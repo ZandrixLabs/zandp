@@ -416,6 +416,11 @@ def mac_syscall_swaps(lines):
     lines, _ = replace_all_blocks(lines,
         ["b8 3c 00 00 00"],
         ["b8 01 00 00 02 ; mov eax,0x2000001 (exit)"])
+    # The command-line write in _start (the write_loop sequence
+    # above was already swapped by its full block match).
+    lines, _ = replace_all_blocks(lines,
+        ["b8 01 00 00 00"],
+        ["b8 04 00 00 02 ; mov eax,0x2000004 (write)"])
     return lines
 
 
@@ -755,6 +760,9 @@ def build_native_arm(variant, regions):
                              "runtime_int", "runtime_chr", "runtime_str",
                              "runtime_substr", "runtime_exit",
                              "runtime_file_exists", "runtime_read_file", "runtime_write_file", "runtime_write_bytes", "runtime_args",
+                             "runtime_abs", "runtime_min", "runtime_max",
+                             "runtime_upper", "runtime_lower", "runtime_strip",
+                             "runtime_split", "runtime_replace",
                              "tpl_args_init")}
     len32 = {("runtime_template", "runtime_end"):
              offsets["runtime_end"] - offsets["runtime_template"]}

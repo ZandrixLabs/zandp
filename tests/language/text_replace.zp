@@ -1,0 +1,7 @@
+print(replace("hello world", "o", "0"))
+print(replace("aaa", "aa", "b"))
+print(replace("hello", "z", "q"))
+print(replace("a-b-c", "-", ""))
+print(replace("abc", "abc", "xyz"))
+print(replace("", "a", "b"))
+replace("a", "a", "b")

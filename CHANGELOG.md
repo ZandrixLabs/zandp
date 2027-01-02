@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+The compiler itself takes two flags now, on the development
+branch: `zandp --help` (or `-h`) prints usage and `zandp
+--version` (or `-V`) prints the version, both to standard output
+with exit code 0. With no arguments it compiles standard input
+to standard output as before. Any other argument is a usage
+error on standard error with exit code 2 and nothing on standard
+output. The version string in a development build says so
+(`zandp 0.5.0-dev`); a release build will carry its release
+number. The flags are implemented in every variant's host shim.
+Linux x86-64 is run and tested here; the other five variants
+rebuild and were checked structurally, not run, in this
+environment (no qemu or Wine), so their flag handling is
+unverified until somebody runs them.
+
+Eight builtins join them, also unreleased: `abs`, `min`, and
+`max` on integers, and `upper`, `lower`, `strip`, `split`, and
+`replace` on text. `split` returns a text list of the kind
+`args()` returns. An empty separator is the runtime error
+`zandp: runtime error: empty separator`, exit 1. Tests: Linux
+x86-64 suite 203/203 (198 corpus programs, including 16 new
+ones, plus 5 command-line checks), tool tests 6/6, stage-1
+tests 16/16, all six variants rebuild (17,068 to 32,397 bytes;
+core compiler 16,907 bytes).
+
 The four builtins cut from 0.5.0 are on the development branch
 now, as the first work of self-hosting. They are not in a release
 yet; 0.5.0 below is still the latest release.

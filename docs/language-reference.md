@@ -149,11 +149,38 @@ never equal. `print(d)`, `d + d`, and ordering dictionaries with
 
 `len`, `ord`, `append`, `pop`, `has`, `int`, `input`, `chr`,
 `str`, `substr`, `exit`, `file_exists`, `read_file`,
-`write_file`, `write_bytes`, and `args` are builtin names when
+`write_file`, `write_bytes`, `args`, `abs`, `min`, `max`,
+`upper`, `lower`, `strip`, `split`, and `replace` are builtin
+names when
 followed by
 `(`. Without the parenthesis
 they're ordinary variables, so `append = 5` works; a function
 with one of those names can't be called, the builtin wins.
+
+## Numbers and text helpers
+
+On the development branch, unreleased: `abs(n)`, `min(a, b)`,
+and `max(a, b)` work on integers; anything else is a runtime
+type error. `abs` of the most negative integer wraps back to
+itself, because there is no wider integer to hold the result.
+
+`upper(s)` and `lower(s)` return a copy of the text with ASCII
+letters changed in case; every other byte is copied as-is, and
+the argument is not modified. `strip(s)` returns a copy with
+spaces, tabs, newlines, and carriage returns removed from both
+ends.
+
+`split(s, separator)` returns the parts of `s` between
+non-overlapping occurrences of the separator, as a list of text
+of the same kind `args()` returns: `len`, indexing, and `pop`
+give text, and `append` and index assignment are type errors.
+`split("a,,b", ",")` has three parts and the middle one is
+empty; a separator that never occurs gives one part, the text
+itself. `replace(s, old, new)` returns a copy with every
+non-overlapping occurrence of `old` replaced by `new`, so
+`replace("aaa", "aa", "b")` is `"ba"`. An empty separator in
+`split`, or an empty `old` in `replace`, stops the program with
+`zandp: runtime error: empty separator` and exit code 1.
 
 ## Input and conversion
 

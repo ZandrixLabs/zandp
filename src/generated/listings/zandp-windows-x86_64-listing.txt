@@ -151,6 +151,70 @@ fa 10 00 00 00 00 00 00                         ; ILT: CloseHandle name RVA 0x10
 _start:
 48 83 e4 f0                                     ; and rsp,-16 (align for Win64 calls)
 48 83 ec 30                                     ; sub rsp,48 (shadow space, arg5, bytes-read)
+48 b8 @addr64off:0x1088                         ; mov rax,IAT GetCommandLineA
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax (GetCommandLineA)
+48 89 c3                                        ; mov rbx,rax (command line cursor)
+e8 @rel32:cli_skip_spaces                       ; call skip spaces
+e8 @rel32:cli_skip_token                        ; call skip program name
+e8 @rel32:cli_skip_spaces                       ; call skip spaces
+80 3b 00                                        ; cmp byte [rbx],0 (end of command line?)
+0f 84 @rel32:cli_compile                        ; je compile (no arguments)
+48 89 de                                        ; mov rsi,rbx (argument token)
+48 8d 3d @rel32:cli_help_str                    ; lea rdi,[rip+cli_help_str]
+e8 @rel32:cli_token_eq                          ; call token equal
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:cli_help_out                       ; jne cli_help_out
+48 89 de                                        ; mov rsi,rbx (argument token)
+48 8d 3d @rel32:cli_version_str                 ; lea rdi,[rip+cli_version_str]
+e8 @rel32:cli_token_eq                          ; call token equal
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:cli_version_out                    ; jne cli_version_out
+48 89 de                                        ; mov rsi,rbx (argument token)
+48 8d 3d @rel32:cli_h_str                       ; lea rdi,[rip+cli_h_str]
+e8 @rel32:cli_token_eq                          ; call token equal
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:cli_help_out                       ; jne cli_help_out
+48 89 de                                        ; mov rsi,rbx (argument token)
+48 8d 3d @rel32:cli_v_str                       ; lea rdi,[rip+cli_v_str]
+e8 @rel32:cli_token_eq                          ; call token equal
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:cli_version_out                    ; jne cli_version_out
+e9 @rel32:cli_usage                             ; jmp usage error
+cli_help_out:
+4c 8d 35 @rel32:cli_help_msg                    ; lea r14,[rip+help text]
+41 bf 43 01 00 00                               ; mov r15d,323 (help length)
+b9 f5 ff ff ff                                  ; mov ecx,-11 (STD_OUTPUT_HANDLE)
+45 31 ed                                        ; xor r13d,r13d (exit code 0)
+e9 @rel32:cli_write                             ; jmp write and exit
+cli_version_out:
+4c 8d 35 @rel32:cli_version_msg                 ; lea r14,[rip+version text]
+41 bf 10 00 00 00                               ; mov r15d,16 (version length)
+b9 f5 ff ff ff                                  ; mov ecx,-11 (STD_OUTPUT_HANDLE)
+45 31 ed                                        ; xor r13d,r13d (exit code 0)
+e9 @rel32:cli_write                             ; jmp write and exit
+cli_usage:
+4c 8d 35 @rel32:cli_usage_msg                   ; lea r14,[rip+usage text]
+41 bf 62 00 00 00                               ; mov r15d,98 (usage length)
+b9 f4 ff ff ff                                  ; mov ecx,-12 (STD_ERROR_HANDLE)
+41 bd 02 00 00 00                               ; mov r13d,2 (exit code 2)
+cli_write:
+48 b8 @addr64off:0x1050                         ; mov rax,IAT GetStdHandle
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax (GetStdHandle)
+48 89 c1                                        ; mov rcx,rax (handle)
+4c 89 f2                                        ; mov rdx,r14 (text)
+4d 89 f8                                        ; mov r8,r15 (length)
+4c 8d 4c 24 28                                  ; lea r9,[rsp+40] (bytes written)
+48 c7 44 24 20 00 00 00 00                      ; mov qword [rsp+32],0 (overlapped NULL)
+48 b8 @addr64off:0x1060                         ; mov rax,IAT WriteFile
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax (WriteFile)
+44 89 e9                                        ; mov ecx,r13d (exit code)
+48 b8 @addr64off:0x1068                         ; mov rax,IAT ExitProcess
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax (ExitProcess)
+cli_compile:
 31 db                                           ; xor ebx,ebx (total read)
 b9 f6 ff ff ff                                  ; mov ecx,-10 (STD_INPUT_HANDLE)
 48 b8 @addr64off:0x1050                          ; mov rax,IAT GetStdHandle
@@ -281,6 +345,120 @@ b9 01 00 00 00                                  ; mov ecx,1 (exit code)
 48 b8 @addr64off:0x1068                         ; mov rax,IAT ExitProcess
 48 8b 00                                        ; mov rax,[rax]
 ff d0                                           ; call rax
+; Command-line helpers and strings, after the error shim
+; ExitProcess call, so execution never falls into them.
+cli_skip_spaces:
+80 3b 20                                        ; cmp byte [rbx],32 (space)
+74 @rel8:cli_space_adv                          ; je advance
+80 3b 09                                        ; cmp byte [rbx],9 (tab)
+74 @rel8:cli_space_adv                          ; je advance
+c3                                              ; ret
+cli_space_adv:
+48 ff c3                                        ; inc rbx (cursor)
+e9 @rel32:cli_skip_spaces                       ; jmp skip spaces
+cli_skip_token:
+80 3b 22                                        ; cmp byte [rbx],34 (quote?)
+74 @rel8:cli_skip_quoted                        ; je quoted token
+cli_skip_plain:
+8a 03                                           ; mov al,[rbx] (byte)
+84 c0                                           ; test al,al
+74 @rel8:cli_skip_done                          ; je done (end of string)
+3c 20                                           ; cmp al,32 (space)
+74 @rel8:cli_skip_done                          ; je done
+3c 09                                           ; cmp al,9 (tab)
+74 @rel8:cli_skip_done                          ; je done
+48 ff c3                                        ; inc rbx (cursor)
+e9 @rel32:cli_skip_plain                        ; jmp plain token
+cli_skip_quoted:
+48 ff c3                                        ; inc rbx (past opening quote)
+cli_skip_qloop:
+8a 03                                           ; mov al,[rbx] (byte)
+84 c0                                           ; test al,al
+74 @rel8:cli_skip_done                          ; je done (unterminated quote)
+3c 22                                           ; cmp al,34 (closing quote)
+74 @rel8:cli_skip_qdone                         ; je quoted done
+48 ff c3                                        ; inc rbx (cursor)
+e9 @rel32:cli_skip_qloop                        ; jmp quoted token
+cli_skip_qdone:
+48 ff c3                                        ; inc rbx (past closing quote)
+cli_skip_done:
+c3                                              ; ret
+; cli_token_eq: rsi = token in the command line, rdi =
+; expected string. Equal only when the token matches and
+; nothing but spaces or tabs follows it.
+cli_token_eq:
+8a 07                                           ; mov al,[rdi] (expected byte)
+84 c0                                           ; test al,al
+74 @rel8:cli_token_end                          ; je expected ended
+38 06                                           ; cmp [rsi],al (token byte)
+75 @rel8:cli_token_no                           ; jne no
+48 ff c6                                        ; inc rsi
+48 ff c7                                        ; inc rdi
+e9 @rel32:cli_token_eq                          ; jmp compare loop
+cli_token_end:
+8a 06                                           ; mov al,[rsi] (byte after token)
+84 c0                                           ; test al,al
+74 @rel8:cli_token_yes                          ; je yes (command line ended)
+3c 20                                           ; cmp al,32 (space)
+74 @rel8:cli_token_rest                         ; je check the rest
+3c 09                                           ; cmp al,9 (tab)
+74 @rel8:cli_token_rest                         ; je check the rest
+e9 @rel32:cli_token_no                          ; jmp no (token continues)
+cli_token_rest:
+48 ff c6                                        ; inc rsi
+8a 06                                           ; mov al,[rsi] (byte)
+3c 20                                           ; cmp al,32 (space)
+74 @rel8:cli_token_rest                         ; je skip space
+3c 09                                           ; cmp al,9 (tab)
+74 @rel8:cli_token_rest                         ; je skip tab
+84 c0                                           ; test al,al
+75 @rel8:cli_token_no                           ; jne no (extra argument)
+cli_token_yes:
+b8 01 00 00 00                                  ; mov eax,1 (equal)
+c3                                              ; ret
+cli_token_no:
+31 c0                                           ; xor eax,eax (not equal)
+c3                                              ; ret
+cli_help_str:
+2d 2d 68 65 6c 70 00                            ; string '--help.'
+cli_version_str:
+2d 2d 76 65 72 73 69 6f 6e 00                   ; string '--version.'
+cli_h_str:
+2d 68 00                                        ; string '-h.'
+cli_v_str:
+2d 56 00                                        ; string '-V.'
+cli_help_msg:
+55 73 61 67 65 3a 20 7a 61 6e 64 70 20 5b 2d 2d ; help text 'Usage: zandp [--'
+68 65 6c 70 20 7c 20 2d 2d 76 65 72 73 69 6f 6e ; 'help | --version'
+5d 0a 0a 52 65 61 64 73 20 5a 61 6e 64 50 20 73 ; ']..Reads ZandP s'
+6f 75 72 63 65 20 6f 6e 20 73 74 61 6e 64 61 72 ; 'ource on standar'
+64 20 69 6e 70 75 74 20 61 6e 64 20 77 72 69 74 ; 'd input and writ'
+65 73 20 61 20 73 74 61 6e 64 61 6c 6f 6e 65 0a ; 'es a standalone.'
+65 78 65 63 75 74 61 62 6c 65 20 66 6f 72 20 74 ; 'executable for t'
+68 69 73 20 73 79 73 74 65 6d 20 6f 6e 20 73 74 ; 'his system on st'
+61 6e 64 61 72 64 20 6f 75 74 70 75 74 2e 0a 0a ; 'andard output...'
+20 20 2d 2d 68 65 6c 70 2c 20 2d 68 20 20 20 20 ; '  --help, -h    '
+20 73 68 6f 77 20 74 68 69 73 20 68 65 6c 70 20 ; ' show this help '
+61 6e 64 20 65 78 69 74 0a 20 20 2d 2d 76 65 72 ; 'and exit.  --ver'
+73 69 6f 6e 2c 20 2d 56 20 20 73 68 6f 77 20 74 ; 'sion, -V  show t'
+68 65 20 76 65 72 73 69 6f 6e 20 61 6e 64 20 65 ; 'he version and e'
+78 69 74 0a 0a 57 69 74 68 20 6e 6f 20 61 72 67 ; 'xit..With no arg'
+75 6d 65 6e 74 73 20 69 74 20 63 6f 6d 70 69 6c ; 'uments it compil'
+65 73 3a 20 20 7a 61 6e 64 70 20 3c 20 68 65 6c ; 'es:  zandp < hel'
+6c 6f 2e 7a 70 20 3e 20 68 65 6c 6c 6f 0a 41 6e ; 'lo.zp > hello.An'
+79 20 6f 74 68 65 72 20 61 72 67 75 6d 65 6e 74 ; 'y other argument'
+20 69 73 20 61 20 75 73 61 67 65 20 65 72 72 6f ; ' is a usage erro'
+72 2e 0a                                        ; 'r..'
+cli_version_msg:
+7a 61 6e 64 70 20 30 2e 35 2e 30 2d 64 65 76 0a ; version text 'zandp 0.5.0-dev.'
+cli_usage_msg:
+7a 61 6e 64 70 3a 20 75 73 61 67 65 20 65 72 72 ; usage text 'zandp: usage err'
+6f 72 3a 20 65 78 70 65 63 74 65 64 20 6e 6f 20 ; 'or: expected no '
+61 72 67 75 6d 65 6e 74 73 2c 20 2d 2d 68 65 6c ; 'arguments, --hel'
+70 2c 20 6f 72 20 2d 2d 76 65 72 73 69 6f 6e 0a ; 'p, or --version.'
+55 73 61 67 65 3a 20 7a 61 6e 64 70 20 5b 2d 2d ; 'Usage: zandp [--'
+68 65 6c 70 20 7c 20 2d 2d 76 65 72 73 69 6f 6e ; 'help | --version'
+5d 0a                                           ; '].'
 emit1:
 51                                              ; push rcx
 48 8b 0d @rip32:0x93410                          ; mov rcx,[OUTP]
@@ -1500,6 +1678,46 @@ b9 05 00 00 00                                  ; mov ecx,5
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:parse_builtin_input                ; jne maybe input(
+48 be @addr64:kw_abs                            ; mov rsi,kw_abs
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_abs                  ; jne maybe abs(
+48 be @addr64:kw_min                            ; mov rsi,kw_min
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_min                  ; jne maybe min(
+48 be @addr64:kw_max                            ; mov rsi,kw_max
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_max                  ; jne maybe max(
+48 be @addr64:kw_upper                          ; mov rsi,kw_upper
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_upper                ; jne maybe upper(
+48 be @addr64:kw_lower                          ; mov rsi,kw_lower
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_lower                ; jne maybe lower(
+48 be @addr64:kw_strip                          ; mov rsi,kw_strip
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_strip                ; jne maybe strip(
+48 be @addr64:kw_split                          ; mov rsi,kw_split
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_split                ; jne maybe split(
+48 be @addr64:kw_replace                        ; mov rsi,kw_replace
+b9 07 00 00 00                                  ; mov ecx,7
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:parse_builtin_replace              ; jne maybe replace(
 e8 @rel32:skip_spaces                           ; call skip_spaces
 e8 @rel32:cur_char                              ; call cur_char
 3c 28                                           ; cmp al,'('
@@ -1649,6 +1867,30 @@ e8 @rel32:resolve_read_var                      ; call resolve_read_var
 e8 @rel32:emit_load_var                         ; call emit_load_var (pair)
 48 83 c4 10                                     ; add rsp,16
 c3                                              ; ret
+parse_builtin_abs:
+48 b8 @genaddr64:runtime_abs                    ; mov rax,runtime_abs in generated
+e9 @rel32:parse_builtin_common                  ; jmp common (common argument(s))
+parse_builtin_min:
+48 b8 @genaddr64:runtime_min                    ; mov rax,runtime_min in generated
+e9 @rel32:parse_builtin_two                     ; jmp common (two argument(s))
+parse_builtin_max:
+48 b8 @genaddr64:runtime_max                    ; mov rax,runtime_max in generated
+e9 @rel32:parse_builtin_two                     ; jmp common (two argument(s))
+parse_builtin_upper:
+48 b8 @genaddr64:runtime_upper                  ; mov rax,runtime_upper in generated
+e9 @rel32:parse_builtin_common                  ; jmp common (common argument(s))
+parse_builtin_lower:
+48 b8 @genaddr64:runtime_lower                  ; mov rax,runtime_lower in generated
+e9 @rel32:parse_builtin_common                  ; jmp common (common argument(s))
+parse_builtin_strip:
+48 b8 @genaddr64:runtime_strip                  ; mov rax,runtime_strip in generated
+e9 @rel32:parse_builtin_common                  ; jmp common (common argument(s))
+parse_builtin_split:
+48 b8 @genaddr64:runtime_split                  ; mov rax,runtime_split in generated
+e9 @rel32:parse_builtin_two                     ; jmp common (two argument(s))
+parse_builtin_replace:
+48 b8 @genaddr64:runtime_replace                ; mov rax,runtime_replace in generated
+e9 @rel32:parse_builtin_three                   ; jmp common (three argument(s))
 parse_primary_string:
 58                                              ; pop rax (opening quote char)
 e8 @rel32:advance                               ; call advance (past quote)
@@ -2129,6 +2371,46 @@ b9 05 00 00 00                                  ; mov ecx,5
 e8 @rel32:name_eq                               ; call name_eq
 48 85 c0                                        ; test rax,rax
 0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement input(
+48 be @addr64:kw_abs                            ; mov rsi,kw_abs
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement abs(
+48 be @addr64:kw_min                            ; mov rsi,kw_min
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement min(
+48 be @addr64:kw_max                            ; mov rsi,kw_max
+b9 03 00 00 00                                  ; mov ecx,3
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement max(
+48 be @addr64:kw_upper                          ; mov rsi,kw_upper
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement upper(
+48 be @addr64:kw_lower                          ; mov rsi,kw_lower
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement lower(
+48 be @addr64:kw_strip                          ; mov rsi,kw_strip
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement strip(
+48 be @addr64:kw_split                          ; mov rsi,kw_split
+b9 05 00 00 00                                  ; mov ecx,5
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement split(
+48 be @addr64:kw_replace                        ; mov rsi,kw_replace
+b9 07 00 00 00                                  ; mov ecx,7
+e8 @rel32:name_eq                               ; call name_eq
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:stmt_restore_expr                  ; jne builtin statement replace(
 e8 @rel32:check_reserved                        ; call check_reserved (no calling and/or/not)
 e8 @rel32:parse_call                            ; call parse_call
 e8 @rel32:end_of_line                           ; call end_of_line
@@ -2764,6 +3046,22 @@ kw_write_bytes:
 74 65 73                                        ; "tes"
 kw_args:
 61 72 67 73                                     ; "args"
+kw_abs:
+61 62 73                                        ; "abs"
+kw_min:
+6d 69 6e                                        ; "min"
+kw_max:
+6d 61 78                                        ; "max"
+kw_upper:
+75 70 70 65 72                                  ; "upper"
+kw_lower:
+6c 6f 77 65 72                                  ; "lower"
+kw_strip:
+73 74 72 69 70                                  ; "strip"
+kw_split:
+73 70 6c 69 74                                  ; "split"
+kw_replace:
+72 65 70 6c 61 63 65                            ; "replace"
 msg_error:
 7a 61 6e 64 70 3a 20 65 72 72 6f 72 3a 20 6c 69 ; "zandp: error: li"
 6e 65 20                                        ; "ne "
@@ -3411,6 +3709,409 @@ c6 07 00                                        ; mov byte [rdi],0
 48 83 c4 08                                     ; add rsp,8 (text, discard)
 5b                                              ; pop rbx
 41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+c3                                              ; ret
+; abs(n), min(a, b), max(a, b): integers only, like the
+; arithmetic operators. abs of the most negative integer
+; wraps back to itself; there is no wider integer to hold it.
+runtime_abs:
+49 83 fc 00                                     ; cmp r12,0 (int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 85 c0                                        ; test rax,rax
+79 @rel8:rt_abs_ret                             ; jns ret (already positive)
+48 f7 d8                                        ; neg rax
+rt_abs_ret:
+c3                                              ; ret
+runtime_min:
+49 83 fc 00                                     ; cmp r12,0 (int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 00                                     ; cmp r13,0 (int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 39 c8                                        ; cmp rax,rcx
+7e @rel8:rt_min_ret                             ; jle ret (rax is the smaller)
+48 89 c8                                        ; mov rax,rcx
+rt_min_ret:
+c3                                              ; ret
+runtime_max:
+49 83 fc 00                                     ; cmp r12,0 (int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 00                                     ; cmp r13,0 (int?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 39 c8                                        ; cmp rax,rcx
+7d @rel8:rt_max_ret                             ; jge ret (rax is the larger)
+48 89 c8                                        ; mov rax,rcx
+rt_max_ret:
+c3                                              ; ret
+; upper(text) and lower(text): ASCII letters change case,
+; every other byte is copied as-is. The result is new text;
+; the argument is not modified.
+runtime_upper:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+45 31 c0                                        ; xor r8d,r8d (0 = upper)
+e9 @rel32:rt_case                               ; jmp case copy
+runtime_lower:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+41 b8 01 00 00 00                               ; mov r8d,1 (1 = lower)
+rt_case:
+53                                              ; push rbx
+41 56                                           ; push r14
+41 57                                           ; push r15
+48 89 c3                                        ; mov rbx,rax (text)
+4c 8b 33                                        ; mov r14,[rbx] (length)
+4d 89 c7                                        ; mov r15,r8 (direction)
+4c 89 f0                                        ; mov r8,r14
+49 83 c0 09                                     ; add r8,9 (header + terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+50                                              ; push rax (new object)
+31 c9                                           ; xor ecx,ecx (index)
+rt_case_loop:
+4c 39 f1                                        ; cmp rcx,r14 (index vs length)
+0f 83 @rel32:rt_case_done                       ; jae done
+8a 44 0b 08                                     ; mov al,[rbx+rcx+8] (byte)
+4d 85 ff                                        ; test r15,r15 (direction)
+75 @rel8:rt_case_lower                          ; jne lower
+3c 61                                           ; cmp al,'a'
+72 @rel8:rt_case_store                          ; jb store (not a lowercase letter)
+3c 7a                                           ; cmp al,'z'
+77 @rel8:rt_case_store                          ; ja store
+2c 20                                           ; sub al,32 (to uppercase)
+eb @rel8:rt_case_store                          ; jmp store
+rt_case_lower:
+3c 41                                           ; cmp al,'A'
+72 @rel8:rt_case_store                          ; jb store (not an uppercase letter)
+3c 5a                                           ; cmp al,'Z'
+77 @rel8:rt_case_store                          ; ja store
+04 20                                           ; add al,32 (to lowercase)
+rt_case_store:
+48 8b 14 24                                     ; mov rdx,[rsp] (new object)
+88 44 0a 08                                     ; mov [rdx+rcx+8],al (store byte)
+48 ff c1                                        ; inc rcx (index)
+e9 @rel32:rt_case_loop                          ; jmp loop
+rt_case_done:
+58                                              ; pop rax (new object)
+4c 89 30                                        ; mov [rax],r14 (length)
+42 c6 44 30 08 00                               ; mov byte [rax+r14+8],0 (terminator)
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+41 5f                                           ; pop r15
+41 5e                                           ; pop r14
+5b                                              ; pop rbx
+c3                                              ; ret
+; strip(text): a copy with spaces, tabs, newlines, and
+; carriage returns removed from both ends.
+runtime_strip:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+53                                              ; push rbx
+41 56                                           ; push r14
+41 57                                           ; push r15
+48 89 c3                                        ; mov rbx,rax (text)
+45 31 f6                                        ; xor r14d,r14d (start)
+4c 8b 3b                                        ; mov r15,[rbx] (end = length)
+rt_strip_lead:
+4d 39 fe                                        ; cmp r14,r15 (start vs end)
+0f 83 @rel32:rt_strip_done                      ; jae done (nothing left)
+42 0f b6 44 33 08                               ; movzx rax,byte [rbx+r14+8]
+e8 @rel32:rt_is_space                           ; call is space
+48 85 c0                                        ; test rax,rax
+74 @rel8:rt_strip_trail                         ; je trailing end
+49 ff c6                                        ; inc r14 (start)
+e9 @rel32:rt_strip_lead                         ; jmp leading loop
+rt_strip_trail:
+4d 39 fe                                        ; cmp r14,r15 (start vs end)
+0f 83 @rel32:rt_strip_done                      ; jae done
+42 0f b6 44 3b 07                               ; movzx rax,byte [rbx+r15+7] (last byte)
+e8 @rel32:rt_is_space                           ; call is space
+48 85 c0                                        ; test rax,rax
+74 @rel8:rt_strip_done                          ; je done
+49 ff cf                                        ; dec r15 (end)
+e9 @rel32:rt_strip_trail                        ; jmp trailing loop
+rt_strip_done:
+4d 89 f8                                        ; mov r8,r15 (end)
+4d 29 f0                                        ; sub r8,r14 (kept length)
+49 83 c0 09                                     ; add r8,9 (header + terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+50                                              ; push rax (new object)
+4c 89 f9                                        ; mov rcx,r15 (end)
+4c 29 f1                                        ; sub rcx,r14 (kept length)
+51                                              ; push rcx (length)
+48 8b 7c 24 08                                  ; mov rdi,[rsp+8] (new object)
+48 83 c7 08                                     ; add rdi,8 (dest bytes)
+4a 8d 74 33 08                                  ; lea rsi,[rbx+r14+8] (kept bytes)
+e8 @rel32:rt_copy                               ; call copy
+c6 07 00                                        ; mov byte [rdi],0 (terminator)
+59                                              ; pop rcx (length)
+58                                              ; pop rax (new object)
+48 89 08                                        ; mov [rax],rcx (length)
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+41 5f                                           ; pop r15
+41 5e                                           ; pop r14
+5b                                              ; pop rbx
+c3                                              ; ret
+; rt_is_space: al = byte -> rax = 1 for space, tab, newline,
+; or carriage return, else 0.
+rt_is_space:
+3c 20                                           ; cmp al,32 (space)
+74 @rel8:rt_space_yes                           ; je yes
+3c 09                                           ; cmp al,9 (tab)
+74 @rel8:rt_space_yes                           ; je yes
+3c 0a                                           ; cmp al,10 (newline)
+74 @rel8:rt_space_yes                           ; je yes
+3c 0d                                           ; cmp al,13 (carriage return)
+74 @rel8:rt_space_yes                           ; je yes
+31 c0                                           ; xor eax,eax (no)
+c3                                              ; ret
+rt_space_yes:
+b8 01 00 00 00                                  ; mov eax,1 (yes)
+c3                                              ; ret
+; rt_match: rsi = bytes, rdi = pattern, rcx = pattern length
+; -> rax = 1 when the pattern matches at rsi, else 0. The
+; caller guarantees the pattern fits in the text.
+rt_match:
+48 85 c9                                        ; test rcx,rcx (pattern length)
+74 @rel8:rt_match_yes                           ; je yes (empty pattern)
+rt_match_loop:
+8a 06                                           ; mov al,[rsi] (byte)
+38 07                                           ; cmp [rdi],al (pattern byte)
+75 @rel8:rt_match_no                            ; jne no
+48 ff c6                                        ; inc rsi
+48 ff c7                                        ; inc rdi
+48 ff c9                                        ; dec rcx
+75 @rel8:rt_match_loop                          ; jne loop
+rt_match_yes:
+b8 01 00 00 00                                  ; mov eax,1 (match)
+c3                                              ; ret
+rt_match_no:
+31 c0                                           ; xor eax,eax (no match)
+c3                                              ; ret
+; rt_make_text: rsi = bytes, rcx = length -> rax = new text
+; holding a copy. Preserves rbx, r14, r15.
+rt_make_text:
+53                                              ; push rbx
+56                                              ; push rsi (bytes)
+51                                              ; push rcx (length)
+49 89 c8                                        ; mov r8,rcx
+49 83 c0 09                                     ; add r8,9 (header + terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (object)
+59                                              ; pop rcx (length)
+48 89 0b                                        ; mov [rbx],rcx (length)
+48 8d 7b 08                                     ; lea rdi,[rbx+8] (dest bytes)
+5e                                              ; pop rsi (bytes)
+e8 @rel32:rt_copy                               ; call copy
+c6 07 00                                        ; mov byte [rdi],0 (terminator)
+48 89 d8                                        ; mov rax,rbx (the text)
+5b                                              ; pop rbx
+c3                                              ; ret
+; split(text, separator): the parts of text between
+; non-overlapping occurrences of separator, as a text list
+; (tag 4, the kind args() returns: len, indexing, and pop
+; give text; append and index assignment are type errors).
+; An empty separator is the runtime error "empty separator".
+; split("a,,b", ",") is three parts, the middle one empty;
+; a separator that never occurs gives one part, the text.
+runtime_split:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 01                                     ; cmp r13,1 (separator text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 83 39 00                                     ; cmp qword [rcx],0 (separator length)
+0f 84 @rel32:runtime_empty_error                ; je empty separator error
+53                                              ; push rbx
+41 56                                           ; push r14
+41 57                                           ; push r15
+48 83 ec 30                                     ; sub rsp,48 (start, index, part, parts)
+49 89 c6                                        ; mov r14,rax (text)
+49 89 cf                                        ; mov r15,rcx (separator)
+48 c7 44 24 18 01 00 00 00                      ; mov qword [rsp+24],1 (parts so far)
+48 c7 44 24 08 00 00 00 00                      ; mov qword [rsp+8],0 (scan index)
+rt_split_count:
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (scan index)
+49 03 07                                        ; add rax,[r15] (plus separator length)
+49 3b 06                                        ; cmp rax,[r14] (past the text?)
+0f 87 @rel32:rt_split_alloc                     ; ja allocate (counted)
+49 8d 76 08                                     ; lea rsi,[r14+8] (text bytes)
+48 03 74 24 08                                  ; add rsi,[rsp+8] (at scan index)
+49 8d 7f 08                                     ; lea rdi,[r15+8] (separator bytes)
+49 8b 0f                                        ; mov rcx,[r15] (separator length)
+e8 @rel32:rt_match                              ; call match
+48 85 c0                                        ; test rax,rax
+74 @rel8:rt_split_count_adv                     ; je advance one byte
+48 ff 44 24 18                                  ; inc qword [rsp+24] (one more part)
+49 8b 07                                        ; mov rax,[r15] (separator length)
+48 01 44 24 08                                  ; add [rsp+8],rax (skip separator)
+e9 @rel32:rt_split_count                        ; jmp count loop
+rt_split_count_adv:
+48 ff 44 24 08                                  ; inc qword [rsp+8] (scan index)
+e9 @rel32:rt_split_count                        ; jmp count loop
+rt_split_alloc:
+41 b8 18 00 00 00                               ; mov r8d,24 (header size)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (header)
+48 8b 44 24 18                                  ; mov rax,[rsp+24] (parts)
+48 89 03                                        ; mov [rbx],rax (length)
+48 83 f8 04                                     ; cmp rax,4
+0f 83 @rel32:rt_split_cap                       ; jae capacity ok
+b8 04 00 00 00                                  ; mov eax,4 (minimum capacity)
+rt_split_cap:
+48 89 43 08                                     ; mov [rbx+8],rax (capacity)
+49 89 c0                                        ; mov r8,rax
+49 c1 e0 03                                     ; shl r8,3 (array bytes)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 43 10                                     ; mov [rbx+16],rax (element array)
+48 c7 04 24 00 00 00 00                         ; mov qword [rsp],0 (part start)
+48 c7 44 24 08 00 00 00 00                      ; mov qword [rsp+8],0 (scan index)
+48 c7 44 24 10 00 00 00 00                      ; mov qword [rsp+16],0 (part index)
+rt_split_fill:
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (scan index)
+49 03 07                                        ; add rax,[r15] (plus separator length)
+49 3b 06                                        ; cmp rax,[r14] (past the text?)
+0f 87 @rel32:rt_split_final                     ; ja final part
+49 8d 76 08                                     ; lea rsi,[r14+8] (text bytes)
+48 03 74 24 08                                  ; add rsi,[rsp+8] (at scan index)
+49 8d 7f 08                                     ; lea rdi,[r15+8] (separator bytes)
+49 8b 0f                                        ; mov rcx,[r15] (separator length)
+e8 @rel32:rt_match                              ; call match
+48 85 c0                                        ; test rax,rax
+74 @rel8:rt_split_fill_adv                      ; je advance one byte
+49 8d 76 08                                     ; lea rsi,[r14+8] (text bytes)
+48 03 34 24                                     ; add rsi,[rsp] (part start)
+48 8b 4c 24 08                                  ; mov rcx,[rsp+8] (scan index)
+48 2b 0c 24                                     ; sub rcx,[rsp] (part length)
+e8 @rel32:rt_make_text                          ; call make text (the part)
+48 8b 4b 10                                     ; mov rcx,[rbx+16] (element array)
+48 8b 54 24 10                                  ; mov rdx,[rsp+16] (part index)
+48 89 04 d1                                     ; mov [rcx+rdx*8],rax (store part)
+48 ff 44 24 10                                  ; inc qword [rsp+16] (part index)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (scan index)
+49 03 07                                        ; add rax,[r15] (past separator)
+48 89 04 24                                     ; mov [rsp],rax (part start)
+48 89 44 24 08                                  ; mov [rsp+8],rax (scan index)
+e9 @rel32:rt_split_fill                         ; jmp fill loop
+rt_split_fill_adv:
+48 ff 44 24 08                                  ; inc qword [rsp+8] (scan index)
+e9 @rel32:rt_split_fill                         ; jmp fill loop
+rt_split_final:
+49 8d 76 08                                     ; lea rsi,[r14+8] (text bytes)
+48 03 34 24                                     ; add rsi,[rsp] (part start)
+49 8b 0e                                        ; mov rcx,[r14] (text length)
+48 2b 0c 24                                     ; sub rcx,[rsp] (part length)
+e8 @rel32:rt_make_text                          ; call make text (final part)
+48 8b 4b 10                                     ; mov rcx,[rbx+16] (element array)
+48 8b 54 24 10                                  ; mov rdx,[rsp+16] (part index)
+48 89 04 d1                                     ; mov [rcx+rdx*8],rax (store part)
+48 89 d8                                        ; mov rax,rbx (the text list)
+41 bc 04 00 00 00                               ; mov r12d,4 (text list tag)
+48 83 c4 30                                     ; add rsp,48
+41 5f                                           ; pop r15
+41 5e                                           ; pop r14
+5b                                              ; pop rbx
+c3                                              ; ret
+; replace(text, old, new): a copy of text with every
+; non-overlapping occurrence of old replaced by new. An
+; empty old is the runtime error "empty separator".
+runtime_replace:
+49 83 fc 01                                     ; cmp r12,1 (text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 fd 01                                     ; cmp r13,1 (old text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+49 83 f8 01                                     ; cmp r8,1 (new text?)
+0f 85 @rel32:runtime_type_error                 ; jne type error
+48 83 39 00                                     ; cmp qword [rcx],0 (old length)
+0f 84 @rel32:runtime_empty_error                ; je empty separator error
+53                                              ; push rbx
+41 56                                           ; push r14
+41 57                                           ; push r15
+48 83 ec 38                                     ; sub rsp,56 (pos, index, count, dest, new, length)
+49 89 c6                                        ; mov r14,rax (text)
+49 89 cf                                        ; mov r15,rcx (old)
+48 89 54 24 20                                  ; mov [rsp+32],rdx (new)
+48 c7 44 24 10 00 00 00 00                      ; mov qword [rsp+16],0 (occurrences)
+48 c7 44 24 08 00 00 00 00                      ; mov qword [rsp+8],0 (scan index)
+rt_replace_count:
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (scan index)
+49 03 07                                        ; add rax,[r15] (plus old length)
+49 3b 06                                        ; cmp rax,[r14] (past the text?)
+0f 87 @rel32:rt_replace_alloc                   ; ja allocate (counted)
+49 8d 76 08                                     ; lea rsi,[r14+8] (text bytes)
+48 03 74 24 08                                  ; add rsi,[rsp+8] (at scan index)
+49 8d 7f 08                                     ; lea rdi,[r15+8] (old bytes)
+49 8b 0f                                        ; mov rcx,[r15] (old length)
+e8 @rel32:rt_match                              ; call match
+48 85 c0                                        ; test rax,rax
+74 @rel8:rt_replace_count_adv                   ; je advance one byte
+48 ff 44 24 10                                  ; inc qword [rsp+16] (occurrences)
+49 8b 07                                        ; mov rax,[r15] (old length)
+48 01 44 24 08                                  ; add [rsp+8],rax (skip old)
+e9 @rel32:rt_replace_count                      ; jmp count loop
+rt_replace_count_adv:
+48 ff 44 24 08                                  ; inc qword [rsp+8] (scan index)
+e9 @rel32:rt_replace_count                      ; jmp count loop
+rt_replace_alloc:
+49 8b 06                                        ; mov rax,[r14] (text length)
+48 8b 4c 24 20                                  ; mov rcx,[rsp+32] (new)
+48 8b 09                                        ; mov rcx,[rcx] (new length)
+49 2b 0f                                        ; sub rcx,[r15] (growth per occurrence)
+48 0f af 4c 24 10                               ; imul rcx,[rsp+16] (total growth)
+48 01 c8                                        ; add rax,rcx (result length)
+48 89 44 24 28                                  ; mov [rsp+40],rax (result length)
+49 89 c0                                        ; mov r8,rax
+49 83 c0 09                                     ; add r8,9 (header + terminator)
+e8 @rel32:runtime_alloc                         ; call alloc
+48 89 c3                                        ; mov rbx,rax (new object)
+48 8b 44 24 28                                  ; mov rax,[rsp+40] (result length)
+48 89 03                                        ; mov [rbx],rax (length)
+48 8d 43 08                                     ; lea rax,[rbx+8] (dest bytes)
+48 89 44 24 18                                  ; mov [rsp+24],rax (dest cursor)
+48 c7 04 24 00 00 00 00                         ; mov qword [rsp],0 (copy position)
+48 c7 44 24 08 00 00 00 00                      ; mov qword [rsp+8],0 (scan index)
+rt_replace_fill:
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (scan index)
+49 03 07                                        ; add rax,[r15] (plus old length)
+49 3b 06                                        ; cmp rax,[r14] (past the text?)
+0f 87 @rel32:rt_replace_final                   ; ja final segment
+49 8d 76 08                                     ; lea rsi,[r14+8] (text bytes)
+48 03 74 24 08                                  ; add rsi,[rsp+8] (at scan index)
+49 8d 7f 08                                     ; lea rdi,[r15+8] (old bytes)
+49 8b 0f                                        ; mov rcx,[r15] (old length)
+e8 @rel32:rt_match                              ; call match
+48 85 c0                                        ; test rax,rax
+74 @rel8:rt_replace_fill_adv                    ; je advance one byte
+49 8d 76 08                                     ; lea rsi,[r14+8] (text bytes)
+48 03 34 24                                     ; add rsi,[rsp] (copy position)
+48 8b 4c 24 08                                  ; mov rcx,[rsp+8] (scan index)
+48 2b 0c 24                                     ; sub rcx,[rsp] (segment length)
+48 8b 7c 24 18                                  ; mov rdi,[rsp+24] (dest cursor)
+e8 @rel32:rt_copy                               ; call copy (segment before match)
+48 89 7c 24 18                                  ; mov [rsp+24],rdi (dest cursor)
+48 8b 44 24 20                                  ; mov rax,[rsp+32] (new)
+48 8d 70 08                                     ; lea rsi,[rax+8] (new bytes)
+48 8b 08                                        ; mov rcx,[rax] (new length)
+48 8b 7c 24 18                                  ; mov rdi,[rsp+24] (dest cursor)
+e8 @rel32:rt_copy                               ; call copy (replacement)
+48 89 7c 24 18                                  ; mov [rsp+24],rdi (dest cursor)
+48 8b 44 24 08                                  ; mov rax,[rsp+8] (scan index)
+49 03 07                                        ; add rax,[r15] (past old)
+48 89 04 24                                     ; mov [rsp],rax (copy position)
+48 89 44 24 08                                  ; mov [rsp+8],rax (scan index)
+e9 @rel32:rt_replace_fill                       ; jmp fill loop
+rt_replace_fill_adv:
+48 ff 44 24 08                                  ; inc qword [rsp+8] (scan index)
+e9 @rel32:rt_replace_fill                       ; jmp fill loop
+rt_replace_final:
+49 8d 76 08                                     ; lea rsi,[r14+8] (text bytes)
+48 03 34 24                                     ; add rsi,[rsp] (copy position)
+49 8b 0e                                        ; mov rcx,[r14] (text length)
+48 2b 0c 24                                     ; sub rcx,[rsp] (segment length)
+48 8b 7c 24 18                                  ; mov rdi,[rsp+24] (dest cursor)
+e8 @rel32:rt_copy                               ; call copy (final segment)
+c6 07 00                                        ; mov byte [rdi],0 (terminator)
+48 89 d8                                        ; mov rax,rbx (the text)
+41 bc 01 00 00 00                               ; mov r12d,1 (text tag)
+48 83 c4 38                                     ; add rsp,56
+41 5f                                           ; pop r15
+41 5e                                           ; pop r14
+5b                                              ; pop rbx
 c3                                              ; ret
 ; exit(code): end the program now with code 0-255. Never returns.
 ; print writes straight to stdout, so earlier output is already out.
@@ -4279,6 +4980,10 @@ runtime_byte_error:
 48 8d 35 @rel32:rt_byte_msg                     ; lea rsi,[rip+msg]
 ba 28 00 00 00                                  ; mov edx,40
 e9 @rel32:rt_error_write                        ; jmp error write
+runtime_empty_error:
+48 8d 35 @rel32:rt_empty_msg                    ; lea rsi,[rip+msg]
+ba 26 00 00 00                                  ; mov edx,38
+e9 @rel32:rt_error_write                        ; jmp error write
 runtime_value_error:
 48 8d 35 @rel32:rt_value_msg                    ; lea rsi,[rip+msg]
 ba 26 00 00 00                                  ; mov edx,38
@@ -4318,6 +5023,10 @@ rt_value_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65  ; 'zandp: runtime e'
 72 72 6f 72 3a 20 69 6e 76 61 6c 69 64 20 69 6e  ; 'rror: invalid in'
 74 65 67 65 72 0a                               ; 'teger\n'
+rt_empty_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; message 'zandp: runtime e'
+72 72 6f 72 3a 20 65 6d 70 74 79 20 73 65 70 61 ; 'rror: empty sepa'
+72 61 74 6f 72 0a                               ; 'rator.'
 rt_exit_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; 'zandp: runtime e'
 72 72 6f 72 3a 20 65 78 69 74 20 63 6f 64 65 20 ; 'rror: exit code '

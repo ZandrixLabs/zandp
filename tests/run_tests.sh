@@ -125,6 +125,27 @@ for src in "$script_dir"/runtime/*.zp; do
     fi
 done
 
+# Command line: --help/-h and --version/-V print and exit 0;
+# anything else is a usage error on stderr, exit 2, no stdout.
+for flag in --help -h --version -V; do
+    if "$compiler" "$flag" > "$tmp/cli.out" 2> "$tmp/cli.err" && [ -s "$tmp/cli.out" ] && [ ! -s "$tmp/cli.err" ]; then
+        echo "PASS cli/$flag"
+        pass=$((pass + 1))
+    else
+        echo "FAIL cli/$flag"
+        fail=$((fail + 1))
+    fi
+done
+"$compiler" --bogus > "$tmp/cli.out" 2> "$tmp/cli.err"
+status=$?
+if [ "$status" -eq 2 ] && [ ! -s "$tmp/cli.out" ] && [ -s "$tmp/cli.err" ]; then
+    echo "PASS cli/usage-error"
+    pass=$((pass + 1))
+else
+    echo "FAIL cli/usage-error (exit $status)"
+    fail=$((fail + 1))
+fi
+
 echo
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -3,7 +3,156 @@
 ; ExitProcess). AAPCS64: args x0-x4, no shadow space, sp stays
 ; 16-byte aligned; the bytes-read/written DWORD sits on the real
 ; stack. Compiler registers x19-x28 are callee-saved.
+; Command line, same contract as the other variants: no
+; argument compiles, --help/-h and --version/-V print and
+; exit 0, anything else is a usage error, exit 2.
 _start:
+09 11 82 d2                                     ; movz x9,#0x1088 (IAT GetCommandLineA)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9]
+20 01 3f d6                                     ; blr x9 (GetCommandLineA)
+f3 03 00 aa                                     ; mov x19,x0
+@armbl:cli_skip_spaces                          ; bl cli_skip_spaces
+@armbl:cli_skip_token                           ; bl cli_skip_token
+@armbl:cli_skip_spaces                          ; bl cli_skip_spaces
+69 02 40 39                                     ; ldrb w9,[x19]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:cli_compile                            ; b.eq cli_compile
+e1 03 13 aa                                     ; mov x1,x19
+@armadr:2:cli_help_str                          ; adr x2,cli_help_str
+@armbl:cli_token_eq                             ; bl cli_token_eq
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:cli_help_out                           ; b.ne cli_help_out
+e1 03 13 aa                                     ; mov x1,x19
+@armadr:2:cli_version_str                       ; adr x2,cli_version_str
+@armbl:cli_token_eq                             ; bl cli_token_eq
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:cli_version_out                        ; b.ne cli_version_out
+e1 03 13 aa                                     ; mov x1,x19
+@armadr:2:cli_h_str                             ; adr x2,cli_h_str
+@armbl:cli_token_eq                             ; bl cli_token_eq
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:cli_help_out                           ; b.ne cli_help_out
+e1 03 13 aa                                     ; mov x1,x19
+@armadr:2:cli_v_str                             ; adr x2,cli_v_str
+@armbl:cli_token_eq                             ; bl cli_token_eq
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:1:cli_version_out                        ; b.ne cli_version_out
+@armb:cli_usage                                 ; b cli_usage
+cli_help_out:
+@armadr:20:cli_help_msg                         ; adr x20,cli_help_msg
+75 28 80 d2                                     ; mov x21,#323
+40 01 80 92                                     ; movn x0,#10 (-11)
+16 00 80 d2                                     ; mov x22,#0
+@armb:cli_write                                 ; b cli_write
+cli_version_out:
+@armadr:20:cli_version_msg                      ; adr x20,cli_version_msg
+15 02 80 d2                                     ; mov x21,#16
+40 01 80 92                                     ; movn x0,#10 (-11)
+16 00 80 d2                                     ; mov x22,#0
+@armb:cli_write                                 ; b cli_write
+cli_usage:
+@armadr:20:cli_usage_msg                        ; adr x20,cli_usage_msg
+55 0c 80 d2                                     ; mov x21,#98
+60 01 80 92                                     ; movn x0,#11 (-12)
+56 00 80 d2                                     ; mov x22,#2
+cli_write:
+09 0a 82 d2                                     ; movz x9,#0x1050 (IAT GetStdHandle)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9]
+20 01 3f d6                                     ; blr x9 (GetStdHandle)
+e1 03 14 aa                                     ; mov x1,x20
+e2 03 15 aa                                     ; mov x2,x21
+ff 43 00 d1                                     ; sub x31,x31,#16
+e3 03 00 91                                     ; add x3,x31,#0
+04 00 80 d2                                     ; mov x4,#0
+09 0c 82 d2                                     ; movz x9,#0x1060 (IAT WriteFile)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9]
+20 01 3f d6                                     ; blr x9 (WriteFile)
+ff 43 00 91                                     ; add x31,x31,#16
+e0 03 16 aa                                     ; mov x0,x22
+09 0d 82 d2                                     ; movz x9,#0x1068 (IAT ExitProcess)
+09 08 a0 f2                                     ; movk x9,#0x40,lsl #16
+29 01 40 f9                                     ; ldr x9,[x9]
+20 01 3f d6                                     ; blr x9 (ExitProcess)
+; Command-line helpers. The cursor stays in x19.
+cli_skip_spaces:
+69 02 40 39                                     ; ldrb w9,[x19]
+3f 81 00 f1                                     ; cmp x9,#32
+@armbc:0:cli_space_adv                          ; b.eq cli_space_adv
+3f 25 00 f1                                     ; cmp x9,#9
+@armbc:0:cli_space_adv                          ; b.eq cli_space_adv
+c0 03 5f d6                                     ; ret
+cli_space_adv:
+73 06 00 91                                     ; add x19,x19,#1
+@armb:cli_skip_spaces                           ; b cli_skip_spaces
+cli_skip_token:
+69 02 40 39                                     ; ldrb w9,[x19]
+3f 89 00 f1                                     ; cmp x9,#34
+@armbc:0:cli_skip_quoted                        ; b.eq cli_skip_quoted
+cli_skip_plain:
+69 02 40 39                                     ; ldrb w9,[x19]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:cli_skip_done                          ; b.eq cli_skip_done
+3f 81 00 f1                                     ; cmp x9,#32
+@armbc:0:cli_skip_done                          ; b.eq cli_skip_done
+3f 25 00 f1                                     ; cmp x9,#9
+@armbc:0:cli_skip_done                          ; b.eq cli_skip_done
+73 06 00 91                                     ; add x19,x19,#1
+@armb:cli_skip_plain                            ; b cli_skip_plain
+cli_skip_quoted:
+73 06 00 91                                     ; add x19,x19,#1
+cli_skip_qloop:
+69 02 40 39                                     ; ldrb w9,[x19]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:cli_skip_done                          ; b.eq cli_skip_done
+3f 89 00 f1                                     ; cmp x9,#34
+@armbc:0:cli_skip_qdone                         ; b.eq cli_skip_qdone
+73 06 00 91                                     ; add x19,x19,#1
+@armb:cli_skip_qloop                            ; b cli_skip_qloop
+cli_skip_qdone:
+73 06 00 91                                     ; add x19,x19,#1
+cli_skip_done:
+c0 03 5f d6                                     ; ret
+; cli_token_eq: x1 = token, x2 = expected string. Equal
+; only when the token matches and nothing but spaces or
+; tabs follows it.
+cli_token_eq:
+49 00 40 39                                     ; ldrb w9,[x2]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:cli_token_end                          ; b.eq cli_token_end
+2a 00 40 39                                     ; ldrb w10,[x1]
+3f 01 0a eb                                     ; cmp x9,x10
+@armbc:1:cli_token_no                           ; b.ne cli_token_no
+21 04 00 91                                     ; add x1,x1,#1
+42 04 00 91                                     ; add x2,x2,#1
+@armb:cli_token_eq                              ; b cli_token_eq
+cli_token_end:
+29 00 40 39                                     ; ldrb w9,[x1]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:cli_token_yes                          ; b.eq cli_token_yes
+3f 81 00 f1                                     ; cmp x9,#32
+@armbc:0:cli_token_rest                         ; b.eq cli_token_rest
+3f 25 00 f1                                     ; cmp x9,#9
+@armbc:0:cli_token_rest                         ; b.eq cli_token_rest
+@armb:cli_token_no                              ; b cli_token_no
+cli_token_rest:
+21 04 00 91                                     ; add x1,x1,#1
+29 00 40 39                                     ; ldrb w9,[x1]
+3f 81 00 f1                                     ; cmp x9,#32
+@armbc:0:cli_token_rest                         ; b.eq cli_token_rest
+3f 25 00 f1                                     ; cmp x9,#9
+@armbc:0:cli_token_rest                         ; b.eq cli_token_rest
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:1:cli_token_no                           ; b.ne cli_token_no
+cli_token_yes:
+20 00 80 d2                                     ; mov x0,#1
+c0 03 5f d6                                     ; ret
+cli_token_no:
+00 00 80 d2                                     ; mov x0,#0
+c0 03 5f d6                                     ; ret
+cli_compile:
 1c 00 80 d2                                      ; movz x28,#0x0,lsl #0 (virtual stack top)
 1c 0a a0 f2                                      ; movk x28,#0x50,lsl #16
 20 01 80 92                                      ; movn x0,#9 (STD_INPUT_HANDLE -10)
@@ -104,3 +253,45 @@ ff 43 00 91                                      ; add sp,sp,#16
 09 08 a0 f2                                      ; movk x9,#0x40,lsl #16
 29 01 40 f9                                      ; ldr x9,[x9] (ExitProcess)
 20 01 3f d6                                      ; blr x9 (ExitProcess)
+; Command-line strings, after the error exit, so
+; execution never falls into them.
+cli_help_str:
+2d 2d 68 65 6c 70 00                            ; string '--help.'
+cli_version_str:
+2d 2d 76 65 72 73 69 6f 6e 00                   ; string '--version.'
+cli_h_str:
+2d 68 00                                        ; string '-h.'
+cli_v_str:
+2d 56 00                                        ; string '-V.'
+cli_help_msg:
+55 73 61 67 65 3a 20 7a 61 6e 64 70 20 5b 2d 2d ; help text 'Usage: zandp [--'
+68 65 6c 70 20 7c 20 2d 2d 76 65 72 73 69 6f 6e ; 'help | --version'
+5d 0a 0a 52 65 61 64 73 20 5a 61 6e 64 50 20 73 ; ']..Reads ZandP s'
+6f 75 72 63 65 20 6f 6e 20 73 74 61 6e 64 61 72 ; 'ource on standar'
+64 20 69 6e 70 75 74 20 61 6e 64 20 77 72 69 74 ; 'd input and writ'
+65 73 20 61 20 73 74 61 6e 64 61 6c 6f 6e 65 0a ; 'es a standalone.'
+65 78 65 63 75 74 61 62 6c 65 20 66 6f 72 20 74 ; 'executable for t'
+68 69 73 20 73 79 73 74 65 6d 20 6f 6e 20 73 74 ; 'his system on st'
+61 6e 64 61 72 64 20 6f 75 74 70 75 74 2e 0a 0a ; 'andard output...'
+20 20 2d 2d 68 65 6c 70 2c 20 2d 68 20 20 20 20 ; '  --help, -h    '
+20 73 68 6f 77 20 74 68 69 73 20 68 65 6c 70 20 ; ' show this help '
+61 6e 64 20 65 78 69 74 0a 20 20 2d 2d 76 65 72 ; 'and exit.  --ver'
+73 69 6f 6e 2c 20 2d 56 20 20 73 68 6f 77 20 74 ; 'sion, -V  show t'
+68 65 20 76 65 72 73 69 6f 6e 20 61 6e 64 20 65 ; 'he version and e'
+78 69 74 0a 0a 57 69 74 68 20 6e 6f 20 61 72 67 ; 'xit..With no arg'
+75 6d 65 6e 74 73 20 69 74 20 63 6f 6d 70 69 6c ; 'uments it compil'
+65 73 3a 20 20 7a 61 6e 64 70 20 3c 20 68 65 6c ; 'es:  zandp < hel'
+6c 6f 2e 7a 70 20 3e 20 68 65 6c 6c 6f 0a 41 6e ; 'lo.zp > hello.An'
+79 20 6f 74 68 65 72 20 61 72 67 75 6d 65 6e 74 ; 'y other argument'
+20 69 73 20 61 20 75 73 61 67 65 20 65 72 72 6f ; ' is a usage erro'
+72 2e 0a                                        ; 'r..'
+cli_version_msg:
+7a 61 6e 64 70 20 30 2e 35 2e 30 2d 64 65 76 0a ; version text 'zandp 0.5.0-dev.'
+cli_usage_msg:
+7a 61 6e 64 70 3a 20 75 73 61 67 65 20 65 72 72 ; usage text 'zandp: usage err'
+6f 72 3a 20 65 78 70 65 63 74 65 64 20 6e 6f 20 ; 'or: expected no '
+61 72 67 75 6d 65 6e 74 73 2c 20 2d 2d 68 65 6c ; 'arguments, --hel'
+70 2c 20 6f 72 20 2d 2d 76 65 72 73 69 6f 6e 0a ; 'p, or --version.'
+55 73 61 67 65 3a 20 7a 61 6e 64 70 20 5b 2d 2d ; 'Usage: zandp [--'
+68 65 6c 70 20 7c 20 2d 2d 76 65 72 73 69 6f 6e ; 'help | --version'
+5d 0a                                           ; '].'

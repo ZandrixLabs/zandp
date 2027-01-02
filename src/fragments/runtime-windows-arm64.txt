@@ -573,6 +573,466 @@ f3 13 40 f9                                      ; ldr x19,[sp,#32]
 fe 17 40 f9                                      ; ldr x30,[sp,#40]
 ff c3 00 91                                      ; add sp,sp,#48
 c0 03 5f d6                                      ; ret
+; abs(n), min(a, b), max(a, b): integers only. abs of the
+; most negative integer wraps back to itself.
+runtime_abs:
+ff 00 00 f1                                     ; cmp x7,#0
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:10:rt_abs_ret                            ; b.ge rt_abs_ret
+e0 03 00 cb                                     ; neg x0,x0
+rt_abs_ret:
+c0 03 5f d6                                     ; ret
+runtime_min:
+ff 00 00 f1                                     ; cmp x7,#0
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+1f 01 00 f1                                     ; cmp x8,#0
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+1f 00 01 eb                                     ; cmp x0,x1
+@armbc:13:rt_min_ret                            ; b.le rt_min_ret
+e0 03 01 aa                                     ; mov x0,x1
+rt_min_ret:
+c0 03 5f d6                                     ; ret
+runtime_max:
+ff 00 00 f1                                     ; cmp x7,#0
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+1f 01 00 f1                                     ; cmp x8,#0
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+1f 00 01 eb                                     ; cmp x0,x1
+@armbc:10:rt_max_ret                            ; b.ge rt_max_ret
+e0 03 01 aa                                     ; mov x0,x1
+rt_max_ret:
+c0 03 5f d6                                     ; ret
+; upper(text) and lower(text): ASCII letters change case,
+; every other byte is copied as-is into new text.
+runtime_upper:
+ff 04 00 f1                                     ; cmp x7,#1
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+15 00 80 d2                                     ; mov x21,#0
+@armb:rt_case                                   ; b rt_case
+runtime_lower:
+ff 04 00 f1                                     ; cmp x7,#1
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+35 00 80 d2                                     ; mov x21,#1
+rt_case:
+ff 43 01 d1                                     ; sub x31,x31,#80
+fe 27 00 f9                                     ; str x30,[x31,#72]
+f3 23 00 f9                                     ; str x19,[x31,#64]
+f4 1f 00 f9                                     ; str x20,[x31,#56]
+f5 1b 00 f9                                     ; str x21,[x31,#48]
+f6 17 00 f9                                     ; str x22,[x31,#40]
+f3 03 00 aa                                     ; mov x19,x0
+74 02 40 f9                                     ; ldr x20,[x19]
+8a 26 00 91                                     ; add x10,x20,#9
+@armbl:runtime_alloc                            ; bl runtime_alloc
+e0 03 00 f9                                     ; str x0,[x31]
+16 00 80 d2                                     ; mov x22,#0
+rt_case_loop:
+df 02 14 eb                                     ; cmp x22,x20
+@armbc:2:rt_case_done                           ; b.hs rt_case_done
+69 02 16 8b                                     ; add x9,x19,x22
+29 21 40 39                                     ; ldrb w9,[x9,#8]
+bf 02 00 f1                                     ; cmp x21,#0
+@armbc:1:rt_case_lower                          ; b.ne rt_case_lower
+3f 85 01 f1                                     ; cmp x9,#97
+@armbc:3:rt_case_store                          ; b.lo rt_case_store
+3f e9 01 f1                                     ; cmp x9,#122
+@armbc:8:rt_case_store                          ; b.hi rt_case_store
+29 81 00 d1                                     ; sub x9,x9,#32
+@armb:rt_case_store                             ; b rt_case_store
+rt_case_lower:
+3f 05 01 f1                                     ; cmp x9,#65
+@armbc:3:rt_case_store                          ; b.lo rt_case_store
+3f 69 01 f1                                     ; cmp x9,#90
+@armbc:8:rt_case_store                          ; b.hi rt_case_store
+29 81 00 91                                     ; add x9,x9,#32
+rt_case_store:
+ea 03 40 f9                                     ; ldr x10,[x31]
+4a 01 16 8b                                     ; add x10,x10,x22
+49 21 00 39                                     ; strb w9,[x10,#8]
+d6 06 00 91                                     ; add x22,x22,#1
+@armb:rt_case_loop                              ; b rt_case_loop
+rt_case_done:
+e0 03 40 f9                                     ; ldr x0,[x31]
+14 00 00 f9                                     ; str x20,[x0]
+09 00 14 8b                                     ; add x9,x0,x20
+3f 21 00 39                                     ; strb w31,[x9,#8]
+27 00 80 d2                                     ; mov x7,#1
+f6 17 40 f9                                     ; ldr x22,[x31,#40]
+f5 1b 40 f9                                     ; ldr x21,[x31,#48]
+f4 1f 40 f9                                     ; ldr x20,[x31,#56]
+f3 23 40 f9                                     ; ldr x19,[x31,#64]
+fe 27 40 f9                                     ; ldr x30,[x31,#72]
+ff 43 01 91                                     ; add x31,x31,#80
+c0 03 5f d6                                     ; ret
+; strip(text): a copy with spaces, tabs, newlines, and
+; carriage returns removed from both ends.
+runtime_strip:
+ff 04 00 f1                                     ; cmp x7,#1
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+ff 43 01 d1                                     ; sub x31,x31,#80
+fe 27 00 f9                                     ; str x30,[x31,#72]
+f3 23 00 f9                                     ; str x19,[x31,#64]
+f4 1f 00 f9                                     ; str x20,[x31,#56]
+f5 1b 00 f9                                     ; str x21,[x31,#48]
+f3 03 00 aa                                     ; mov x19,x0
+14 00 80 d2                                     ; mov x20,#0
+75 02 40 f9                                     ; ldr x21,[x19]
+rt_strip_lead:
+9f 02 15 eb                                     ; cmp x20,x21
+@armbc:2:rt_strip_done                          ; b.hs rt_strip_done
+69 02 14 8b                                     ; add x9,x19,x20
+20 21 40 39                                     ; ldrb w0,[x9,#8]
+@armbl:rt_is_space                              ; bl rt_is_space
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:0:rt_strip_trail                         ; b.eq rt_strip_trail
+94 06 00 91                                     ; add x20,x20,#1
+@armb:rt_strip_lead                             ; b rt_strip_lead
+rt_strip_trail:
+9f 02 15 eb                                     ; cmp x20,x21
+@armbc:2:rt_strip_done                          ; b.hs rt_strip_done
+69 02 15 8b                                     ; add x9,x19,x21
+20 1d 40 39                                     ; ldrb w0,[x9,#7]
+@armbl:rt_is_space                              ; bl rt_is_space
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:0:rt_strip_done                          ; b.eq rt_strip_done
+b5 06 00 d1                                     ; sub x21,x21,#1
+@armb:rt_strip_trail                            ; b rt_strip_trail
+rt_strip_done:
+a9 02 14 cb                                     ; sub x9,x21,x20
+e9 03 00 f9                                     ; str x9,[x31]
+2a 25 00 91                                     ; add x10,x9,#9
+@armbl:runtime_alloc                            ; bl runtime_alloc
+e0 07 00 f9                                     ; str x0,[x31,#8]
+61 02 14 8b                                     ; add x1,x19,x20
+21 20 00 91                                     ; add x1,x1,#8
+02 20 00 91                                     ; add x2,x0,#8
+e3 03 40 f9                                     ; ldr x3,[x31]
+@armbl:rt_copy                                  ; bl rt_copy
+5f 00 00 39                                     ; strb w31,[x2]
+e0 07 40 f9                                     ; ldr x0,[x31,#8]
+e9 03 40 f9                                     ; ldr x9,[x31]
+09 00 00 f9                                     ; str x9,[x0]
+27 00 80 d2                                     ; mov x7,#1
+f5 1b 40 f9                                     ; ldr x21,[x31,#48]
+f4 1f 40 f9                                     ; ldr x20,[x31,#56]
+f3 23 40 f9                                     ; ldr x19,[x31,#64]
+fe 27 40 f9                                     ; ldr x30,[x31,#72]
+ff 43 01 91                                     ; add x31,x31,#80
+c0 03 5f d6                                     ; ret
+; rt_is_space: x0 = byte -> x0 = 1 for space, tab, newline,
+; or carriage return, else 0.
+rt_is_space:
+1f 80 00 f1                                     ; cmp x0,#32
+@armbc:0:rt_space_yes                           ; b.eq rt_space_yes
+1f 24 00 f1                                     ; cmp x0,#9
+@armbc:0:rt_space_yes                           ; b.eq rt_space_yes
+1f 28 00 f1                                     ; cmp x0,#10
+@armbc:0:rt_space_yes                           ; b.eq rt_space_yes
+1f 34 00 f1                                     ; cmp x0,#13
+@armbc:0:rt_space_yes                           ; b.eq rt_space_yes
+00 00 80 d2                                     ; mov x0,#0
+c0 03 5f d6                                     ; ret
+rt_space_yes:
+20 00 80 d2                                     ; mov x0,#1
+c0 03 5f d6                                     ; ret
+; rt_match: x1 = bytes, x2 = pattern, x3 = pattern length
+; -> x0 = 1 when the pattern matches at x1, else 0.
+rt_match:
+7f 00 00 f1                                     ; cmp x3,#0
+@armbc:0:rt_match_yes                           ; b.eq rt_match_yes
+rt_match_loop:
+29 00 40 39                                     ; ldrb w9,[x1]
+4a 00 40 39                                     ; ldrb w10,[x2]
+3f 01 0a eb                                     ; cmp x9,x10
+@armbc:1:rt_match_no                            ; b.ne rt_match_no
+21 04 00 91                                     ; add x1,x1,#1
+42 04 00 91                                     ; add x2,x2,#1
+63 04 00 d1                                     ; sub x3,x3,#1
+7f 00 00 f1                                     ; cmp x3,#0
+@armbc:1:rt_match_loop                          ; b.ne rt_match_loop
+rt_match_yes:
+20 00 80 d2                                     ; mov x0,#1
+c0 03 5f d6                                     ; ret
+rt_match_no:
+00 00 80 d2                                     ; mov x0,#0
+c0 03 5f d6                                     ; ret
+; rt_make_text: x1 = bytes, x3 = length -> x0 = new text.
+; Preserves x19-x22.
+rt_make_text:
+ff c3 00 d1                                     ; sub x31,x31,#48
+fe 17 00 f9                                     ; str x30,[x31,#40]
+f3 13 00 f9                                     ; str x19,[x31,#32]
+f4 0f 00 f9                                     ; str x20,[x31,#24]
+f3 03 01 aa                                     ; mov x19,x1
+f4 03 03 aa                                     ; mov x20,x3
+6a 24 00 91                                     ; add x10,x3,#9
+@armbl:runtime_alloc                            ; bl runtime_alloc
+14 00 00 f9                                     ; str x20,[x0]
+02 20 00 91                                     ; add x2,x0,#8
+e1 03 13 aa                                     ; mov x1,x19
+e3 03 14 aa                                     ; mov x3,x20
+f3 03 00 aa                                     ; mov x19,x0
+@armbl:rt_copy                                  ; bl rt_copy
+5f 00 00 39                                     ; strb w31,[x2]
+e0 03 13 aa                                     ; mov x0,x19
+f4 0f 40 f9                                     ; ldr x20,[x31,#24]
+f3 13 40 f9                                     ; ldr x19,[x31,#32]
+fe 17 40 f9                                     ; ldr x30,[x31,#40]
+ff c3 00 91                                     ; add x31,x31,#48
+c0 03 5f d6                                     ; ret
+; split(text, separator): parts between non-overlapping
+; occurrences of separator, as a text list (tag 4). An empty
+; separator is the runtime error "empty separator".
+runtime_split:
+ff 04 00 f1                                     ; cmp x7,#1
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+1f 05 00 f1                                     ; cmp x8,#1
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+29 00 40 f9                                     ; ldr x9,[x1]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:runtime_empty_error                    ; b.eq runtime_empty_error
+ff 43 01 d1                                     ; sub x31,x31,#80
+fe 27 00 f9                                     ; str x30,[x31,#72]
+f3 23 00 f9                                     ; str x19,[x31,#64]
+f4 1f 00 f9                                     ; str x20,[x31,#56]
+f5 1b 00 f9                                     ; str x21,[x31,#48]
+f3 03 00 aa                                     ; mov x19,x0
+f4 03 01 aa                                     ; mov x20,x1
+29 00 80 d2                                     ; mov x9,#1
+e9 0f 00 f9                                     ; str x9,[x31,#24]
+09 00 80 d2                                     ; mov x9,#0
+e9 07 00 f9                                     ; str x9,[x31,#8]
+rt_split_count:
+eb 07 40 f9                                     ; ldr x11,[x31,#8]
+8a 02 40 f9                                     ; ldr x10,[x20]
+6b 01 0a 8b                                     ; add x11,x11,x10
+69 02 40 f9                                     ; ldr x9,[x19]
+7f 01 09 eb                                     ; cmp x11,x9
+@armbc:8:rt_split_alloc                         ; b.hi rt_split_alloc
+61 22 00 91                                     ; add x1,x19,#8
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+21 00 09 8b                                     ; add x1,x1,x9
+82 22 00 91                                     ; add x2,x20,#8
+83 02 40 f9                                     ; ldr x3,[x20]
+@armbl:rt_match                                 ; bl rt_match
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:0:rt_split_count_adv                     ; b.eq rt_split_count_adv
+e9 0f 40 f9                                     ; ldr x9,[x31,#24]
+29 05 00 91                                     ; add x9,x9,#1
+e9 0f 00 f9                                     ; str x9,[x31,#24]
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+8a 02 40 f9                                     ; ldr x10,[x20]
+29 01 0a 8b                                     ; add x9,x9,x10
+e9 07 00 f9                                     ; str x9,[x31,#8]
+@armb:rt_split_count                            ; b rt_split_count
+rt_split_count_adv:
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+29 05 00 91                                     ; add x9,x9,#1
+e9 07 00 f9                                     ; str x9,[x31,#8]
+@armb:rt_split_count                            ; b rt_split_count
+rt_split_alloc:
+0a 03 80 d2                                     ; mov x10,#24
+@armbl:runtime_alloc                            ; bl runtime_alloc
+f5 03 00 aa                                     ; mov x21,x0
+e9 0f 40 f9                                     ; ldr x9,[x31,#24]
+a9 02 00 f9                                     ; str x9,[x21]
+3f 11 00 f1                                     ; cmp x9,#4
+@armbc:2:rt_split_cap                           ; b.hs rt_split_cap
+89 00 80 d2                                     ; mov x9,#4
+rt_split_cap:
+a9 06 00 f9                                     ; str x9,[x21,#8]
+2a f1 7d d3                                     ; lsl x10,x9,#3
+@armbl:runtime_alloc                            ; bl runtime_alloc
+a0 0a 00 f9                                     ; str x0,[x21,#16]
+09 00 80 d2                                     ; mov x9,#0
+e9 03 00 f9                                     ; str x9,[x31]
+e9 07 00 f9                                     ; str x9,[x31,#8]
+e9 0b 00 f9                                     ; str x9,[x31,#16]
+rt_split_fill:
+eb 07 40 f9                                     ; ldr x11,[x31,#8]
+8a 02 40 f9                                     ; ldr x10,[x20]
+6b 01 0a 8b                                     ; add x11,x11,x10
+69 02 40 f9                                     ; ldr x9,[x19]
+7f 01 09 eb                                     ; cmp x11,x9
+@armbc:8:rt_split_final                         ; b.hi rt_split_final
+61 22 00 91                                     ; add x1,x19,#8
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+21 00 09 8b                                     ; add x1,x1,x9
+82 22 00 91                                     ; add x2,x20,#8
+83 02 40 f9                                     ; ldr x3,[x20]
+@armbl:rt_match                                 ; bl rt_match
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:0:rt_split_fill_adv                      ; b.eq rt_split_fill_adv
+61 22 00 91                                     ; add x1,x19,#8
+e9 03 40 f9                                     ; ldr x9,[x31]
+21 00 09 8b                                     ; add x1,x1,x9
+e3 07 40 f9                                     ; ldr x3,[x31,#8]
+63 00 09 cb                                     ; sub x3,x3,x9
+@armbl:rt_make_text                             ; bl rt_make_text
+a9 0a 40 f9                                     ; ldr x9,[x21,#16]
+ea 0b 40 f9                                     ; ldr x10,[x31,#16]
+20 79 2a f8                                     ; str x0,[x9,x10,lsl #3]
+4a 05 00 91                                     ; add x10,x10,#1
+ea 0b 00 f9                                     ; str x10,[x31,#16]
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+8a 02 40 f9                                     ; ldr x10,[x20]
+29 01 0a 8b                                     ; add x9,x9,x10
+e9 03 00 f9                                     ; str x9,[x31]
+e9 07 00 f9                                     ; str x9,[x31,#8]
+@armb:rt_split_fill                             ; b rt_split_fill
+rt_split_fill_adv:
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+29 05 00 91                                     ; add x9,x9,#1
+e9 07 00 f9                                     ; str x9,[x31,#8]
+@armb:rt_split_fill                             ; b rt_split_fill
+rt_split_final:
+61 22 00 91                                     ; add x1,x19,#8
+e9 03 40 f9                                     ; ldr x9,[x31]
+21 00 09 8b                                     ; add x1,x1,x9
+63 02 40 f9                                     ; ldr x3,[x19]
+63 00 09 cb                                     ; sub x3,x3,x9
+@armbl:rt_make_text                             ; bl rt_make_text
+a9 0a 40 f9                                     ; ldr x9,[x21,#16]
+ea 0b 40 f9                                     ; ldr x10,[x31,#16]
+20 79 2a f8                                     ; str x0,[x9,x10,lsl #3]
+e0 03 15 aa                                     ; mov x0,x21
+87 00 80 d2                                     ; mov x7,#4
+f5 1b 40 f9                                     ; ldr x21,[x31,#48]
+f4 1f 40 f9                                     ; ldr x20,[x31,#56]
+f3 23 40 f9                                     ; ldr x19,[x31,#64]
+fe 27 40 f9                                     ; ldr x30,[x31,#72]
+ff 43 01 91                                     ; add x31,x31,#80
+c0 03 5f d6                                     ; ret
+; replace(text, old, new): a copy with every non-overlapping
+; occurrence of old replaced by new. Empty old is the runtime
+; error "empty separator".
+runtime_replace:
+ff 04 00 f1                                     ; cmp x7,#1
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+1f 05 00 f1                                     ; cmp x8,#1
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+7f 04 00 f1                                     ; cmp x3,#1
+@armbc:1:runtime_type_error                     ; b.ne runtime_type_error
+29 00 40 f9                                     ; ldr x9,[x1]
+3f 01 00 f1                                     ; cmp x9,#0
+@armbc:0:runtime_empty_error                    ; b.eq runtime_empty_error
+ff 43 01 d1                                     ; sub x31,x31,#80
+fe 27 00 f9                                     ; str x30,[x31,#72]
+f3 23 00 f9                                     ; str x19,[x31,#64]
+f4 1f 00 f9                                     ; str x20,[x31,#56]
+f5 1b 00 f9                                     ; str x21,[x31,#48]
+f6 17 00 f9                                     ; str x22,[x31,#40]
+f3 03 00 aa                                     ; mov x19,x0
+f4 03 01 aa                                     ; mov x20,x1
+f6 03 02 aa                                     ; mov x22,x2
+09 00 80 d2                                     ; mov x9,#0
+e9 0b 00 f9                                     ; str x9,[x31,#16]
+e9 07 00 f9                                     ; str x9,[x31,#8]
+rt_replace_count:
+eb 07 40 f9                                     ; ldr x11,[x31,#8]
+8a 02 40 f9                                     ; ldr x10,[x20]
+6b 01 0a 8b                                     ; add x11,x11,x10
+69 02 40 f9                                     ; ldr x9,[x19]
+7f 01 09 eb                                     ; cmp x11,x9
+@armbc:8:rt_replace_alloc                       ; b.hi rt_replace_alloc
+61 22 00 91                                     ; add x1,x19,#8
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+21 00 09 8b                                     ; add x1,x1,x9
+82 22 00 91                                     ; add x2,x20,#8
+83 02 40 f9                                     ; ldr x3,[x20]
+@armbl:rt_match                                 ; bl rt_match
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:0:rt_replace_count_adv                   ; b.eq rt_replace_count_adv
+e9 0b 40 f9                                     ; ldr x9,[x31,#16]
+29 05 00 91                                     ; add x9,x9,#1
+e9 0b 00 f9                                     ; str x9,[x31,#16]
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+8a 02 40 f9                                     ; ldr x10,[x20]
+29 01 0a 8b                                     ; add x9,x9,x10
+e9 07 00 f9                                     ; str x9,[x31,#8]
+@armb:rt_replace_count                          ; b rt_replace_count
+rt_replace_count_adv:
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+29 05 00 91                                     ; add x9,x9,#1
+e9 07 00 f9                                     ; str x9,[x31,#8]
+@armb:rt_replace_count                          ; b rt_replace_count
+rt_replace_alloc:
+69 02 40 f9                                     ; ldr x9,[x19]
+ca 02 40 f9                                     ; ldr x10,[x22]
+8b 02 40 f9                                     ; ldr x11,[x20]
+4a 01 0b cb                                     ; sub x10,x10,x11
+eb 0b 40 f9                                     ; ldr x11,[x31,#16]
+4a 7d 0b 9b                                     ; mul x10,x10,x11
+29 01 0a 8b                                     ; add x9,x9,x10
+e9 13 00 f9                                     ; str x9,[x31,#32]
+2a 25 00 91                                     ; add x10,x9,#9
+@armbl:runtime_alloc                            ; bl runtime_alloc
+f5 03 00 aa                                     ; mov x21,x0
+e9 13 40 f9                                     ; ldr x9,[x31,#32]
+a9 02 00 f9                                     ; str x9,[x21]
+a9 22 00 91                                     ; add x9,x21,#8
+e9 0f 00 f9                                     ; str x9,[x31,#24]
+09 00 80 d2                                     ; mov x9,#0
+e9 03 00 f9                                     ; str x9,[x31]
+e9 07 00 f9                                     ; str x9,[x31,#8]
+rt_replace_fill:
+eb 07 40 f9                                     ; ldr x11,[x31,#8]
+8a 02 40 f9                                     ; ldr x10,[x20]
+6b 01 0a 8b                                     ; add x11,x11,x10
+69 02 40 f9                                     ; ldr x9,[x19]
+7f 01 09 eb                                     ; cmp x11,x9
+@armbc:8:rt_replace_final                       ; b.hi rt_replace_final
+61 22 00 91                                     ; add x1,x19,#8
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+21 00 09 8b                                     ; add x1,x1,x9
+82 22 00 91                                     ; add x2,x20,#8
+83 02 40 f9                                     ; ldr x3,[x20]
+@armbl:rt_match                                 ; bl rt_match
+1f 00 00 f1                                     ; cmp x0,#0
+@armbc:0:rt_replace_fill_adv                    ; b.eq rt_replace_fill_adv
+61 22 00 91                                     ; add x1,x19,#8
+e9 03 40 f9                                     ; ldr x9,[x31]
+21 00 09 8b                                     ; add x1,x1,x9
+e3 07 40 f9                                     ; ldr x3,[x31,#8]
+63 00 09 cb                                     ; sub x3,x3,x9
+e2 0f 40 f9                                     ; ldr x2,[x31,#24]
+@armbl:rt_copy                                  ; bl rt_copy
+e2 0f 00 f9                                     ; str x2,[x31,#24]
+c1 22 00 91                                     ; add x1,x22,#8
+c3 02 40 f9                                     ; ldr x3,[x22]
+e2 0f 40 f9                                     ; ldr x2,[x31,#24]
+@armbl:rt_copy                                  ; bl rt_copy
+e2 0f 00 f9                                     ; str x2,[x31,#24]
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+8a 02 40 f9                                     ; ldr x10,[x20]
+29 01 0a 8b                                     ; add x9,x9,x10
+e9 03 00 f9                                     ; str x9,[x31]
+e9 07 00 f9                                     ; str x9,[x31,#8]
+@armb:rt_replace_fill                           ; b rt_replace_fill
+rt_replace_fill_adv:
+e9 07 40 f9                                     ; ldr x9,[x31,#8]
+29 05 00 91                                     ; add x9,x9,#1
+e9 07 00 f9                                     ; str x9,[x31,#8]
+@armb:rt_replace_fill                           ; b rt_replace_fill
+rt_replace_final:
+61 22 00 91                                     ; add x1,x19,#8
+e9 03 40 f9                                     ; ldr x9,[x31]
+21 00 09 8b                                     ; add x1,x1,x9
+63 02 40 f9                                     ; ldr x3,[x19]
+63 00 09 cb                                     ; sub x3,x3,x9
+e2 0f 40 f9                                     ; ldr x2,[x31,#24]
+@armbl:rt_copy                                  ; bl rt_copy
+5f 00 00 39                                     ; strb w31,[x2]
+e0 03 15 aa                                     ; mov x0,x21
+27 00 80 d2                                     ; mov x7,#1
+f6 17 40 f9                                     ; ldr x22,[x31,#40]
+f5 1b 40 f9                                     ; ldr x21,[x31,#48]
+f4 1f 40 f9                                     ; ldr x20,[x31,#56]
+f3 23 40 f9                                     ; ldr x19,[x31,#64]
+fe 27 40 f9                                     ; ldr x30,[x31,#72]
+ff 43 01 91                                     ; add x31,x31,#80
+c0 03 5f d6                                     ; ret
 ; exit(code): end the program now with code 0-255. Never returns.
 ; print writes straight to stdout, so earlier output is already out.
 runtime_exit:
@@ -1512,6 +1972,10 @@ runtime_byte_error:
 @armadr:1:rt_byte_msg                           ; adr x1,rt_byte_msg
 02 05 80 d2                                     ; mov x2,#40
 @armb:rt_error_write                            ; b error write
+runtime_empty_error:
+@armadr:1:rt_empty_msg                          ; adr x1,rt_empty_msg
+c2 04 80 d2                                     ; mov x2,#38
+@armb:rt_error_write                            ; b rt_error_write
 runtime_value_error:
 61 00 00 10                                     ; adr x1,rt_value_msg (+12)
 c2 04 80 d2                                     ; mov x2,#38 (length)
@@ -1525,6 +1989,11 @@ runtime_exit_error:
 @armadr:1:rt_exit_msg                           ; adr x1,rt_exit_msg
 a2 05 80 d2                                     ; mov x2,#45
 @armb:rt_error_write                            ; b error write
+rt_empty_msg:
+7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; message 'zandp: runtime e'
+72 72 6f 72 3a 20 65 6d 70 74 79 20 73 65 70 61 ; 'rror: empty sepa'
+72 61 74 6f 72 0a                               ; 'rator.'
+00 00                                           ; pad: compiled code must start 4-aligned
 rt_exit_msg:
 7a 61 6e 64 70 3a 20 72 75 6e 74 69 6d 65 20 65 ; 'zandp: runtime e'
 72 72 6f 72 3a 20 65 78 69 74 20 63 6f 64 65 20 ; 'rror: exit code '
