@@ -15,9 +15,9 @@
 # break/continue sit inside a loop is not checked here;
 # that is a later semantic pass. The parser stores a flat
 # node table (parallel dicts by node id) and prints the
-# tree from it. With a second argument, codegen slice 1
-# emits a Linux x86-64 ELF for top-level print(text),
-# print(int) and exit(int); anything else fails loud.
+# tree from it. With a second argument, codegen emits a
+# Linux x86-64 ELF for the whole language (see the codegen
+# section below); anything it cannot emit fails loud.
 #
 # One parse(mode) function, not one function per rule:
 # stage-0 requires functions defined before use, so
@@ -521,13 +521,75 @@ def parse(mode):
     expect_kind("NEWLINE")
     return mk("expr", "", str(e))
 
-# Codegen slice 1: Linux x86-64 ELF for a narrow subset,
-# top-level print(text), print(int) and exit(int), in
-# order. Anything else fails loud naming the line, before
-# the output file is touched. print adds the newline, as
-# stage-0 print does. The emitted file is created 0644;
-# chmod +x it to run. Later slices widen the subset.
-cg = {"data": "", "code": 0}
+# Codegen: Linux x86-64 ELF for the whole language the parser
+# accepts: expressions, variables, if/while/for, functions
+# with recursion, lists, dictionaries, text, and the builtins
+# including file I/O. Values use the stage-0 convention (word
+# in rax, tag in r12: 0 int, 1 text, 2 list, 3 dict, 4 text
+# list), and generated programs call the stage-0 runtime
+# routines for printing, arithmetic checks, containers, and
+# builtins. The runtime bytes are copied out of this compiler's
+# own executable (/proc/self/exe): a stage-0 or stage-1 binary
+# is a 120-byte ELF header, then the runtime, then code, and
+# the ELF entry point in the header says where the runtime
+# ends. The routine offsets below are from the stage-0 listing
+# (src/core/stage0-listing.txt, runtime_template); they must be
+# regenerated when that runtime changes. Anything the parser
+# accepts but codegen cannot emit fails loud naming the line,
+# before the output file is touched. The emitted file is
+# created 0644; chmod +x it to run.
+cg = {"rtlen": 0, "infunc": 0, "nglobal": 0, "nlabel": 0, "op": "", "funcid": 0, "nlocals": 0, "loopdepth": 0}
+outb = []
+rt = {}
+gvars = {}
+funcs = {}
+fparams = {}
+locals_ = {}
+labels = {}
+fxpos = []
+fxlab = {}
+loop_break = {}
+loop_cont = {}
+
+def rt_init():
+    rt["tpl_args_init"] = 0
+    rt["runtime_print_value"] = 385
+    rt["runtime_add"] = 619
+    rt["runtime_cmp"] = 3950
+    rt["runtime_check_int1"] = 526
+    rt["runtime_check_int2"] = 537
+    rt["runtime_divzero"] = 349
+    rt["runtime_len"] = 782
+    rt["runtime_ord"] = 806
+    rt["runtime_index"] = 2960
+    rt["runtime_list_new"] = 3190
+    rt["runtime_append"] = 3246
+    rt["runtime_pop"] = 3366
+    rt["runtime_index_set"] = 3445
+    rt["runtime_dict_new"] = 3520
+    rt["runtime_dict_put"] = 3576
+    rt["runtime_has"] = 3829
+    rt["runtime_dict_snapshot"] = 3874
+    rt["runtime_input"] = 4177
+    rt["runtime_int"] = 4367
+    rt["runtime_chr"] = 832
+    rt["runtime_str"] = 889
+    rt["runtime_substr"] = 1035
+    rt["runtime_exit"] = 2420
+    rt["runtime_file_exists"] = 2453
+    rt["runtime_read_file"] = 2490
+    rt["runtime_write_file"] = 2681
+    rt["runtime_write_bytes"] = 2823
+    rt["runtime_args"] = 91
+    rt["runtime_abs"] = 1163
+    rt["runtime_min"] = 1182
+    rt["runtime_max"] = 1211
+    rt["runtime_upper"] = 1240
+    rt["runtime_lower"] = 1258
+    rt["runtime_strip"] = 1381
+    rt["runtime_split"] = 1629
+    rt["runtime_replace"] = 2013
+    return 0
 
 def cg_fail(id, what):
     print("codegen: " + what + " at line " + nline[str(id)])
@@ -558,31 +620,524 @@ def unquote(id):
         i = i + 1
     return out
 
-def cg_stmt(id):
-    if nk[str(id)] != "expr" or nkid(id) != 1:
-        return cg_fail(id, "only print/exit statements supported")
-    call = kid(id, 0)
-    if nk[str(call)] != "call" or nkid(call) != 2:
-        return cg_fail(id, "only print/exit with one argument supported")
-    fn = kid(call, 0)
-    arg = kid(call, 1)
-    if nk[str(fn)] != "name":
-        return cg_fail(id, "only print/exit supported")
-    if nv[str(fn)] == "print":
-        if nk[str(arg)] == "text":
-            cg["data"] = cg["data"] + unquote(arg) + chr(10)
-        else if nk[str(arg)] == "int":
-            cg["data"] = cg["data"] + str(int(nv[str(arg)])) + chr(10)
+def e1(b):
+    append(outb, b)
+    return 0
+
+# ep(v, n): append the low n bytes of v, little-endian. Byte
+# sequences are packed into integers at the call sites because
+# a list literal per sequence would push this compiler past
+# stage-0's 61,440-byte output limit.
+def ep(v, n):
+    i = 0
+    while i < n:
+        append(outb, v % 256)
+        v = v / 256
+        i = i + 1
+    return 0
+
+def e32(v):
+    v = v % 4294967296
+    if v < 0:
+        v = v + 4294967296
+    i = 0
+    while i < 4:
+        append(outb, v % 256)
+        v = v / 256
+        i = i + 1
+    return 0
+
+def e64(v):
+    i = 0
+    while i < 8:
+        append(outb, v % 256)
+        v = v / 256
+        i = i + 1
+    return 0
+
+def new_label():
+    cg["nlabel"] = cg["nlabel"] + 1
+    return "L" + str(cg["nlabel"])
+
+def elabel(name):
+    labels[name] = len(outb)
+    return 0
+
+def ejump(op, name):
+    i = 0
+    while i < len(op):
+        append(outb, op[i])
+        i = i + 1
+    fxlab[str(len(fxpos))] = name
+    append(fxpos, len(outb))
+    e32(0)
+    return 0
+
+def ecall_rt(name):
+    append(outb, 232)
+    here = 4194304 + 120 + cg["rtlen"] + len(outb)
+    e32(4194424 + rt[name] - here - 4)
+    return 0
+
+def epush_pair():
+    return ep(5264449, 3)
+
+def epop_rcx():
+    ep(25022175828347208, 7)
+    ep(23617, 2)
+    return 0
+
+def etest():
+    ep(20273293625688905, 7)
+    ep(37515353567279235, 7)
+    ep(192, 1)
+    return 0
+
+def enormalize():
+    ep(20276592160572233, 7)
+    ep(66358365961336963, 7)
+    ep(6, 1)
+    ep(20477944770102600, 7)
+    ep(250900274787855, 6)
+    return 0
+
+def global_idx(name):
+    if has(gvars, name):
+        return gvars[name]
+    i = cg["nglobal"]
+    gvars[name] = i
+    cg["nglobal"] = i + 1
+    return i
+
+def lkey(name):
+    return str(cg["funcid"]) + ":" + name
+
+def eload_var(name):
+    if cg["infunc"] == 1 and has(locals_, lkey(name)):
+        d = 0 - 16 * (locals_[lkey(name)] + 1)
+        ep(8751944, 3)
+        e32(d)
+        ep(10849100, 3)
+        return e32(d + 8)
+    i = global_idx(name)
+    ep(41288, 2)
+    e64(4456448 + i * 16)
+    ep(47689, 2)
+    e64(4456456 + i * 16)
+    return ep(2263885, 3)
+
+def estore_var(name):
+    if cg["infunc"] == 1 and has(locals_, lkey(name)):
+        d = 0 - 16 * (locals_[lkey(name)] + 1)
+        ep(8751432, 3)
+        e32(d)
+        ep(10848588, 3)
+        return e32(d + 8)
+    i = global_idx(name)
+    ep(47689, 2)
+    e64(4456448 + i * 16)
+    ep(166217, 3)
+    return ep(140675405, 4)
+
+def collect(id):
+    k = nk[str(id)]
+    if k == "assign" and has(locals_, lkey(nv[str(id)])) == 0:
+        locals_[lkey(nv[str(id)])] = cg["nlocals"]
+        cg["nlocals"] = cg["nlocals"] + 1
+    # Augmented assignment does not create a local, matching
+    # stage-0: counter += 1 in a function updates the global.
+    if k == "for" and has(locals_, lkey(nv[str(id)])) == 0:
+        locals_[lkey(nv[str(id)])] = cg["nlocals"]
+        cg["nlocals"] = cg["nlocals"] + 1
+    if k == "def":
+        return 0
+    i = 0
+    while i < nkid(id):
+        collect(kid(id, i))
+        i = i + 1
+    return 0
+
+def builtin_rt(name):
+    if name == "print":
+        return "runtime_print_value"
+    if name == "len" or name == "ord" or name == "pop" or name == "input" or name == "int" or name == "chr" or name == "str" or name == "exit" or name == "file_exists" or name == "read_file" or name == "args" or name == "abs" or name == "upper" or name == "lower" or name == "strip":
+        return "runtime_" + name
+    if name == "append" or name == "has" or name == "write_file" or name == "write_bytes" or name == "min" or name == "max" or name == "split":
+        return "runtime_" + name
+    if name == "substr" or name == "replace":
+        return "runtime_" + name
+    return ""
+
+def builtin_arity(name):
+    if name == "input" or name == "args":
+        return 0
+    if name == "append" or name == "has" or name == "write_file" or name == "write_bytes" or name == "min" or name == "max" or name == "split":
+        return 2
+    if name == "substr" or name == "replace":
+        return 3
+    if builtin_rt(name) != "":
+        return 1
+    return -1
+
+# cg_combine(op): combine the rax/rcx value pairs by op.
+# cg_expr and cg_stmt are each self-recursive; statements
+# call expressions, never the other way round.
+def cg_combine(op):
+    if op == "+":
+        return ecall_rt("runtime_add")
+    if op == "-" or op == "*" or op == "/" or op == "%":
+        ecall_rt("runtime_check_int2")
+        if op == "-":
+            ep(13117768, 3)
+        if op == "*":
+            ep(3249475400, 4)
+        if op == "/" or op == "%":
+            ep(23450977608, 5)
+            ecall_rt("runtime_divzero")
+            ep(1073595586888, 5)
+            if op == "%":
+                ep(13666632, 3)
+        return ep(14954821, 3)
+    n = 5
+    if op == "==":
+        n = 0
+    if op == "!=":
+        n = 1
+    if op == "<=":
+        n = 2
+    if op == ">=":
+        n = 3
+    if op == "<":
+        n = 4
+    ep(47169, 2)
+    e1(n)
+    ep(0, 3)
+    return ecall_rt("runtime_cmp")
+
+def cg_expr(id):
+    k = nk[str(id)]
+    v = nv[str(id)]
+    if k == "int":
+        ep(47176, 2)
+        e64(int(v))
+        return ep(14954821, 3)
+    if k == "text":
+        s = unquote(id)
+        lab = new_label()
+        ejump([233], lab)
+        while (120 + cg["rtlen"] + len(outb)) % 8 != 0:
+            e1(0)
+        addr = 4194304 + 120 + cg["rtlen"] + len(outb)
+        e64(len(s))
+        i = 0
+        while i < len(s):
+            e1(ord(substr(s, i, 1)))
+            i = i + 1
+        e1(0)
+        elabel(lab)
+        ep(47176, 2)
+        e64(addr)
+        return ep(113729, 6)
+    if k == "name":
+        if v == "True":
+            ep(440, 5)
+            ep(14954821, 3)
+            return ep(14954821, 3)
+        if v == "False":
+            ep(980079198257, 5)
+            return ep(14954821, 3)
+        return eload_var(v)
+    if k == "neg":
+        cg_expr(kid(id, 0))
+        ecall_rt("runtime_check_int1")
+        return ep(14219080, 3)
+    if k == "not":
+        cg_expr(kid(id, 0))
+        ep(20276592160572233, 7)
+        ep(66358361666369667, 7)
+        ep(54205990903826438, 7)
+        ep(64230470345690952, 7)
+        return 0
+    if k == "and" or k == "or":
+        lab = new_label()
+        lab2 = new_label()
+        cg_expr(kid(id, 0))
+        etest()
+        if k == "and":
+            ejump([15, 132], lab)
         else:
-            return cg_fail(arg, "print argument must be text or int literal")
-        cg["code"] = cg["code"] + 22
-        return 22
-    if nv[str(fn)] == "exit":
-        if nk[str(arg)] != "int":
-            return cg_fail(arg, "exit argument must be int literal")
-        cg["code"] = cg["code"] + 12
-        return 12
-    return cg_fail(id, "only print/exit supported")
+            ejump([15, 133], lab)
+        cg_expr(kid(id, 1))
+        enormalize()
+        ejump([233], lab2)
+        elabel(lab)
+        if k == "and":
+            ep(980079198257, 5)
+        else:
+            ep(440, 5)
+            ep(14954821, 3)
+        ep(14954821, 3)
+        elabel(lab2)
+        return 0
+    if k == "+" or k == "-" or k == "*" or k == "/" or k == "%" or k == "==" or k == "!=" or k == "<" or k == ">" or k == "<=" or k == ">=":
+        cg_expr(kid(id, 0))
+        epush_pair()
+        cg_expr(kid(id, 1))
+        epop_rcx()
+        return cg_combine(k)
+    if k == "index":
+        cg_expr(kid(id, 0))
+        epush_pair()
+        cg_expr(kid(id, 1))
+        epop_rcx()
+        return ecall_rt("runtime_index")
+    if k == "list":
+        ecall_rt("runtime_list_new")
+        i = 0
+        while i < nkid(id):
+            epush_pair()
+            cg_expr(kid(id, i))
+            epop_rcx()
+            ecall_rt("runtime_append")
+            i = i + 1
+        return 0
+    if k == "dict":
+        ecall_rt("runtime_dict_new")
+        i = 0
+        while i < nkid(id):
+            epush_pair()
+            cg_expr(kid(kid(id, i), 0))
+            epush_pair()
+            cg_expr(kid(kid(id, i), 1))
+            epop_rcx()
+            ep(5783898, 3)
+            ecall_rt("runtime_dict_put")
+            i = i + 1
+        return 0
+    if k == "call":
+        fn = kid(id, 0)
+        if nk[str(fn)] != "name":
+            return cg_fail(id, "only named functions can be called")
+        name = nv[str(fn)]
+        nargs = nkid(id) - 1
+        if name == "range":
+            return cg_fail(id, "range is only supported in for")
+        arity = builtin_arity(name)
+        if arity >= 0:
+            if nargs != arity:
+                return cg_fail(id, name + " takes " + str(arity) + " argument(s)")
+            if arity == 0:
+                return ecall_rt(builtin_rt(name))
+            cg_expr(kid(id, 1))
+            if arity == 1:
+                return ecall_rt(builtin_rt(name))
+            epush_pair()
+            cg_expr(kid(id, 2))
+            if arity == 2:
+                epop_rcx()
+                return ecall_rt(builtin_rt(name))
+            epush_pair()
+            cg_expr(kid(id, 3))
+            ep(25298153246984520, 7)
+            ep(396233301313, 5)
+            return ecall_rt(builtin_rt(name))
+        if has(funcs, name) == 0:
+            return cg_fail(id, "undefined function " + name)
+        if nargs != fparams[name]:
+            return cg_fail(id, name + " takes " + str(fparams[name]) + " argument(s)")
+        i = 0
+        while i < nargs:
+            cg_expr(kid(id, i + 1))
+            epush_pair()
+            i = i + 1
+        ejump([232], funcs[name])
+        if nargs > 0:
+            ep(12878152, 3)
+            e32(nargs * 16)
+        return 0
+    return cg_fail(id, "unsupported expression " + k)
+
+def cg_stmt(id):
+    k = nk[str(id)]
+    v = nv[str(id)]
+    if k == "suite" or k == "program":
+        i = 0
+        while i < nkid(id):
+            cg_stmt(kid(id, i))
+            i = i + 1
+        return 0
+    if k == "expr":
+        cg_expr(kid(id, 0))
+        return 0
+    if k == "assign":
+        cg_expr(kid(id, 0))
+        return estore_var(v)
+    if k == "augassign":
+        eload_var(nv[str(kid(id, 0))])
+        epush_pair()
+        cg_expr(kid(id, 1))
+        epop_rcx()
+        cg_combine(substr(v, 0, 1))
+        return estore_var(nv[str(kid(id, 0))])
+    if k == "indexassign" or k == "indexaugassign":
+        idx = kid(id, 0)
+        cg_expr(kid(idx, 0))
+        epush_pair()
+        cg_expr(kid(idx, 1))
+        epush_pair()
+        if k == "indexaugassign":
+            ep(39208653974440776, 7)
+            ep(1582180, 3)
+            ep(26048856995957576, 7)
+            ep(2084, 2)
+            ecall_rt("runtime_index")
+            epush_pair()
+            cg_expr(kid(id, 1))
+            epop_rcx()
+            cg_combine(substr(v, 0, 1))
+            ep(20518576200976712, 7)
+            ep(1098883, 3)
+            ep(97037712114008, 6)
+            return ecall_rt("runtime_index_set")
+        cg_expr(kid(id, 1))
+        epop_rcx()
+        ep(5783898, 3)
+        return ecall_rt("runtime_index_set")
+    if k == "if":
+        lab = new_label()
+        lab2 = new_label()
+        cg_expr(kid(id, 0))
+        etest()
+        ejump([15, 132], lab)
+        cg_stmt(kid(id, 1))
+        ejump([233], lab2)
+        elabel(lab)
+        if nkid(id) > 2:
+            cg_stmt(kid(kid(id, 2), 0))
+        elabel(lab2)
+        return 0
+    if k == "while":
+        lab = new_label()
+        lab2 = new_label()
+        elabel(lab)
+        cg_expr(kid(id, 0))
+        etest()
+        ejump([15, 132], lab2)
+        cg["loopdepth"] = cg["loopdepth"] + 1
+        loop_break[str(cg["loopdepth"])] = lab2
+        loop_cont[str(cg["loopdepth"])] = lab
+        cg_stmt(kid(id, 1))
+        cg["loopdepth"] = cg["loopdepth"] - 1
+        ejump([233], lab)
+        elabel(lab2)
+        return 0
+    if k == "for":
+        it = kid(id, 0)
+        lab = new_label()
+        lab2 = new_label()
+        lab3 = new_label()
+        if nk[str(it)] == "call" and nk[str(kid(it, 0))] == "name" and nv[str(kid(it, 0))] == "range":
+            nargs = nkid(it) - 1
+            if nargs < 1 or nargs > 3:
+                return cg_fail(id, "range takes 1 to 3 arguments")
+            if nargs == 1:
+                ep(980079198257, 5)
+                ecall_rt("runtime_check_int1")
+                e1(80)
+                cg_expr(kid(it, 1))
+                ecall_rt("runtime_check_int1")
+                e1(80)
+                ep(440, 5)
+                ep(14954821, 3)
+                e1(80)
+            else:
+                cg_expr(kid(it, 1))
+                ecall_rt("runtime_check_int1")
+                e1(80)
+                cg_expr(kid(it, 2))
+                ecall_rt("runtime_check_int1")
+                e1(80)
+                if nargs == 3:
+                    cg_expr(kid(it, 3))
+                    ecall_rt("runtime_check_int1")
+                    e1(80)
+                else:
+                    ep(440, 5)
+                    ep(14954821, 3)
+                    e1(80)
+            elabel(lab)
+            ep(607945544, 5)
+            ejump([15, 143], lab3)
+            ejump([15, 140], lab3)
+            ejump([233], lab2)
+            elabel(lab3)
+            ep(607945544, 5)
+            lab4 = new_label()
+            ejump([15, 140], lab4)
+            ep(16686257791077192, 7)
+            ep(533572, 3)
+            ejump([15, 141], lab2)
+            lab5 = new_label()
+            ejump([233], lab5)
+            elabel(lab4)
+            ep(16686257791077192, 7)
+            ep(533572, 3)
+            ejump([15, 142], lab2)
+            elabel(lab5)
+            ep(69327948616, 5)
+            ep(14954821, 3)
+            estore_var(v)
+            cg["loopdepth"] = cg["loopdepth"] + 1
+            loop_break[str(cg["loopdepth"])] = lab2
+            loop_cont[str(cg["loopdepth"])] = lab3 + "c"
+            cg_stmt(kid(id, 1))
+            cg["loopdepth"] = cg["loopdepth"] - 1
+            elabel(lab3 + "c")
+            ep(923659095280456, 7)
+            ep(4543476406952964, 7)
+            ejump([233], lab)
+            elabel(lab2)
+            return ep(415531848, 4)
+        cg_expr(it)
+        ecall_rt("runtime_dict_snapshot")
+        e1(81)
+        e1(80)
+        ep(106, 2)
+        elabel(lab)
+        ep(19205479444286280, 7)
+        ep(4132, 2)
+        ejump([15, 131], lab2)
+        ep(39204221568715592, 7)
+        ep(49412, 2)
+        ep(113729, 6)
+        estore_var(v)
+        cg["loopdepth"] = cg["loopdepth"] + 1
+        loop_break[str(cg["loopdepth"])] = lab2
+        loop_cont[str(cg["loopdepth"])] = lab3
+        cg_stmt(kid(id, 1))
+        cg["loopdepth"] = cg["loopdepth"] - 1
+        elabel(lab3)
+        ep(604307272, 4)
+        ejump([233], lab)
+        elabel(lab2)
+        return ep(415531848, 4)
+    if k == "break" or k == "continue":
+        if cg["loopdepth"] == 0:
+            return cg_fail(id, k + " outside a loop")
+        if k == "break":
+            return ejump([233], loop_break[str(cg["loopdepth"])])
+        return ejump([233], loop_cont[str(cg["loopdepth"])])
+    if k == "return":
+        if cg["infunc"] == 0:
+            return cg_fail(id, "return outside a function")
+        if nkid(id) > 0:
+            cg_expr(kid(id, 0))
+        else:
+            ep(980079198257, 5)
+        return ep(839094405448, 5)
+    if k == "def":
+        return 0
+    return cg_fail(id, "unsupported statement " + k)
 
 def put(bs, v, n):
     i = 0
@@ -593,16 +1148,104 @@ def put(bs, v, n):
     return bs
 
 def emit_elf(prog, out_path):
+    rt_init()
+    own = read_file("/proc/self/exe")
+    if len(own) < 120 or substr(own, 0, 4) != chr(127) + "ELF":
+        print("codegen: cannot read own executable for the runtime")
+        exit(1)
+    entry = 0
+    i = 7
+    while i >= 0:
+        entry = entry * 256 + ord(substr(own, 24 + i, 1))
+        i = i - 1
+    cg["rtlen"] = entry - 4194424
+    if cg["rtlen"] <= 0 or 120 + cg["rtlen"] > len(own):
+        print("codegen: own executable has no stage-0 runtime layout")
+        exit(1)
     i = 0
     while i < nkid(prog):
-        cg_stmt(kid(prog, i))
+        if nk[str(kid(prog, i))] == "def":
+            name = nv[str(kid(prog, i))]
+            if has(funcs, name):
+                cg_fail(kid(prog, i), "redefinition of " + name)
+            funcs[name] = new_label()
+            ps = nv[str(kid(kid(prog, i), 0))]
+            if len(ps) == 0:
+                fparams[name] = 0
+            else:
+                fparams[name] = len(split(ps, " "))
         i = i + 1
-    total = 120 + cg["code"] + 12 + len(cg["data"])
+    ecall_rt("tpl_args_init")
+    main_lab = new_label()
+    ejump([233], main_lab)
+    i = 0
+    while i < nkid(prog):
+        if nk[str(kid(prog, i))] == "def":
+            d = kid(prog, i)
+            name = nv[str(d)]
+            elabel(funcs[name])
+            cg["funcid"] = cg["funcid"] + 1
+            cg["nlocals"] = 0
+            ps = nv[str(kid(d, 0))]
+            if len(ps) > 0:
+                names = split(ps, " ")
+                j = 0
+                while j < len(names):
+                    locals_[lkey(names[j])] = j
+                    cg["nlocals"] = cg["nlocals"] + 1
+                    j = j + 1
+            collect(kid(d, 1))
+            if cg["nlocals"] > 255:
+                cg_fail(d, "too many local variables")
+            cg["infunc"] = 1
+            ep(66570244592322645, 7)
+            e32(4096)
+            ep(814119174193, 5)
+            e32(0 - 4096)
+            ep(20533379648848057, 7)
+            ep(171, 1)
+            if len(ps) > 0:
+                names = split(ps, " ")
+                j = 0
+                while j < len(names):
+                    src = 16 + (len(names) - 1 - j) * 16
+                    dst = 0 - 16 * (j + 1)
+                    ep(8751944, 3)
+                    e32(src)
+                    ep(8751432, 3)
+                    e32(dst)
+                    ep(10849100, 3)
+                    e32(src + 8)
+                    ep(10848588, 3)
+                    e32(dst + 8)
+                    j = j + 1
+            cg_stmt(kid(d, 1))
+            ep(38642216725758001, 7)
+            ep(12803564, 3)
+            cg["infunc"] = 0
+        i = i + 1
+    elabel(main_lab)
+    cg_stmt(prog)
+    ep(71829995130993848, 7)
+    ep(1295, 2)
+    i = 0
+    while i < len(fxpos):
+        target = labels[fxlab[str(i)]]
+        disp = target - fxpos[i] - 4
+        if disp < 0:
+            disp = disp + 4294967296
+        j = 0
+        while j < 4:
+            outb[fxpos[i] + j] = disp % 256
+            disp = disp / 256
+            j = j + 1
+        i = i + 1
+    total = 120 + cg["rtlen"] + len(outb)
     bs = [127, 69, 76, 70, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     put(bs, 2, 2)
     put(bs, 62, 2)
     put(bs, 1, 4)
-    put(bs, 4194424, 8)
+    put(bs, 4194424 + cg["rtlen"], 8)
     put(bs, 64, 8)
     put(bs, 0, 8)
     put(bs, 0, 4)
@@ -613,51 +1256,20 @@ def emit_elf(prog, out_path):
     put(bs, 0, 2)
     put(bs, 0, 2)
     put(bs, 1, 4)
-    put(bs, 5, 4)
+    put(bs, 7, 4)
     put(bs, 0, 8)
     put(bs, 4194304, 8)
     put(bs, 4194304, 8)
     put(bs, total, 8)
-    put(bs, total, 8)
+    put(bs, 268763136, 8)
     put(bs, 4096, 8)
-    off = 0
     i = 0
-    while i < nkid(prog):
-        call = kid(kid(prog, i), 0)
-        arg = kid(call, 1)
-        if nv[str(kid(call, 0))] == "print":
-            if nk[str(arg)] == "text":
-                s = unquote(arg) + chr(10)
-            else:
-                s = str(int(nv[str(arg)])) + chr(10)
-            append(bs, 184)
-            put(bs, 1, 4)
-            append(bs, 191)
-            put(bs, 1, 4)
-            append(bs, 190)
-            put(bs, 4194304 + 120 + cg["code"] + 12 + off, 4)
-            append(bs, 186)
-            put(bs, len(s), 4)
-            append(bs, 15)
-            append(bs, 5)
-            off = off + len(s)
-        else:
-            append(bs, 184)
-            put(bs, 60, 4)
-            append(bs, 191)
-            put(bs, int(nv[str(arg)]) % 256, 4)
-            append(bs, 15)
-            append(bs, 5)
+    while i < cg["rtlen"]:
+        append(bs, ord(substr(own, 120 + i, 1)))
         i = i + 1
-    append(bs, 184)
-    put(bs, 60, 4)
-    append(bs, 191)
-    put(bs, 0, 4)
-    append(bs, 15)
-    append(bs, 5)
     i = 0
-    while i < len(cg["data"]):
-        append(bs, ord(substr(cg["data"], i, 1)))
+    while i < len(outb):
+        append(bs, outb[i])
         i = i + 1
     write_bytes(out_path, bs)
     return total

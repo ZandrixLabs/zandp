@@ -17,6 +17,8 @@ runtime_template:
 ; Windows command line) into the cells past the heap-top slot,
 ; before user code can move the stack.
 tpl_args_init:
+e0 03 40 f9                                     ; ldr x0,[sp] (argc: Linux entry puts it on the stack)
+e1 23 00 91                                     ; add x1,sp,#8 (argv)
 09 01 82 d2                                     ; movz x9,#0x1008
 29 08 a0 f2                                     ; movk x9,#0x41,lsl #16 (argc cell 0x411108)
 20 01 00 f9                                     ; str x0,[x9] (argc)

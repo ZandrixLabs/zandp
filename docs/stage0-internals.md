@@ -92,8 +92,13 @@ installation needed to run the result.
 Loads at `0x400000`, one read/write/execute segment. Buffers live in
 the zero-filled tail: source at `0x410000`, output ELF at `0x450000`,
 symbol tables from `0x490000`. Generated programs load at `0x400000`
-too, globals at `0x410000` — hence the 61,440-byte cap. Code mustn't
-reach the variable area.
+too. On Linux x86-64, generated-program globals are at
+`0x440000`, hence a 258,048-byte (0x3f000) program cap; the
+other variants keep globals at `0x410000` and the 61,440-byte
+cap through transforms in `tools/make_variants.py`. Code
+mustn't reach the variable area either way. The Linux move
+exists so the stage-1 compiler written in ZandP (100,809
+bytes compiled by stage-0) fits in a generated program.
 
 ## Limits that come from this design
 
@@ -226,9 +231,11 @@ insertion order is entry order, overwriting keeps the entry's
 position, and growth doubles the entry array from capacity 4.
 `for k in d` copies the key pointers into a snapshot array before
 the loop starts, which is what makes adding keys in the body safe
-and invisible to the iteration. All of it lives in a 16 MiB bump
-arena in the generated program; there is no garbage collector, and
-running out is a runtime error. Updating the header in place on
+and invisible to the iteration. All of it lives in a bump
+arena in the generated program: 256 MiB of virtual address
+space on Linux x86-64, 16 MiB on the other variants. There
+is no garbage collector, and running out is a runtime
+error. Updating the header in place on
 growth is what makes aliasing work: every name holding the list or
 dictionary points at the same header. Equality is by value for
 integers, by content for text, and by identity for lists and

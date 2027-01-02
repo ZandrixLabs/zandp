@@ -27,7 +27,17 @@ Memory map (compiler): loaded at 0x400000, one RWX PT_LOAD, memsz
     +0x28 NLOCAL +0x30 NPARAM +0x38 INFUNC +0x40 NAMELEN +0x48 SAVED
     +0x50 LOOPCTX +0x58 POOLPTR (loop contexts/patch lists at 0x495000)
 Generated program: loaded at 0x400000, entry 0x400078, runtime first,
-then compiled code; global variables at 0x410000 (8 bytes each).
+then compiled code; global variables at 0x440000 (16-byte
+value/tag pair slots), heap cells at 0x441000, heap from
+0x442000. Generated programs may be up to 0x3f000 bytes, so
+the stage-1 compiler written in ZandP fits. The other
+variants keep the old map (globals at 0x410000, 0x0f000-byte
+limit, 16 MiB heap) through transforms in
+tools/make_variants.py. The Linux x86-64 heap arena is
+256 MiB of virtual address space (pages are only touched
+as the bump allocator reaches them); the stage-1 compiler
+needs it because it allocates a text object per character
+scan and nothing is ever freed.
 
 ; ---- ELF64 header (64 bytes) ----
 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00 ; e_ident
@@ -131,6 +141,7 @@ e8 @rel32:emit_template                         ; call emit_template
 48 be @addr64:runtime_template                  ; mov rsi,runtime_template
 b9 @len32:runtime_template,runtime_end          ; mov ecx,runtime length
 e8 @rel32:emit_template                         ; call emit_template
+e8 @rel32:emit_align4                           ; call emit_align4 (entry alignment: ARM64 instructions are 4 bytes, runtime length need not be)
 e8 @rel32:get_out_addr                          ; call get_out_addr (main start)
 48 ba 00 00 45 00 00 00 00 00                   ; mov rdx,0x450000
 48 89 42 18                                     ; mov [rdx+24],rax (patch e_entry)
@@ -148,11 +159,11 @@ b9 09 00 00 00                                  ; mov ecx,9
 e8 @rel32:emit_template                         ; call emit_template
 48 a1 10 40 49 00 00 00 00 00                   ; mov rax,[OUTP]
 48 2d 00 00 45 00                               ; sub rax,0x450000 (output size)
-48 3d 00 f0 00 00                               ; cmp rax,0xf000
+48 3d 00 f0 03 00                               ; cmp rax,0x3f000 (program size limit)
 0f 83 @rel32:error                              ; jae error (program too large)
 48 ba 00 00 45 00 00 00 00 00                   ; mov rdx,0x450000
 48 89 42 60                                     ; mov [rdx+96],rax (p_filesz)
-48 c7 c0 00 20 01 01                            ; mov rax,0x1020000 (globals+heap arena)
+48 c7 c0 00 00 05 10                            ; mov rax,0x10050000 (globals+heap arena)
 48 89 42 68                                     ; mov [rdx+104],rax (p_memsz)
 48 bb 00 00 45 00 00 00 00 00                   ; mov rbx,0x450000
 48 a1 10 40 49 00 00 00 00 00                   ; mov rax,[OUTP]
@@ -818,7 +829,7 @@ b0 a1                                           ; mov al,0xa1 (mov rax,[addr64])
 e8 @rel32:emit1                                 ; call emit1
 48 8b 04 24                                     ; mov rax,[rsp] (index)
 48 c1 e0 04                                     ; shl rax,4 (16-byte pair slots)
-48 05 00 00 41 00                               ; add rax,0x410000
+48 05 00 00 44 00                               ; add rax,0x440000 (globals)
 e8 @rel32:emit_imm64                            ; call emit_imm64
 b0 49                                           ; mov al,0x49
 e8 @rel32:emit1                                 ; call emit1
@@ -826,7 +837,7 @@ b0 ba                                           ; mov al,0xba (mov r10,imm64)
 e8 @rel32:emit1                                 ; call emit1
 58                                              ; pop rax (index)
 48 c1 e0 04                                     ; shl rax,4
-48 05 08 00 41 00                               ; add rax,0x410008 (tag slot)
+48 05 08 00 44 00                               ; add rax,0x440008 (tag slot)
 e8 @rel32:emit_imm64                            ; call emit_imm64
 b0 4d                                           ; mov al,0x4d
 e8 @rel32:emit1                                 ; call emit1
@@ -866,7 +877,7 @@ b0 a3                                           ; mov al,0xa3 (mov [addr64],rax)
 e8 @rel32:emit1                                 ; call emit1
 48 8b 04 24                                     ; mov rax,[rsp] (index)
 48 c1 e0 04                                     ; shl rax,4 (16-byte pair slots)
-48 05 00 00 41 00                               ; add rax,0x410000
+48 05 00 00 44 00                               ; add rax,0x440000 (globals)
 e8 @rel32:emit_imm64                            ; call emit_imm64
 b0 49                                           ; mov al,0x49
 e8 @rel32:emit1                                 ; call emit1
@@ -874,7 +885,7 @@ b0 ba                                           ; mov al,0xba (mov r10,imm64)
 e8 @rel32:emit1                                 ; call emit1
 58                                              ; pop rax (index)
 48 c1 e0 04                                     ; shl rax,4
-48 05 08 00 41 00                               ; add rax,0x410008 (tag slot)
+48 05 08 00 44 00                               ; add rax,0x440008 (tag slot)
 e8 @rel32:emit_imm64                            ; call emit_imm64
 b0 4d                                           ; mov al,0x4d
 e8 @rel32:emit1                                 ; call emit1
@@ -2948,9 +2959,9 @@ runtime_template:
 ; before user code can move the stack.
 tpl_args_init:
 48 8b 44 24 08                                  ; mov rax,[rsp+8] (argc, past return address)
-48 a3 08 11 41 00 00 00 00 00                   ; mov [0x411108],rax (argc cell)
+48 a3 08 11 44 00 00 00 00 00                   ; mov [0x441108],rax (argc cell)
 48 8d 44 24 10                                  ; lea rax,[rsp+16] (argv)
-48 a3 10 11 41 00 00 00 00 00                   ; mov [0x411110],rax (argv cell)
+48 a3 10 11 44 00 00 00 00 00                   ; mov [0x441110],rax (argv cell)
 c3                                              ; ret
 ; rt_text_from_cstr: rsi = NUL-terminated bytes -> rax = text.
 rt_text_from_cstr:
@@ -2982,7 +2993,7 @@ runtime_args:
 53                                              ; push rbx
 41 56                                           ; push r14
 41 57                                           ; push r15
-4c 8b 34 25 08 11 41 00                         ; mov r14,[0x411108] (argc)
+4c 8b 34 25 08 11 44 00                         ; mov r14,[0x441108] (argc)
 49 ff ce                                        ; dec r14 (count, excluding program name)
 4d 85 f6                                        ; test r14,r14
 0f 89 @rel32:rt_args_count_ok                   ; jns count ok
@@ -3006,7 +3017,7 @@ e8 @rel32:runtime_alloc                         ; call alloc
 rt_args_loop:
 4d 39 f7                                        ; cmp r15,r14 (index vs count)
 0f 83 @rel32:rt_args_done                       ; jae done
-48 a1 10 11 41 00 00 00 00 00                   ; mov rax,[0x411110] (argv)
+48 a1 10 11 44 00 00 00 00 00                   ; mov rax,[0x441110] (argv)
 4a 8b 74 f8 08                                  ; mov rsi,[rax+r15*8+8] (argv[index+1])
 e8 @rel32:rt_text_from_cstr                     ; call text from C string
 48 8b 4b 10                                     ; mov rcx,[rbx+16] (array)
@@ -3131,18 +3142,18 @@ c3                                              ; ret
 runtime_alloc:
 51                                              ; push rcx
 52                                              ; push rdx
-48 a1 00 11 41 00 00 00 00 00                   ; mov rax,[0x411000] (heap top)
+48 a1 00 11 44 00 00 00 00 00                   ; mov rax,[0x441000] (heap top)
 48 85 c0                                        ; test rax,rax
 75 @rel8:rt_alloc_have                          ; jne have top
-48 b8 00 20 41 00 00 00 00 00                   ; mov rax,0x412000 (heap start)
+48 b8 00 20 44 00 00 00 00 00                   ; mov rax,0x442000 (heap start)
 rt_alloc_have:
 48 89 c1                                        ; mov rcx,rax
 4c 01 c1                                        ; add rcx,r8 (size)
 48 83 c1 0f                                     ; add rcx,15
 48 83 e1 f0                                     ; and rcx,-16 (align)
-48 81 f9 00 20 42 01                            ; cmp rcx,0x1420000 (heap cap)
+48 81 f9 00 00 45 10                            ; cmp rcx,0x10450000 (heap cap, 256 MiB arena)
 77 @rel8:rt_alloc_oom                           ; ja out of memory
-48 89 0c 25 00 11 41 00                         ; mov [0x411000],rcx (new top)
+48 89 0c 25 00 11 44 00                         ; mov [0x441000],rcx (new top)
 5a                                              ; pop rdx
 59                                              ; pop rcx
 c3                                              ; ret
