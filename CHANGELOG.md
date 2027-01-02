@@ -164,6 +164,58 @@ stage-0 suite unchanged. Other variants were not run for
 this increment; macOS and Windows ARM64 stay structural
 only, runtime unverified.
 
+Sixth stage-1 slice: codegen grows from print/exit
+literals to the integer subset of the language.
+`stage1 in.zp out` now emits a Linux x86-64 ELF for
+integer variables (globals, parameters, locals),
+assignment, `+ - * / %` with the same truncation as
+stage-0 (division by zero exits 1, without stage-0's
+message), comparisons,
+`True`/`False`, `if`/`else if`/`else`, `while`,
+functions with recursion and `return`, `print` of a
+text literal or an integer expression, and `exit` of
+an integer expression. Reading an unassigned global
+gives 0, as in stage-0. The hello, count, fibonacci
+and factorial examples compile this way and run.
+
+The subset is still narrow, and the rest fails loud
+naming the source line, before the output file is
+touched: text variables, lists, dictionaries, `for`,
+indexing, `and`/`or`/`not`, unary minus, augmented
+assignment, `break`/`continue`, `input` and the other
+builtins are not in codegen yet, though the parser
+and tree output handle them. A few stage-0 checks are
+not repeated here either: call arity, functions used
+before they are defined inside another function body,
+and duplicate definitions are accepted where stage-0
+rejects them, `exit` takes its code modulo 256 where
+stage-0 rejects out-of-range codes, locals must be
+assigned before they are read, and a bare `return`
+with no value is not supported yet. This is not
+self-hosting: stage-1 cannot compile itself, its own
+source uses dictionaries, lists and text throughout,
+and codegen stops at its first dictionary assignment.
+One tree-output change came with the size work:
+augmented assignment now renders as
+`(augassign += (name x) ...)` like other nodes.
+
+Compiled by stage-0, stage-1 is 61,402 bytes, under
+the 61,440-byte generated-program cap by 38 bytes.
+That cap is what keeps the subset narrow; widening it
+means shrinking the front end or the codegen first.
+Tests: `tests/test_stage1.py` 23/23 on Linux x86-64,
+including running emitted programs for variables,
+arithmetic, if/while, recursive functions and the
+examples above, and loud failure for the unsupported
+constructs; the stage-0 suite is unchanged. Of the
+language test programs that need no stdin or
+arguments, the ones in the subset emit and match
+their expected output and the rest fail loud; none
+mismatched.
+Other variants were not run for this increment;
+macOS and Windows ARM64 stay structural only, runtime
+unverified.
+
 ## 0.5.0 — 2026-12-29
 
 0.5.0 is the latest release. We pulled it forward from 30 Dec, and

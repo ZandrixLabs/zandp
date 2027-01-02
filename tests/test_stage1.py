@@ -8,9 +8,10 @@ the hello and factorial examples; the rest pin precedence,
 augmented assignment, if/else, for/break/continue, list and
 dict literals, index assignment, bracket continuation, loud
 failure with the source line named, and the inconsistent
-dedent error. Codegen slice 1 tests emit a Linux x86-64
-ELF for print(text)/print(int)/exit(int) and run it, and
-pin loud failure outside that subset with the output file
+dedent error. Codegen tests emit a Linux x86-64 ELF for
+the integer subset (variables, arithmetic, comparisons,
+if/while, functions, print, exit), run it, and pin loud
+failure outside that subset with the output file
 untouched. The corpus check runs it over every .zp file in
 the repo: everything outside tests/error must parse; the
 files it rejects are compile-error files failing loud. It also pins the compiled
@@ -90,7 +91,7 @@ class TestStage1(unittest.TestCase):
         self.assertEqual(
             self.tree("x = 1\nif x:\n    x += 2\nprint(x)\n"),
             "(program (assign x (int 1)) "
-            "(if (name x) (suite (augassign += x (int 2)))) "
+            "(if (name x) (suite (augassign += (name x) (int 2)))) "
             "(expr (call (name print) (name x))))")
 
     def test_if_else_if_else(self):
@@ -141,6 +142,8 @@ class TestStage1(unittest.TestCase):
         src = Path(self.tmp.name) / "emit.zp"
         src.write_text(source)
         out = Path(self.tmp.name) / "emit-prog"
+        if out.exists() and out.read_bytes() != b"sentinel":
+            out.unlink()
         result = subprocess.run([str(self.stage1), str(src), str(out)],
                                 capture_output=True, text=True)
         return result, out
@@ -163,7 +166,7 @@ class TestStage1(unittest.TestCase):
         self.assertEqual(run.stdout, "a\tb\n42\n")
 
     def test_codegen_fails_loud_outside_subset(self):
-        result, out = self.emit("x = 1\nprint(x)\n")
+        result, out = self.emit("xs = [1, 2]\nprint(xs)\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("codegen:", result.stdout)
         self.assertIn("at line 1", result.stdout)
@@ -172,10 +175,81 @@ class TestStage1(unittest.TestCase):
     def test_codegen_failure_keeps_existing_output(self):
         out = Path(self.tmp.name) / "emit-prog"
         out.write_text("sentinel")
-        result, _ = self.emit("print(1 + 2)\n")
+        result, _ = self.emit("print(1 and 0)\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("at line 1", result.stdout)
         self.assertEqual(out.read_text(), "sentinel")
+
+
+    def emit_run(self, source):
+        result, out = self.emit(source)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        out.chmod(0o755)
+        return subprocess.run([str(out)], capture_output=True,
+                              text=True)
+
+    def test_codegen_variables_arithmetic(self):
+        run = self.emit_run(
+            "x = 6\ny = 7\nprint(x * y + 1)\nprint(x - y)\n"
+            "print(7 / 2)\nprint((0 - 7) % 2)\n"
+            "print(3 < 4)\nprint(3 == 4)\nprint(True)\n"
+            "print(unassigned)\n")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout, "43\n-1\n3\n-1\n1\n0\n1\n0\n")
+
+    def test_codegen_if_while(self):
+        run = self.emit_run(
+            "i = 0\ns = 0\nwhile i < 10:\n    i = i + 1\n"
+            "    if i % 2 == 0:\n        s = s + i\n"
+            "    else:\n        s = s + 1\nprint(s)\n")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout, "35\n")
+
+    def test_codegen_functions(self):
+        run = self.emit_run(
+            "g = 7\n"
+            "def fib(n):\n    if n < 2:\n        return n\n"
+            "    return fib(n - 1) + fib(n - 2)\n"
+            "def shadow():\n    g = 2\n    return g\n"
+            "print(fib(15))\nprint(shadow())\nprint(g)\n")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout, "610\n2\n7\n")
+
+    def test_codegen_examples(self):
+        for name, expected in [
+                ("hello", "Hello, world!\n"),
+                ("fibonacci",
+                 "0\n1\n1\n2\n3\n5\n8\n13\n21\n34\n55\n"
+                 "89\n144\n233\n377\n"),
+                ("factorial",
+                 "1\n1\n2\n6\n24\n120\n720\n5040\n40320\n"
+                 "362880\n3628800\n")]:
+            source = (ROOT / "examples" / f"{name}.zp").read_text()
+            run = self.emit_run(source)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(run.stdout, expected, name)
+
+    def test_codegen_division_by_zero(self):
+        run = self.emit_run("x = 0\nprint(1 / x)\n")
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.stderr, "")
+
+    def test_codegen_exit_expression(self):
+        run = self.emit_run("print(1)\nexit(2 + 5)\nprint(2)\n")
+        self.assertEqual(run.returncode, 7)
+        self.assertEqual(run.stdout, "1\n")
+
+    def test_codegen_unsupported_constructs_fail_loud(self):
+        for source in ["print(1 and 0)\n", "print(not 0)\n",
+                       "print(-5)\n", "x = 1\nx += 2\n",
+                       "while 1:\n    break\n",
+                       "for i in range(3):\n    print(i)\n",
+                       "s = \"hi\"\nprint(s)\n",
+                       "def f():\n    return\nprint(f())\n"]:
+            result, out = self.emit(source)
+            self.assertEqual(result.returncode, 1, source)
+            self.assertIn("codegen: unsupported at line",
+                          result.stdout, source)
 
     def test_corpus(self):
         files = sorted(ROOT.rglob("*.zp"))

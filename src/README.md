@@ -15,12 +15,16 @@ generated files clearly separated from them.
   runtimes, host I/O shims for Windows and ARM64, and the ARM64
   templates and emit helpers.
 - `stage1/` — the compiler rewritten in ZandP itself:
-  `stage1.zp` is lexer, parser, and the first codegen slice
-  in one file; it reads a `.zp` source file and prints an
+  `stage1.zp` is lexer, parser, and codegen in one file;
+  it reads a `.zp` source file and prints an
   S-expression tree from its flat node table, or with a
-  second argument emits a Linux x86-64 ELF for top-level
-  `print(text)`, `print(int)`, and `exit(int)`. Compiled by
-  stage-0 for now.
+  second argument emits a Linux x86-64 ELF for the
+  integer subset of the language: variables, arithmetic,
+  comparisons, `if`/`while`, functions, `print`, and
+  `exit`. Anything outside that subset fails loud.
+  Compiled by stage-0 for now, at 61,402 bytes against
+  the 61,440-byte generated-program cap; it cannot
+  compile itself yet.
 - `generated/` — output of `tools/make_variants.py`: the listing and
   hex for each of the six native compiler variants
   (`zandp-<os>-<arch>`). Checked in so anyone can read exactly what
