@@ -22,7 +22,7 @@ generated files clearly separated from them.
   copies the stage-0 runtime out of its own executable, so
   the runtime offsets in the source must be regenerated
   when that runtime changes. Compiled by stage-0 it is
-  100,809 bytes; it compiles itself, and the result compiles
+  102,395 bytes; it compiles itself, and the result compiles
   the same source to a byte-identical binary. Linux x86-64
   only for now.
 - `generated/` — output of `tools/make_variants.py`: the listing and
@@ -37,14 +37,14 @@ To rebuild everything:
 
 That writes the six compiler binaries to `dist/` (gitignored; they ship
 as release assets). The 0.2.0 core compiler is 4,886 bytes; on the
-development branch the core is 16,912 bytes after the 0.3.0 control
+development branch the core is 17,727 bytes after the 0.3.0 control
 flow, the 0.4.0 text, integer-list, dictionary, and input
 increments, the 0.5.0 increments `exit(code)` and
 `file_exists(path)`, the unreleased self-hosting builtins
 `read_file`, `write_file`, `write_bytes`, and `args`, and the
 unreleased `--help`/`--version` command line with the `abs`,
-`min`, `max`, `upper`, `lower`, `strip`, `split`, and `replace`
-builtins. It does not change
+`min`, `max`, `upper`, `lower`, `strip`, `split`, `replace`,
+`sort`, `contains`, `keys`, and `values` builtins. It does not change
 unless the core listing changes on purpose.
 
 The long version, including what mechanical help was used and what

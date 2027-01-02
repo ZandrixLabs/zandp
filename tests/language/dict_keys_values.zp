@@ -1,0 +1,25 @@
+d = {"b": 2, "a": 1, "c": 3}
+ks = keys(d)
+print(len(ks))
+print(ks[0])
+print(ks[1])
+print(ks[2])
+vs = values(d)
+print(len(vs))
+print(vs[0] + vs[1] + vs[2])
+sort(vs)
+print(vs[0])
+print(vs[2])
+d["a"] = 10
+print(values(d)[1])
+print(len(keys(d)))
+names = {"x": "one", "y": "two"}
+print(values(names)[0])
+print(values(names)[1])
+print(contains(values(names), "two"))
+empty = {}
+print(len(keys(empty)))
+print(len(values(empty)))
+append(values(empty), 9)
+keys = 3
+print(keys)

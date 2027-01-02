@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+Four more builtins, unreleased, for list and dictionary
+completeness: `sort(xs)` sorts an integer list in place,
+ascending, and returns it. `contains(container, value)` is 1
+or 0 for an integer list, a text list (compared by content),
+or a dictionary (like `has`). `keys(d)` returns the keys as a
+text list in insertion order. `values(d)` returns the values
+in the same order; because lists hold one kind, every value
+must be an integer or every value text, and mixed or other
+value kinds are a runtime type error. An empty dictionary
+gives an empty integer list. Stage-1 knows the four names too,
+with regenerated runtime offsets. Tests: Linux x86-64
+suite 217/217, stage-1 tests 20/20 including bootstrap
+byte-identical, tool tests 6/6, and the variant suite in
+full on Linux x86-64, Linux ARM64 under qemu-aarch64, and
+Windows x86-64 under Wine (77/77 language, 69/69
+compile-error, 66/66 runtime-error, 5/5 command-line each).
+macOS x86-64, macOS ARM64, and Windows ARM64 rebuild and
+were checked structurally only, not run here.
+
 Stage-1 self-hosting works on Linux x86-64, unreleased.
 `src/stage1/stage1.zp` is the whole compiler in ZandP now:
 lexer, parser, and code generation for the full language
@@ -12,12 +31,12 @@ a second it emits a Linux x86-64 ELF. It reuses the stage-0
 runtime by copying it out of its own executable, so the
 runtime routine offsets in the source have to be regenerated
 whenever the stage-0 runtime changes; that is written down
-in the file. Compiled by stage-0 it is 100,809 bytes. It
+in the file. Compiled by stage-0 it is 102,395 bytes. It
 compiles itself in about 2.5 seconds, and the result
 compiles the same source again to a byte-identical binary
-(105,916 bytes), which is the bootstrap check in
+(107,572 bytes), which is the bootstrap check in
 `tests/test_stage1.py`. Equivalence against the corpus:
-all 75 language programs and all 58 runtime-error programs
+all 77 language programs and all 66 runtime-error programs
 compiled by stage-1 behave as their expected files say.
 Stage-1 code generation is Linux x86-64 only; the other
 five variants are stage-0 only, and nothing here changes
@@ -50,12 +69,12 @@ stage-1 tests 20/20 (including the corpus equivalence and
 bootstrap checks above), and the variant suite in full on
 every variant this environment can run: Linux x86-64,
 Linux ARM64 under qemu-aarch64, and Windows x86-64 under
-Wine each pass 75/75 language, 65/65 compile-error, 58/58
+Wine each pass 77/77 language, 69/69 compile-error, 66/66
 runtime-error, and 5/5 command-line checks. The macOS
 variants and Windows ARM64 rebuild and were checked
 structurally only; nobody has run them here. All six
-variants rebuild at 17,045 to 32,417 bytes; the core
-compiler is 16,912 bytes.
+variants rebuild at 17,860 to 33,473 bytes; the core
+compiler is 17,727 bytes.
 
 The compiler itself takes two flags now, on the development
 branch: `zandp --help` (or `-h`) prints usage and `zandp

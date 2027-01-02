@@ -555,7 +555,7 @@ def rt_init():
     rt["tpl_args_init"] = 0
     rt["runtime_print_value"] = 385
     rt["runtime_add"] = 619
-    rt["runtime_cmp"] = 3950
+    rt["runtime_cmp"] = 4451
     rt["runtime_check_int1"] = 526
     rt["runtime_check_int2"] = 537
     rt["runtime_divzero"] = 349
@@ -570,8 +570,8 @@ def rt_init():
     rt["runtime_dict_put"] = 3576
     rt["runtime_has"] = 3829
     rt["runtime_dict_snapshot"] = 3874
-    rt["runtime_input"] = 4177
-    rt["runtime_int"] = 4367
+    rt["runtime_input"] = 4678
+    rt["runtime_int"] = 4868
     rt["runtime_chr"] = 832
     rt["runtime_str"] = 889
     rt["runtime_substr"] = 1035
@@ -589,6 +589,10 @@ def rt_init():
     rt["runtime_strip"] = 1381
     rt["runtime_split"] = 1629
     rt["runtime_replace"] = 2013
+    rt["runtime_sort"] = 3950
+    rt["runtime_contains"] = 4049
+    rt["runtime_keys"] = 4224
+    rt["runtime_values"] = 4229
     return 0
 
 def cg_fail(id, what):
@@ -760,9 +764,9 @@ def collect(id):
 def builtin_rt(name):
     if name == "print":
         return "runtime_print_value"
-    if name == "len" or name == "ord" or name == "pop" or name == "input" or name == "int" or name == "chr" or name == "str" or name == "exit" or name == "file_exists" or name == "read_file" or name == "args" or name == "abs" or name == "upper" or name == "lower" or name == "strip":
+    if name == "len" or name == "ord" or name == "pop" or name == "input" or name == "int" or name == "chr" or name == "str" or name == "exit" or name == "file_exists" or name == "read_file" or name == "args" or name == "abs" or name == "upper" or name == "lower" or name == "strip" or name == "sort" or name == "keys" or name == "values":
         return "runtime_" + name
-    if name == "append" or name == "has" or name == "write_file" or name == "write_bytes" or name == "min" or name == "max" or name == "split":
+    if name == "append" or name == "has" or name == "write_file" or name == "write_bytes" or name == "min" or name == "max" or name == "split" or name == "contains":
         return "runtime_" + name
     if name == "substr" or name == "replace":
         return "runtime_" + name
@@ -771,7 +775,7 @@ def builtin_rt(name):
 def builtin_arity(name):
     if name == "input" or name == "args":
         return 0
-    if name == "append" or name == "has" or name == "write_file" or name == "write_bytes" or name == "min" or name == "max" or name == "split":
+    if name == "append" or name == "has" or name == "write_file" or name == "write_bytes" or name == "min" or name == "max" or name == "split" or name == "contains":
         return 2
     if name == "substr" or name == "replace":
         return 3
