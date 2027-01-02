@@ -12,9 +12,78 @@
 ; allocated for the whole compile; the core's balanced pushes sit
 ; below it. A failed ReadFile (broken pipe at EOF) or zero bytes
 ; means end of input.
+; Command line, same contract as the other variants: no
+; argument compiles, --help/-h and --version/-V print and
+; exit 0, anything else is a usage error, exit 2. The
+; program name token is skipped with the same quoting rule
+; args() documents.
 _start:
 48 83 e4 f0                                     ; and rsp,-16 (align for Win64 calls)
 48 83 ec 30                                     ; sub rsp,48 (shadow space, arg5, bytes-read)
+48 b8 @addr64off:0x1088                         ; mov rax,IAT GetCommandLineA
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax (GetCommandLineA)
+48 89 c3                                        ; mov rbx,rax (command line cursor)
+e8 @rel32:cli_skip_spaces                       ; call skip spaces
+e8 @rel32:cli_skip_token                        ; call skip program name
+e8 @rel32:cli_skip_spaces                       ; call skip spaces
+80 3b 00                                        ; cmp byte [rbx],0 (end of command line?)
+0f 84 @rel32:cli_compile                        ; je compile (no arguments)
+48 89 de                                        ; mov rsi,rbx (argument token)
+48 8d 3d @rel32:cli_help_str                    ; lea rdi,[rip+cli_help_str]
+e8 @rel32:cli_token_eq                          ; call token equal
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:cli_help_out                       ; jne cli_help_out
+48 89 de                                        ; mov rsi,rbx (argument token)
+48 8d 3d @rel32:cli_version_str                 ; lea rdi,[rip+cli_version_str]
+e8 @rel32:cli_token_eq                          ; call token equal
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:cli_version_out                    ; jne cli_version_out
+48 89 de                                        ; mov rsi,rbx (argument token)
+48 8d 3d @rel32:cli_h_str                       ; lea rdi,[rip+cli_h_str]
+e8 @rel32:cli_token_eq                          ; call token equal
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:cli_help_out                       ; jne cli_help_out
+48 89 de                                        ; mov rsi,rbx (argument token)
+48 8d 3d @rel32:cli_v_str                       ; lea rdi,[rip+cli_v_str]
+e8 @rel32:cli_token_eq                          ; call token equal
+48 85 c0                                        ; test rax,rax
+0f 85 @rel32:cli_version_out                    ; jne cli_version_out
+e9 @rel32:cli_usage                             ; jmp usage error
+cli_help_out:
+4c 8d 35 @rel32:cli_help_msg                    ; lea r14,[rip+help text]
+41 bf 43 01 00 00                               ; mov r15d,323 (help length)
+b9 f5 ff ff ff                                  ; mov ecx,-11 (STD_OUTPUT_HANDLE)
+45 31 ed                                        ; xor r13d,r13d (exit code 0)
+e9 @rel32:cli_write                             ; jmp write and exit
+cli_version_out:
+4c 8d 35 @rel32:cli_version_msg                 ; lea r14,[rip+version text]
+41 bf 10 00 00 00                               ; mov r15d,16 (version length)
+b9 f5 ff ff ff                                  ; mov ecx,-11 (STD_OUTPUT_HANDLE)
+45 31 ed                                        ; xor r13d,r13d (exit code 0)
+e9 @rel32:cli_write                             ; jmp write and exit
+cli_usage:
+4c 8d 35 @rel32:cli_usage_msg                   ; lea r14,[rip+usage text]
+41 bf 62 00 00 00                               ; mov r15d,98 (usage length)
+b9 f4 ff ff ff                                  ; mov ecx,-12 (STD_ERROR_HANDLE)
+41 bd 02 00 00 00                               ; mov r13d,2 (exit code 2)
+cli_write:
+48 b8 @addr64off:0x1050                         ; mov rax,IAT GetStdHandle
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax (GetStdHandle)
+48 89 c1                                        ; mov rcx,rax (handle)
+4c 89 f2                                        ; mov rdx,r14 (text)
+4d 89 f8                                        ; mov r8,r15 (length)
+4c 8d 4c 24 28                                  ; lea r9,[rsp+40] (bytes written)
+48 c7 44 24 20 00 00 00 00                      ; mov qword [rsp+32],0 (overlapped NULL)
+48 b8 @addr64off:0x1060                         ; mov rax,IAT WriteFile
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax (WriteFile)
+44 89 e9                                        ; mov ecx,r13d (exit code)
+48 b8 @addr64off:0x1068                         ; mov rax,IAT ExitProcess
+48 8b 00                                        ; mov rax,[rax]
+ff d0                                           ; call rax (ExitProcess)
+cli_compile:
 31 db                                           ; xor ebx,ebx (total read)
 b9 f6 ff ff ff                                  ; mov ecx,-10 (STD_INPUT_HANDLE)
 48 b8 @addr64off:0x1050                          ; mov rax,IAT GetStdHandle
@@ -99,3 +168,117 @@ b9 01 00 00 00                                  ; mov ecx,1 (exit code)
 48 b8 @addr64off:0x1068                         ; mov rax,IAT ExitProcess
 48 8b 00                                        ; mov rax,[rax]
 ff d0                                           ; call rax
+; Command-line helpers and strings, after the error shim
+; ExitProcess call, so execution never falls into them.
+cli_skip_spaces:
+80 3b 20                                        ; cmp byte [rbx],32 (space)
+74 @rel8:cli_space_adv                          ; je advance
+80 3b 09                                        ; cmp byte [rbx],9 (tab)
+74 @rel8:cli_space_adv                          ; je advance
+c3                                              ; ret
+cli_space_adv:
+48 ff c3                                        ; inc rbx (cursor)
+e9 @rel32:cli_skip_spaces                       ; jmp skip spaces
+cli_skip_token:
+80 3b 22                                        ; cmp byte [rbx],34 (quote?)
+74 @rel8:cli_skip_quoted                        ; je quoted token
+cli_skip_plain:
+8a 03                                           ; mov al,[rbx] (byte)
+84 c0                                           ; test al,al
+74 @rel8:cli_skip_done                          ; je done (end of string)
+3c 20                                           ; cmp al,32 (space)
+74 @rel8:cli_skip_done                          ; je done
+3c 09                                           ; cmp al,9 (tab)
+74 @rel8:cli_skip_done                          ; je done
+48 ff c3                                        ; inc rbx (cursor)
+e9 @rel32:cli_skip_plain                        ; jmp plain token
+cli_skip_quoted:
+48 ff c3                                        ; inc rbx (past opening quote)
+cli_skip_qloop:
+8a 03                                           ; mov al,[rbx] (byte)
+84 c0                                           ; test al,al
+74 @rel8:cli_skip_done                          ; je done (unterminated quote)
+3c 22                                           ; cmp al,34 (closing quote)
+74 @rel8:cli_skip_qdone                         ; je quoted done
+48 ff c3                                        ; inc rbx (cursor)
+e9 @rel32:cli_skip_qloop                        ; jmp quoted token
+cli_skip_qdone:
+48 ff c3                                        ; inc rbx (past closing quote)
+cli_skip_done:
+c3                                              ; ret
+; cli_token_eq: rsi = token in the command line, rdi =
+; expected string. Equal only when the token matches and
+; nothing but spaces or tabs follows it.
+cli_token_eq:
+8a 07                                           ; mov al,[rdi] (expected byte)
+84 c0                                           ; test al,al
+74 @rel8:cli_token_end                          ; je expected ended
+38 06                                           ; cmp [rsi],al (token byte)
+75 @rel8:cli_token_no                           ; jne no
+48 ff c6                                        ; inc rsi
+48 ff c7                                        ; inc rdi
+e9 @rel32:cli_token_eq                          ; jmp compare loop
+cli_token_end:
+8a 06                                           ; mov al,[rsi] (byte after token)
+84 c0                                           ; test al,al
+74 @rel8:cli_token_yes                          ; je yes (command line ended)
+3c 20                                           ; cmp al,32 (space)
+74 @rel8:cli_token_rest                         ; je check the rest
+3c 09                                           ; cmp al,9 (tab)
+74 @rel8:cli_token_rest                         ; je check the rest
+e9 @rel32:cli_token_no                          ; jmp no (token continues)
+cli_token_rest:
+48 ff c6                                        ; inc rsi
+8a 06                                           ; mov al,[rsi] (byte)
+3c 20                                           ; cmp al,32 (space)
+74 @rel8:cli_token_rest                         ; je skip space
+3c 09                                           ; cmp al,9 (tab)
+74 @rel8:cli_token_rest                         ; je skip tab
+84 c0                                           ; test al,al
+75 @rel8:cli_token_no                           ; jne no (extra argument)
+cli_token_yes:
+b8 01 00 00 00                                  ; mov eax,1 (equal)
+c3                                              ; ret
+cli_token_no:
+31 c0                                           ; xor eax,eax (not equal)
+c3                                              ; ret
+cli_help_str:
+2d 2d 68 65 6c 70 00                            ; string '--help.'
+cli_version_str:
+2d 2d 76 65 72 73 69 6f 6e 00                   ; string '--version.'
+cli_h_str:
+2d 68 00                                        ; string '-h.'
+cli_v_str:
+2d 56 00                                        ; string '-V.'
+cli_help_msg:
+55 73 61 67 65 3a 20 7a 61 6e 64 70 20 5b 2d 2d ; help text 'Usage: zandp [--'
+68 65 6c 70 20 7c 20 2d 2d 76 65 72 73 69 6f 6e ; 'help | --version'
+5d 0a 0a 52 65 61 64 73 20 5a 61 6e 64 50 20 73 ; ']..Reads ZandP s'
+6f 75 72 63 65 20 6f 6e 20 73 74 61 6e 64 61 72 ; 'ource on standar'
+64 20 69 6e 70 75 74 20 61 6e 64 20 77 72 69 74 ; 'd input and writ'
+65 73 20 61 20 73 74 61 6e 64 61 6c 6f 6e 65 0a ; 'es a standalone.'
+65 78 65 63 75 74 61 62 6c 65 20 66 6f 72 20 74 ; 'executable for t'
+68 69 73 20 73 79 73 74 65 6d 20 6f 6e 20 73 74 ; 'his system on st'
+61 6e 64 61 72 64 20 6f 75 74 70 75 74 2e 0a 0a ; 'andard output...'
+20 20 2d 2d 68 65 6c 70 2c 20 2d 68 20 20 20 20 ; '  --help, -h    '
+20 73 68 6f 77 20 74 68 69 73 20 68 65 6c 70 20 ; ' show this help '
+61 6e 64 20 65 78 69 74 0a 20 20 2d 2d 76 65 72 ; 'and exit.  --ver'
+73 69 6f 6e 2c 20 2d 56 20 20 73 68 6f 77 20 74 ; 'sion, -V  show t'
+68 65 20 76 65 72 73 69 6f 6e 20 61 6e 64 20 65 ; 'he version and e'
+78 69 74 0a 0a 57 69 74 68 20 6e 6f 20 61 72 67 ; 'xit..With no arg'
+75 6d 65 6e 74 73 20 69 74 20 63 6f 6d 70 69 6c ; 'uments it compil'
+65 73 3a 20 20 7a 61 6e 64 70 20 3c 20 68 65 6c ; 'es:  zandp < hel'
+6c 6f 2e 7a 70 20 3e 20 68 65 6c 6c 6f 0a 41 6e ; 'lo.zp > hello.An'
+79 20 6f 74 68 65 72 20 61 72 67 75 6d 65 6e 74 ; 'y other argument'
+20 69 73 20 61 20 75 73 61 67 65 20 65 72 72 6f ; ' is a usage erro'
+72 2e 0a                                        ; 'r..'
+cli_version_msg:
+7a 61 6e 64 70 20 30 2e 35 2e 30 2d 64 65 76 0a ; version text 'zandp 0.5.0-dev.'
+cli_usage_msg:
+7a 61 6e 64 70 3a 20 75 73 61 67 65 20 65 72 72 ; usage text 'zandp: usage err'
+6f 72 3a 20 65 78 70 65 63 74 65 64 20 6e 6f 20 ; 'or: expected no '
+61 72 67 75 6d 65 6e 74 73 2c 20 2d 2d 68 65 6c ; 'arguments, --hel'
+70 2c 20 6f 72 20 2d 2d 76 65 72 73 69 6f 6e 0a ; 'p, or --version.'
+55 73 61 67 65 3a 20 7a 61 6e 64 70 20 5b 2d 2d ; 'Usage: zandp [--'
+68 65 6c 70 20 7c 20 2d 2d 76 65 72 73 69 6f 6e ; 'help | --version'
+5d 0a                                           ; '].'

@@ -110,6 +110,18 @@ run_variant() {
         fi
     done
     echo "$variant runtime: $pass/$total"
+    cli_pass=0
+    for flag in --help -h --version -V; do
+        if $runner "$compiler" "$flag" > "$tmp/out" 2> "$tmp/err" && [ -s "$tmp/out" ]; then
+            cli_pass=$((cli_pass + 1))
+        fi
+    done
+    $runner "$compiler" --bogus > "$tmp/out" 2> "$tmp/err"
+    if [ $? -eq 2 ] && [ ! -s "$tmp/out" ]; then
+        cli_pass=$((cli_pass + 1))
+    fi
+    echo "$variant cli: $cli_pass/5"
+    [ "$cli_pass" -eq 5 ] || fail=1
 }
 
 run_variant linux-x86_64 "$root/dist/zandp-linux-x86_64" ""
